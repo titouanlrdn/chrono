@@ -1,0 +1,101 @@
+import { esc, PALETTE } from '../defauts.js';
+
+export function rendreReglages(el, ctx) {
+  const r = ctx.reglages;
+  const sauver = (modif) => {
+    const nouveau = structuredClone({ matieres: r.matieres, seuilGardeFouMin: r.seuilGardeFouMin ?? 180 });
+    modif(nouveau);
+    ctx.appliquer([{ op: 'set', cle: 'reglages', valeur: nouveau }]);
+  };
+  const ligne = (m, i) => `
+    <div class="mat ${m.archivee ? 'archivee' : ''}" data-i="${i}">
+      <input type="color" value="${esc(m.couleur)}" data-champ="couleur" aria-label="Couleur de ${esc(m.nom)}" list="palette">
+      <input type="text" value="${esc(m.nom)}" data-champ="nom" aria-label="Nom" maxlength="40">
+      <label class="obj"><input type="number" min="0" max="80" step="0.5" inputmode="decimal" value="${m.objectifMin ? m.objectifMin / 60 : ''}" data-champ="objectif" placeholder="–" aria-label="Objectif en heures par semaine"><span>h/sem.</span></label>
+      <button data-act="archiver" class="petit">${m.archivee ? 'Réactiver' : 'Archiver'}</button>
+    </div>`;
+  const actives = r.matieres.map((m, i) => [m, i]).filter(([m]) => !m.archivee);
+  const archivees = r.matieres.map((m, i) => [m, i]).filter(([m]) => m.archivee);
+
+  el.innerHTML = `<div class="reglages">
+    <div class="titre" style="margin-top:0">Réglages</div>
+    <datalist id="palette">${PALETTE.map((c) => `<option value="${c}">`).join('')}</datalist>
+    <div class="sous">Matières</div>
+    <p class="h" style="font-size:13px;margin:0 0 8px">Couleur, nom et objectif hebdomadaire (laisse vide pour ne pas en avoir). Une matière archivée disparaît du chrono mais garde son historique.</p>
+    <div class="liste">${actives.map(([m, i]) => ligne(m, i)).join('')}</div>
+    <div class="deux" style="margin-top:8px"><input id="r-nouv" placeholder="Nouvelle matière" maxlength="40"><button id="r-ajout">Ajouter</button></div>
+    ${archivees.length ? `<div class="sous">Matières archivées</div><div class="liste">${archivees.map(([m, i]) => ligne(m, i)).join('')}</div>` : ''}
+    <div class="sous">Garde-fou</div>
+    <label class="champ">Te demander si tu travailles toujours après
+      <select id="r-seuil">${[1, 2, 3, 4, 5, 6, 8].map((h) => `<option value="${h * 60}" ${h * 60 === (r.seuilGardeFouMin ?? 180) ? 'selected' : ''}>${h} h sur la même matière</option>`).join('')}</select></label>
+    <div class="sous">Sauvegarde</div>
+    <p class="h" style="font-size:13px;margin:0 0 8px">Copie toutes tes données (blocs et réglages) pour les garder ailleurs, par exemple dans une note.</p>
+    <div class="deux"><button id="r-export">Télécharger mes données</button><button id="r-copie">Copier mes données</button></div>
+    <p class="h" id="r-msg" style="font-size:13px" role="status"></p>
+    <textarea id="r-txt" hidden readonly style="width:100%;height:120px;font:12px monospace;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)"></textarea>
+    <div class="sous">Importer des données</div>
+    <p class="h" style="font-size:13px;margin:0 0 8px">Colle ici le texte copié depuis l'ancienne version (bouton « Copier mes données »). Les blocs déjà présents ne sont pas dupliqués.</p>
+    <textarea id="r-imp" placeholder='{"blocs": [...]}' style="width:100%;height:90px;font:12px monospace;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px"></textarea>
+    <label class="champ" style="flex-direction:row;display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="r-imp-reg" checked style="width:auto;min-height:0"> Reprendre aussi les matières et objectifs</label>
+    <button id="r-importer">Importer</button>
+    <p class="erreur" id="r-imp-msg" role="status"></p>
+    <div class="sous">Compte</div>
+    <button id="r-deco">Se déconnecter</button>
+    <button id="r-retour" style="margin-top:18px;width:100%">Retour au chrono</button>
+  </div>`;
+
+  el.querySelectorAll('.mat').forEach((ligneEl) => {
+    const i = +ligneEl.dataset.i;
+    ligneEl.querySelectorAll('[data-champ]').forEach((inp) => inp.addEventListener('change', () => {
+      const ch = inp.dataset.champ;
+      if (ch === 'nom' && !inp.value.trim()) { inp.value = r.matieres[i].nom; return; }
+      sauver((n) => {
+        if (ch === 'couleur') n.matieres[i].couleur = inp.value;
+        if (ch === 'nom') n.matieres[i].nom = inp.value.trim();
+        if (ch === 'objectif') { const v = parseFloat(String(inp.value).replace(',', '.')); n.matieres[i].objectifMin = v > 0 ? Math.round(v * 60) : null; }
+      });
+    }));
+    ligneEl.querySelector('[data-act=archiver]').onclick = () => {
+      if (!r.matieres[i].archivee && ctx.enCours?.matiereId === r.matieres[i].id) { el.querySelector('#r-msg').textContent = 'Mets le chrono en pause avant d\'archiver la matière en cours.'; return; }
+      sauver((n) => { n.matieres[i].archivee = !n.matieres[i].archivee; });
+    };
+  });
+  el.querySelector('#r-ajout').onclick = () => {
+    const nom = el.querySelector('#r-nouv').value.trim();
+    if (!nom) { el.querySelector('#r-msg').textContent = 'Écris le nom de la matière.'; return; }
+    const utilisees = new Set(r.matieres.map((m) => m.couleur.toUpperCase()));
+    const couleur = PALETTE.find((c) => !utilisees.has(c.toUpperCase())) || PALETTE[r.matieres.length % PALETTE.length];
+    sauver((n) => n.matieres.push({ id: 'm-' + ctx.nouvelId().slice(0, 8), nom, couleur, archivee: false, objectifMin: null }));
+  };
+  el.querySelector('#r-seuil').onchange = (e) => sauver((n) => { n.seuilGardeFouMin = +e.target.value; });
+  const exporter = () => JSON.stringify({ exporte: new Date().toISOString(), blocs: ctx.blocs, etat: { enCours: ctx.enCours }, reglages: r }, null, 1);
+  el.querySelector('#r-export').onclick = () => {
+    const url = URL.createObjectURL(new Blob([exporter()], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = `chrono-${ctx.aujourdHui}.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    el.querySelector('#r-msg').textContent = `Fichier préparé : ${ctx.blocs.length} blocs.`;
+  };
+  el.querySelector('#r-importer').onclick = () => {
+    const msg = el.querySelector('#r-imp-msg');
+    let d;
+    try { d = JSON.parse(el.querySelector('#r-imp').value); } catch { msg.textContent = 'Le texte collé n\'est pas valide. Recopie-le en entier.'; return; }
+    const blocs = Array.isArray(d?.blocs) ? d.blocs.filter((b) => b && typeof b.id === 'string' && typeof b.matiereId === 'string' && Number.isFinite(b.debut) && Number.isFinite(b.fin) && b.fin > b.debut) : null;
+    if (!blocs) { msg.textContent = 'Aucun bloc trouvé dans ce texte.'; return; }
+    const ecritures = blocs.map((b) => ({ op: 'set', cle: 'b_' + b.id, valeur: { kind: 'bloc', id: b.id, matiereId: b.matiereId, debut: b.debut, fin: b.fin } }));
+    if (el.querySelector('#r-imp-reg').checked && Array.isArray(d.reglages?.matieres)) ecritures.push({ op: 'set', cle: 'reglages', valeur: { matieres: d.reglages.matieres, seuilGardeFouMin: d.reglages.seuilGardeFouMin ?? 180 } });
+    ctx.appliquer(ecritures);
+    msg.style.color = 'var(--ink)';
+    msg.textContent = `${blocs.length} bloc${blocs.length > 1 ? 's' : ''} importé${blocs.length > 1 ? 's' : ''}.`;
+    el.querySelector('#r-imp').value = '';
+  };
+  el.querySelector('#r-deco').onclick = () => ctx.deconnecter();
+  el.querySelector('#r-copie').onclick = async () => {
+    const json = exporter();
+    const txt = el.querySelector('#r-txt');
+    try { await navigator.clipboard.writeText(json); el.querySelector('#r-msg').textContent = `Copié : ${ctx.blocs.length} blocs. Colle-le où tu veux.`; }
+    catch { txt.hidden = false; txt.value = json; txt.select(); el.querySelector('#r-msg').textContent = 'Copie automatique impossible : sélectionne le texte ci-dessous et copie-le.'; }
+  };
+  el.querySelector('#r-retour').onclick = () => { location.hash = 'chrono'; };
+}

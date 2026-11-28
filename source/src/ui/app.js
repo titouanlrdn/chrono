@@ -1,0 +1,179 @@
+import { createClient } from '@supabase/supabase-js';
+import { creerStore, nouvelId } from '../store.js';
+import { creerDbSupabase } from '../supabase-db.js';
+import { SUPABASE_URL, SUPABASE_CLE } from '../config.js';
+import { jourMetier, ajouterJours, formatDuree } from '../temps.js';
+import { lancer, pause, changerMatiere, besoinGardeFou, corrigerArret } from '../chrono.js';
+import { REGLAGES_DEFAUT, esc } from '../defauts.js';
+import { rendreChrono, majChrono } from './ecran-chrono.js';
+import { rendreStats } from './ecran-stats.js';
+import { rendreBiblio } from './ecran-biblio.js';
+import { rendreReglages } from './reglages.js';
+import { dialogueBloc, dialogueGardeFou, dialogueOuvert } from './dialogues.js';
+
+const racine = document.getElementById('racine');
+const S = {
+  donnees: { blocs: [], etat: { enCours: null }, reglages: null },
+  recu: false, onglet: 'chrono', jourVu: null, store: null, gardeFouVu: new Set(), defautsEcrits: false, ui: {},
+};
+
+const lireOnglet = () => { const h = location.hash.slice(1); return ['chrono', 'stats', 'bibliotheque', 'reglages'].includes(h) ? h : 'chrono'; };
+
+function ctx() {
+  const maintenant = Date.now();
+  const reglages = S.donnees.reglages || REGLAGES_DEFAUT;
+  const parId = new Map(reglages.matieres.map((m) => [m.id, m]));
+  const aujourdHui = jourMetier(maintenant);
+  return {
+    maintenant, aujourdHui, jourVu: S.jourVu || aujourdHui, reglages,
+    matieres: reglages.matieres, blocs: S.donnees.blocs, enCours: S.donnees.etat.enCours,
+    nom: (id) => parId.get(id)?.nom || 'Matière supprimée',
+    couleur: (id) => parId.get(id)?.couleur || '#888780',
+    duree: (ms) => formatDuree(ms / 60e3),
+    nouvelId, appliquer: (w) => S.store.appliquer(w), ui: S.ui, rafraichir: rendre, deconnecter: () => S.deconnecter?.(),
+  };
+}
+
+function agir(fn) {
+  const cond = { enCoursId: S.donnees.etat.enCours?.id ?? null };
+  const { ecritures } = fn(S.donnees.etat, Date.now());
+  if (ecritures.length) S.store.appliquer(ecritures, cond);
+}
+
+function rendre() {
+  if (!S.recu) return;
+  const c = ctx();
+  const large = S.onglet === 'bibliotheque' || S.onglet === 'stats';
+  const reseau = !S.store.enLigne && S.store.enAttente ? `<p class="etat-reseau">Hors ligne · ${S.store.enAttente} modification${S.store.enAttente > 1 ? 's' : ''} en attente</p>` : '';
+  racine.innerHTML = `<div class="app ${large ? 'large' : ''}">
+      <div class="top" style="justify-content:flex-end;margin-bottom:0"><button class="icone" data-a="reglages" aria-label="Réglages" title="Réglages">⚙</button></div>
+      ${reseau}<div id="ecran"></div></div>
+    <nav class="onglets">
+      ${[['chrono', 'Chrono'], ['stats', 'Stats'], ['bibliotheque', 'Bibliothèque']].map(([id, t]) => `<button data-a="onglet" data-id="${id}" class="${S.onglet === id ? 'actif' : ''}">${t}</button>`).join('')}
+    </nav>`;
+  const ecran = racine.querySelector('#ecran');
+  if (S.onglet === 'chrono') rendreChrono(ecran, c);
+  else if (S.onglet === 'stats') rendreStats(ecran, c);
+  else if (S.onglet === 'bibliotheque') rendreBiblio(ecran, c);
+  else rendreReglages(ecran, c);
+  verifierGardeFou(c);
+}
+
+function verifierGardeFou(c) {
+  const e = c.enCours;
+  if (!e || S.gardeFouVu.has(e.id) || dialogueOuvert()) return;
+  if (!besoinGardeFou(S.donnees.etat, c.maintenant, c.reglages.seuilGardeFouMin || 180)) return;
+  S.gardeFouVu.add(e.id);
+  dialogueGardeFou(c, e, {
+    onArret: (t) => { if (S.donnees.etat.enCours?.id === e.id) agir((etat) => corrigerArret(etat, t)); },
+    onContinuer: () => {},
+  });
+}
+
+racine.addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-a]');
+  if (!b) return;
+  const a = b.dataset.a, id = b.dataset.id;
+  const c = ctx();
+  if (a === 'onglet') { location.hash = id; return; }
+  if (a === 'reglages') { location.hash = S.onglet === 'reglages' ? 'chrono' : 'reglages'; return; }
+  if (a === 'pause') agir((e, t) => pause(e, t));
+  else if (a === 'matiere') agir((e, t) => changerMatiere(e, id, t, nouvelId()));
+  else if (a === 'jour') { const j = ajouterJours(c.jourVu, +b.dataset.d); S.jourVu = j >= c.aujourdHui ? null : j; rendre(); }
+  else if (a === 'aujourdhui') { S.jourVu = null; rendre(); }
+  else if (a === 'ajouter') dialogueBloc(c, null, c.jourVu);
+  else if (a === 'modifier') { const bl = c.blocs.find((x) => x.id === id); if (bl) dialogueBloc(c, bl); }
+});
+
+addEventListener('hashchange', () => { S.onglet = lireOnglet(); window.scrollTo(0, 0); rendre(); });
+
+let dernierTic = 0;
+function tic(t) {
+  if (t - dernierTic > 1000) {
+    dernierTic = t;
+    if (S.recu && S.donnees.etat.enCours && S.onglet === 'chrono') { const z = racine.querySelector('#ecran'); if (z && !majChrono(z, ctx())) rendre(); verifierGardeFou(ctx()); }
+    else if (S.recu && S.onglet === 'chrono' && jourMetier(Date.now()) !== S.dernierJour) rendre();
+    S.dernierJour = jourMetier(Date.now());
+  }
+  requestAnimationFrame(tic);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) rendre(); });
+
+function message(texte) { racine.innerHTML = `<p class="message">${esc(texte)}</p>`; }
+
+function demoDb() {
+  const cle = 'chrono.demo';
+  let docs = {};
+  try { docs = JSON.parse(localStorage.getItem(cle) || '{}'); } catch {}
+  const ecouteurs = [];
+  const notifier = () => { try { localStorage.setItem(cle, JSON.stringify(docs)); } catch {} const snap = Object.entries(docs).map(([id, v]) => ({ id, data: () => v })); ecouteurs.forEach((f) => f({ docs: snap.map((d) => ({ ...d, exists: true })) })); };
+  return { collection: () => ({ doc: (k) => ({ get: async () => ({ id: k, exists: k in docs, data: () => docs[k] }), set: async (v) => { docs[k] = v; notifier(); }, delete: async () => { delete docs[k]; notifier(); } }), onSnapshot: (f) => { ecouteurs.push(f); setTimeout(notifier, 0); return () => {}; } }) };
+}
+
+function ecranConnexion(client, auConnecte) {
+  racine.innerHTML = `<div class="connexion">
+    <div class="logo-co">Chrono</div>
+    <p class="h">Ton temps de travail, matière par matière, sur tous tes appareils.</p>
+    <form id="f-co" class="feuille-co">
+      <label class="champ">E-mail<input id="co-mail" type="email" autocomplete="email" inputmode="email" required></label>
+      <label class="champ">Mot de passe<input id="co-mdp" type="password" autocomplete="current-password" minlength="6" required></label>
+      <p class="erreur" id="co-err" role="alert"></p>
+      <button class="gros" type="submit" id="co-ok">Se connecter</button>
+      <button type="button" id="co-crea">Créer mon compte</button>
+    </form></div>`;
+  const $ = (id) => racine.querySelector('#' + id);
+  const err = $('co-err');
+  const traduire = (m = '') => /invalid login/i.test(m) ? 'E-mail ou mot de passe incorrect.'
+    : /already registered|already exists/i.test(m) ? 'Un compte existe déjà avec cet e-mail : connecte-toi.'
+    : /at least 6/i.test(m) ? 'Le mot de passe doit faire au moins 6 caractères.'
+    : /fetch|network/i.test(m) ? 'Pas de connexion internet.' : (m || 'Une erreur est survenue.');
+  const agirAuth = async (creation) => {
+    const email = $('co-mail').value.trim(), password = $('co-mdp').value;
+    if (!email || password.length < 6) { err.textContent = 'Indique ton e-mail et un mot de passe d\'au moins 6 caractères.'; return; }
+    err.textContent = '';
+    $('co-ok').disabled = $('co-crea').disabled = true;
+    const { data, error } = creation ? await client.auth.signUp({ email, password }) : await client.auth.signInWithPassword({ email, password });
+    $('co-ok').disabled = $('co-crea').disabled = false;
+    if (error) { err.textContent = traduire(error.message); return; }
+    if (!data.session) { err.textContent = 'Compte créé, mais la confirmation par e-mail est encore activée dans Supabase.'; return; }
+    auConnecte(data.session.user.id);
+  };
+  $('f-co').addEventListener('submit', (e) => { e.preventDefault(); agirAuth(false); });
+  $('co-crea').onclick = () => agirAuth(true);
+}
+
+function lancerAvec(db, uid) {
+  let stockage;
+  try { stockage = window.localStorage; stockage.getItem('x'); } catch { const m = {}; stockage = { getItem: (k) => m[k] ?? null, setItem: (k, v) => { m[k] = v; } }; }
+  S.store = creerStore({ db, uid, stockage });
+  message('Chargement…');
+  const minuteur = setTimeout(() => { if (!S.recu) message('Chargement trop long. Vérifie ta connexion puis recharge la page.'); }, 10000);
+  S.store.surErreur = () => { clearTimeout(minuteur); if (!S.recu) message('Impossible de charger tes données. Vérifie ta connexion puis rouvre l\'appli.'); };
+  S.store.ecouter((d) => {
+    clearTimeout(minuteur);
+    S.donnees = d;
+    S.recu = true;
+    if (d.confirme && !d.reglages && !S.defautsEcrits) { S.defautsEcrits = true; S.store.appliquer([{ op: 'set', cle: 'reglages', valeur: REGLAGES_DEFAUT }]); }
+    rendre();
+  });
+  requestAnimationFrame(tic);
+}
+
+async function demarrer() {
+  S.onglet = lireOnglet();
+  if (location.protocol === 'file:') { lancerAvec(demoDb(), 'demo'); return; }
+  const client = createClient(SUPABASE_URL, SUPABASE_CLE, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
+  S.deconnecter = async () => {
+    await client.auth.signOut();
+    try { ['chrono.file', 'chrono.cache'].forEach((k) => localStorage.removeItem(k)); } catch {}
+    location.hash = 'chrono';
+    location.reload();
+  };
+  const { data } = await client.auth.getSession();
+  const demarrerSession = (uid) => lancerAvec(creerDbSupabase(client, uid, { stockage: window.localStorage }), uid);
+  if (data?.session) demarrerSession(data.session.user.id);
+  else ecranConnexion(client, demarrerSession);
+}
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+demarrer();
