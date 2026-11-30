@@ -8,6 +8,7 @@ import { REGLAGES_DEFAUT, esc } from '../defauts.js';
 import { rendreChrono, majChrono } from './ecran-chrono.js';
 import { rendreStats } from './ecran-stats.js';
 import { rendreBiblio } from './ecran-biblio.js';
+import { rendreForage, majForage } from './ecran-forage.js';
 import { rendreReglages } from './reglages.js';
 import { dialogueBloc, dialogueGardeFou, dialogueOuvert } from './dialogues.js';
 
@@ -17,7 +18,7 @@ const S = {
   recu: false, onglet: 'chrono', jourVu: null, store: null, gardeFouVu: new Set(), defautsEcrits: false, ui: {},
 };
 
-const lireOnglet = () => { const h = location.hash.slice(1); return ['chrono', 'stats', 'bibliotheque', 'reglages'].includes(h) ? h : 'chrono'; };
+const lireOnglet = () => { const h = location.hash.slice(1); return ['chrono', 'stats', 'bibliotheque', 'forage', 'reglages'].includes(h) ? h : 'chrono'; };
 
 function ctx() {
   const maintenant = Date.now();
@@ -26,7 +27,7 @@ function ctx() {
   const aujourdHui = jourMetier(maintenant);
   return {
     maintenant, aujourdHui, jourVu: S.jourVu || aujourdHui, reglages,
-    matieres: reglages.matieres, blocs: S.donnees.blocs, enCours: S.donnees.etat.enCours,
+    matieres: reglages.matieres, blocs: S.donnees.blocs, jeu: S.donnees.jeu, enCours: S.donnees.etat.enCours,
     nom: (id) => parId.get(id)?.nom || 'Matière supprimée',
     couleur: (id) => parId.get(id)?.couleur || '#888780',
     duree: (ms) => formatDuree(ms / 60e3),
@@ -43,18 +44,19 @@ function agir(fn) {
 function rendre() {
   if (!S.recu) return;
   const c = ctx();
-  const large = S.onglet === 'bibliotheque' || S.onglet === 'stats';
+  const large = S.onglet === 'bibliotheque' || S.onglet === 'stats' || S.onglet === 'forage';
   const reseau = !S.store.enLigne && S.store.enAttente ? `<p class="etat-reseau">Hors ligne · ${S.store.enAttente} modification${S.store.enAttente > 1 ? 's' : ''} en attente</p>` : '';
   racine.innerHTML = `<div class="app ${large ? 'large' : ''}">
       <div class="top" style="justify-content:flex-end;margin-bottom:0"><button class="icone" data-a="reglages" aria-label="Réglages" title="Réglages">⚙</button></div>
       ${reseau}<div id="ecran"></div></div>
     <nav class="onglets">
-      ${[['chrono', 'Chrono'], ['stats', 'Stats'], ['bibliotheque', 'Bibliothèque']].map(([id, t]) => `<button data-a="onglet" data-id="${id}" class="${S.onglet === id ? 'actif' : ''}">${t}</button>`).join('')}
+      ${[['chrono', 'Chrono'], ['stats', 'Stats'], ['bibliotheque', 'Biblio'], ['forage', 'Forage']].map(([id, t]) => `<button data-a="onglet" data-id="${id}" class="${S.onglet === id ? 'actif' : ''}">${t}</button>`).join('')}
     </nav>`;
   const ecran = racine.querySelector('#ecran');
   if (S.onglet === 'chrono') rendreChrono(ecran, c);
   else if (S.onglet === 'stats') rendreStats(ecran, c);
   else if (S.onglet === 'bibliotheque') rendreBiblio(ecran, c);
+  else if (S.onglet === 'forage') rendreForage(ecran, c);
   else rendreReglages(ecran, c);
   verifierGardeFou(c);
 }
@@ -91,6 +93,7 @@ let dernierTic = 0;
 function tic(t) {
   if (t - dernierTic > 1000) {
     dernierTic = t;
+    if (S.recu && S.donnees.etat.enCours && S.onglet === 'forage') { const z = racine.querySelector('#ecran'); if (z && !majForage(z, ctx())) rendre(); }
     if (S.recu && S.donnees.etat.enCours && S.onglet === 'chrono') { const z = racine.querySelector('#ecran'); if (z && !majChrono(z, ctx())) rendre(); verifierGardeFou(ctx()); }
     else if (S.recu && S.onglet === 'chrono' && jourMetier(Date.now()) !== S.dernierJour) rendre();
     S.dernierJour = jourMetier(Date.now());

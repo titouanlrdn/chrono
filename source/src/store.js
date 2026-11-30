@@ -36,7 +36,7 @@ export function creerStore({ db, uid, stockage, reessai = true, delaiEcriture = 
     const blocs = [];
     for (const [k, v] of docs) if (k.startsWith('b_') && v && v.kind === 'bloc') blocs.push(v);
     blocs.sort((a, b) => a.debut - b.debut);
-    return { blocs, etat: docs.get('etat') || { enCours: null }, reglages: docs.get('reglages') || null, confirme };
+    return { blocs, etat: docs.get('etat') || { enCours: null }, reglages: docs.get('reglages') || null, jeu: docs.get('jeu') || { achats: [] }, confirme };
   }
   const publier = () => { if (ecouteur) ecouteur(vue()); };
 

@@ -125,3 +125,12 @@ test('vue confirmée seulement après un snapshot du serveur', async () => {
   assert.equal(recus[0].confirme, false);
   assert.equal(recus.at(-1).confirme, true);
 });
+
+test('vue expose le document jeu', async () => {
+  const db = fausseDb(); const st = creerStore({ db, uid: 'u', stockage: stockage(), reessai: false });
+  const recus = []; st.ecouter((d) => recus.push(d));
+  await attendre();
+  assert.deepEqual(recus.at(-1).jeu, { achats: [] });
+  await st.appliquer([{ op: 'set', cle: 'jeu', valeur: { achats: [{ id: 'pierre', h: 10 }] } }]);
+  assert.deepEqual(recus.at(-1).jeu.achats, [{ id: 'pierre', h: 10 }]);
+});
