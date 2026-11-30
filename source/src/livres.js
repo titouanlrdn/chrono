@@ -17,7 +17,7 @@ export function construireLivres(segments) {
   }
   return [...par.values()]
     .filter((l) => l.minutes >= 5)
-    .map((l) => ({ ...l, epaisseur: Math.round(Math.min(26, Math.max(5, 5 + l.minutes / 8))), hauteur: 60 + (hash(l.jour + l.matiereId) % 31), brochure: l.minutes < 30 }))
+    .map((l) => ({ ...l, epaisseur: Math.max(4, Math.round(l.minutes / 6)), hauteur: 60 + (hash(l.jour + l.matiereId) % 31), brochure: l.minutes < 30 }))
     .sort((a, b) => (a.jour < b.jour ? -1 : a.jour > b.jour ? 1 : a.ordre - b.ordre));
 }
 

@@ -1,4 +1,4 @@
-import { bornesPeriode, periodePrecedente, ajouterJours } from './temps.js';
+import { bornesPeriode, periodePrecedente, ajouterJours, debutJour, finJour } from './temps.js';
 
 const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const JOURS = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'];
@@ -121,4 +121,14 @@ export function matieresDelaissees(segments, matieres, aujourdHui) {
     if (jours >= 4) out.push({ matiereId: m.id, jours });
   }
   return out;
+}
+
+export function lignesJours(segments, debut, fin) {
+  const lignes = [];
+  for (let j = debut; j <= fin; j = ajouterJours(j, 1)) {
+    const d0 = debutJour(j), L = finJour(j) - d0;
+    const morceaux = segments.filter((s) => s.jour === j).map((s) => ({ matiereId: s.matiereId, de: (s.debut - d0) / L, a: (s.fin - d0) / L, debut: s.debut, fin: s.fin }));
+    lignes.push({ jour: j, totalMin: morceaux.reduce((t, m) => t + (m.fin - m.debut) / 60e3, 0), morceaux });
+  }
+  return lignes;
 }

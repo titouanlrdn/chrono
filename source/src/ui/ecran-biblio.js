@@ -10,19 +10,32 @@ function assombrir(hex, f) {
   return `rgb(${c.join(',')})`;
 }
 
-function etagere(sem, ctx, index, livresGlobal) {
+const LARGEUR = 560;
+
+function rangees(livres) {
+  const out = [[]];
+  let x = 10, jourPrec = null;
+  for (const l of livres) {
+    const pas = (jourPrec && l.jour !== jourPrec ? 4 : 0) + l.epaisseur + 1;
+    if (x + pas > LARGEUR - 10 && out.at(-1).length) { out.push([]); x = 10; jourPrec = null; }
+    x += (jourPrec && l.jour !== jourPrec ? 4 : 0) + l.epaisseur + 1;
+    jourPrec = l.jour;
+    out.at(-1).push(l);
+  }
+  return out;
+}
+
+function planche(livres, ctx, livresGlobal, texteVide) {
   const H = 112, bas = 96;
-  let x = 10;
+  let x = 10, jourPrec = null;
   const parts = [];
-  let jourPrec = null;
-  for (const l of sem.livres) {
+  for (const l of livres) {
     if (jourPrec && l.jour !== jourPrec) x += 4;
     jourPrec = l.jour;
     const i = livresGlobal.push(l) - 1;
     const coul = ctx.couleur(l.matiereId);
     const h = l.brochure ? Math.round(l.hauteur * 0.82) : l.hauteur;
-    const w = l.epaisseur;
-    const y = bas - h;
+    const w = l.epaisseur, y = bas - h;
     const lab = `${ctx.nom(l.matiereId)} · ${formatDuree(l.minutes)} · ${nomJour(l.jour).toLowerCase()}`;
     let g = `<g class="livre" data-i="${i}" tabindex="0" role="img" aria-label="${esc(lab)}">`;
     g += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${l.brochure ? 0.5 : 1.2}" fill="${esc(coul)}"/>`;
@@ -31,24 +44,25 @@ function etagere(sem, ctx, index, livresGlobal) {
       g += `<rect x="${x}" y="${y + 6}" width="${w}" height="2" fill="${fonce}"/><rect x="${x}" y="${y + h - 10}" width="${w}" height="2" fill="${fonce}"/>`;
       if (w >= 12) g += `<rect x="${x + 2.5}" y="${y + h * 0.32}" width="${w - 5}" height="${Math.min(16, h * 0.18)}" rx="1" fill="#f4ead8" opacity=".9"/>`;
       g += `<rect x="${x}" y="${y}" width="1.2" height="${h}" fill="#fff" opacity=".18"/>`;
-    } else {
-      g += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff" opacity=".12"/>`;
-    }
-    g += '</g>';
-    parts.push(g);
+    } else g += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff" opacity=".12"/>`;
+    parts.push(g + '</g>');
     x += w + 1;
   }
-  const largeur = Math.max(340, x + 10);
-  const vide = !sem.livres.length ? `<text x="${largeur / 2}" y="62" text-anchor="middle" font-size="12" fill="#c9a77f">${index === 0 ? 'Les livres de cette semaine arriveront ici.' : ''}</text>` : '';
-  return `<div class="etagere"><div class="sem">Semaine du ${esc(nomJour(sem.debut, false).toLowerCase())}</div>
-    <svg viewBox="0 0 ${largeur} ${H}" preserveAspectRatio="xMinYMax meet" role="group" aria-label="Étagère">
-      <rect x="0" y="0" width="${largeur}" height="${H}" fill="var(--wood2)"/>
-      <rect x="0" y="0" width="${largeur}" height="${H}" fill="url(#ombre)"/>
+  const vide = !livres.length && texteVide ? `<text x="${LARGEUR / 2}" y="62" text-anchor="middle" font-size="12" fill="#c9a77f">${texteVide}</text>` : '';
+  return `<svg viewBox="0 0 ${LARGEUR} ${H}" role="group" aria-label="Étagère">
+      <rect x="0" y="0" width="${LARGEUR}" height="${H}" fill="var(--wood2)"/>
+      <rect x="0" y="0" width="${LARGEUR}" height="${H}" fill="url(#ombre)"/>
       ${vide}${parts.join('')}
-      <rect x="0" y="${bas}" width="${largeur}" height="10" fill="var(--wood)"/>
-      <rect x="0" y="${bas}" width="${largeur}" height="2" fill="#8a5a31"/>
-      <rect x="0" y="${bas + 10}" width="${largeur}" height="6" fill="var(--wood3)"/>
-    </svg></div>`;
+      <rect x="0" y="${bas}" width="${LARGEUR}" height="10" fill="var(--wood)"/>
+      <rect x="0" y="${bas}" width="${LARGEUR}" height="2" fill="#8a5a31"/>
+      <rect x="0" y="${bas + 10}" width="${LARGEUR}" height="6" fill="var(--wood3)"/>
+    </svg>`;
+}
+
+function etagere(sem, ctx, index, livresGlobal) {
+  const r = rangees(sem.livres);
+  return `<div class="etagere"><div class="sem">Semaine du ${esc(nomJour(sem.debut, false).toLowerCase())}</div>
+    ${r.map((liv) => planche(liv, ctx, livresGlobal, index === 0 ? 'Les livres de cette semaine arriveront ici.' : '')).join('')}</div>`;
 }
 
 export function rendreBiblio(el, ctx) {
@@ -66,7 +80,7 @@ export function rendreBiblio(el, ctx) {
   el.innerHTML = `<div class="biblio">
     <svg width="0" height="0" style="position:absolute"><defs><linearGradient id="ombre" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".35"/><stop offset=".25" stop-color="#000" stop-opacity="0"/></linearGradient></defs></svg>
     <div class="row2" style="margin:4px 0 6px"><span class="titre" style="margin:0">Ta bibliothèque</span><span class="h">${livres.length} livre${livres.length > 1 ? 's' : ''} · ${formatDuree(totalH)}</span></div>
-    <p class="h" style="font-size:13px;margin:0 0 10px">Un livre par matière et par jour · épaisseur = temps · moins de 30 min = brochure · une étagère par semaine</p>
+    <p class="h" style="font-size:13px;margin:0 0 10px">Un livre par matière et par jour · épaisseur proportionnelle au temps · moins de 30 min = brochure · une étagère par semaine</p>
     ${!livres.length ? '<p class="vide">Ta bibliothèque se remplira au fil de ton travail.</p>' : ''}
     ${html}
     <div class="bulle" hidden></div>

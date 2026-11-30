@@ -1,6 +1,7 @@
 import { esc, nomJour } from '../defauts.js';
+import { formatHeure } from '../temps.js';
 import { segmentsParJour, formatDuree, bornesPeriode, ajouterJours, periodePrecedente, jourSemaine } from '../temps.js';
-import { statsPeriode, statsTout, minutesParJour, serieActuelle, meilleureSerie, calendrier, progressionObjectifs, matieresDelaissees } from '../stats.js';
+import { lignesJours, statsPeriode, statsTout, minutesParJour, serieActuelle, meilleureSerie, calendrier, progressionObjectifs, matieresDelaissees } from '../stats.js';
 import { calculerTrophees } from '../trophees.js';
 import { construireLivres } from '../livres.js';
 
@@ -37,6 +38,20 @@ export function rendreStats(el, ctx) {
   const maxH = Math.max(60, ...st.histogramme.map((h) => h.min));
   const peu = st.histogramme.length > 14;
   const histo = st.histogramme.length ? `<div class="histo">${st.histogramme.map((h, i) => `<div class="col" title="${esc(h.label)} · ${formatDuree(h.min)}"><div class="b" style="height:${(h.min / maxH) * 100}%"></div><span>${!peu || i % 5 === 0 ? esc(h.label) : ''}</span></div>`).join('')}</div>` : '';
+
+  let journees = '';
+  if (ui.periode === 'semaine' || ui.periode === 'mois') {
+    const finVue = st.fin > auj ? auj : st.fin;
+    const lignes = st.debut <= finVue ? lignesJours(segs, st.debut, finVue).reverse() : [];
+    const JS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
+    const nomCourt = (j) => { const [y, m, d] = j.split('-').map(Number); return `${JS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]} ${d}`; };
+    const reperes = [['4 h', 0], ['8 h', 1 / 6], ['12 h', 2 / 6], ['16 h', 3 / 6], ['20 h', 4 / 6], ['0 h', 5 / 6], ['4 h', 1]];
+    journees = `<div class="titre">Tes journées</div>
+      <div class="journees">
+        <div class="jl axe"><span></span><div class="piste">${reperes.map(([t, x]) => `<i style="left:${x * 100}%">${t}</i>`).join('')}</div><span></span></div>
+        ${lignes.map((l) => `<div class="jl"><span class="jn">${esc(nomCourt(l.jour))}</span><div class="piste">${l.morceaux.map((m) => `<b style="left:${m.de * 100}%;width:${Math.max((m.a - m.de) * 100, 0.3)}%;background:${esc(ctx.couleur(m.matiereId))}" title="${esc(ctx.nom(m.matiereId))} · ${formatHeure(m.debut)} – ${formatHeure(m.fin)}"></b>`).join('')}</div><span class="jt">${l.totalMin ? formatDuree(l.totalMin) : ''}</span></div>`).join('')}
+      </div>`;
+  }
 
   const comp = st.comparaisonPct === null ? '' : ` · ${st.comparaisonPct >= 0 ? '+' : '−'}${Math.abs(st.comparaisonPct)} % par rapport à la période d'avant`;
 
@@ -96,6 +111,7 @@ export function rendreStats(el, ctx) {
           <div class="h" style="font-size:14px">${formatDuree(st.moyenneJourMin)} par jour en moyenne${comp}</div></div>
         ${histo}
         ${repart}
+        ${journees}
       </div>
       <div>
         ${objHtml}

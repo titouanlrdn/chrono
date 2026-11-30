@@ -114,3 +114,13 @@ input,select{min-height:44px;border-radius:10px;border:1px solid var(--line);bac
 .logo-co{font-family:Literata,Georgia,serif;font-size:44px;font-weight:600;letter-spacing:-1px}
 .feuille-co{display:grid;gap:12px;text-align:left;margin-top:16px}
 textarea{font-size:16px}
+.etagere svg+svg{margin-top:4px}
+.journees{display:grid;gap:5px;margin-top:4px}
+.jl{display:grid;grid-template-columns:52px minmax(0,1fr) 52px;align-items:center;gap:8px;font-size:12px}
+.jl .jn{color:var(--muted);white-space:nowrap}
+.jl .jt{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.jl .piste{position:relative;height:16px;background:var(--soft);border-radius:4px;background-image:linear-gradient(to right,transparent calc(33.333% - .5px),var(--line) calc(33.333% - .5px),var(--line) calc(33.333% + .5px),transparent calc(33.333% + .5px))}
+.jl .piste b{position:absolute;top:2px;bottom:2px;border-radius:3px}
+.jl.axe .piste{background:none;height:14px}
+.jl.axe i{position:absolute;transform:translateX(-50%);font-style:normal;color:var(--muted);font-size:11px;white-space:nowrap}
+.jl.axe i:first-child{transform:none}.jl.axe i:last-child{transform:translateX(-100%)}

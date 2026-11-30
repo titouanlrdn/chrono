@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { statsPeriode, statsTout, minutesParJour, serieActuelle, meilleureSerie, calendrier, progressionObjectifs, matieresDelaissees } from '../src/stats.js';
+import { lignesJours, statsPeriode, statsTout, minutesParJour, serieActuelle, meilleureSerie, calendrier, progressionObjectifs, matieresDelaissees } from '../src/stats.js';
 import { debutJour } from '../src/temps.js';
 
 const seg = (jour, matiereId, min, heure = 10) => { const d = debutJour(jour) + (heure - 4) * 3600e3; return { jour, matiereId, debut: d, fin: d + min * 60e3, blocId: jour + matiereId + heure }; };
@@ -83,4 +83,15 @@ test('aucune donnée', () => {
   assert.equal(r.moyenneJourMin, 0);
   assert.equal(statsTout([], '2026-11-28').totalMin, 0);
   assert.equal(meilleureSerie(new Map()), 0);
+});
+
+test('lignesJours : une ligne par jour, blocs placés sur l\'axe 4 h → 4 h', () => {
+  const l = lignesJours([seg('2026-11-23', 'eco', 120, 10), seg('2026-11-23', 'maths', 60, 16), seg('2026-11-25', 'eco', 30, 4)], '2026-11-23', '2026-11-25');
+  assert.deepEqual(l.map((x) => x.jour), ['2026-11-23', '2026-11-24', '2026-11-25']);
+  assert.equal(l[0].totalMin, 180);
+  assert.equal(l[1].morceaux.length, 0);
+  assert.equal(l[0].morceaux[0].matiereId, 'eco');
+  assert.equal(l[0].morceaux[0].de, 0.25);
+  assert.equal(l[0].morceaux[0].a, 1 / 3);
+  assert.equal(l[2].morceaux[0].de, 0);
 });

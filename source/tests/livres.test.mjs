@@ -12,14 +12,16 @@ test('moins de 5 min : pas de livre', () => {
 test('15 min : brochure, épaisseur minimale', () => {
   const [l] = construireLivres([seg('2026-11-28', 'e', 15)]);
   assert.equal(l.brochure, true);
-  assert.ok(l.epaisseur >= 5);
+  assert.equal(l.epaisseur, 4, 'minimum visible');
 });
 
-test('2 h : livre de 20 px, pas brochure ; plafond 26', () => {
-  const [l] = construireLivres([seg('2026-11-28', 'e', 120)]);
-  assert.equal(l.brochure, false);
-  assert.equal(l.epaisseur, 20);
-  assert.equal(construireLivres([seg('2026-11-28', 'e', 600)])[0].epaisseur, 26);
+test('épaisseur proportionnelle au temps : 4 h = 2 × 2 h, sans plafond', () => {
+  const ep = (min) => construireLivres([seg('2026-11-28', 'e', min)])[0].epaisseur;
+  assert.equal(ep(120), 20);
+  assert.equal(ep(240), 40);
+  assert.equal(ep(360), 60);
+  assert.equal(ep(600), 100);
+  assert.equal(construireLivres([seg('2026-11-28', 'e', 120)])[0].brochure, false);
 });
 
 test('deux sessions de la même matière le même jour = un livre', () => {
