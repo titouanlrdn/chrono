@@ -144,3 +144,8 @@ textarea{font-size:16px}
 @media(prefers-reduced-motion:no-preference){.mineur.actif .pioche{animation:pioche .6s ease-in-out infinite;transform-origin:4px -18px}}
 @keyframes pioche{50%{transform:rotate(35deg)}}
 @media(max-width:420px){.scene{grid-template-columns:minmax(0,1fr) 92px}.vit{grid-template-columns:1fr 1fr}}
+#f-coupe{touch-action:none;cursor:grab;user-select:none}
+#f-coupe:active{cursor:grabbing}
+.sauts{display:grid;gap:6px;margin-top:10px}
+.sauts button{min-height:40px;font-size:13px;padding:0 6px}
+.vue-info{font-size:13px;margin:6px 0 0}

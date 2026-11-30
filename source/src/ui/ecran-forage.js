@@ -21,11 +21,22 @@ function etatJeu(ctx) {
   return { h, e: simuler(h, ctx.jeu?.achats || []) };
 }
 
-function coupe(e, actif) {
-  const W = 220, H = 400;
-  const prof = e.km <= RAYON ? e.km : 2 * RAYON - e.km;
-  const S = Math.max(1.2, prof * 0.9 + 0.8);
-  const haut = Math.max(-0.12 * S, prof - 0.42 * S);
+const HV = 400;
+/** Fenêtre affichée autour d'une profondeur : zoom fin près de la surface, large en profondeur. */
+export function fenetreVue(centre) {
+  const S = Math.max(1.2, centre * 0.9 + 0.8);
+  return { S, haut: Math.max(-0.12 * S, centre - 0.42 * S) };
+}
+/** Déplace la vue de `pixels` (positif = plus profond), bornée entre 0 et `max` km. */
+export function deplacerVue(centre, pixels, max) {
+  return Math.min(max, Math.max(0, centre + (pixels / HV) * fenetreVue(centre).S * 0.6));
+}
+const profondeur = (e) => (e.km <= RAYON ? e.km : 2 * RAYON - e.km);
+
+function coupe(e, actif, vueKm = null) {
+  const W = 220, H = HV;
+  const prof = profondeur(e);
+  const { S, haut } = fenetreVue(vueKm ?? prof);
   const y = (d) => ((d - haut) / S) * H;
   let g = `<rect x="0" y="0" width="${W}" height="${H}" fill="#9fd3f0"/>`;
   if (y(0) > 0) g += `<rect x="0" y="${y(0) - 4}" width="${W}" height="4" fill="#5aa13b"/>`;
@@ -55,7 +66,9 @@ function coupe(e, actif) {
     g += `<line x1="0" x2="${W}" y1="${yy}" y2="${yy}" stroke="#fff" stroke-dasharray="3 4" opacity=".55"/><text x="4" y="${yy - 4}" font-size="10" fill="#fff" opacity=".9">${esc(t)} · ${fmtKm(d)}</text>`;
   }
   const yb = y(prof);
-  g += `<rect x="104" y="${Math.max(0, y(0))}" width="12" height="${Math.max(0, yb - Math.max(0, y(0)))}" fill="#21170f" opacity=".85"/>`;
+  const ytop = Math.max(0, y(0)), ybot = Math.min(H, yb);
+  if (ybot > ytop) g += `<rect x="104" y="${ytop}" width="12" height="${ybot - ytop}" fill="#21170f" opacity=".85"/>`;
+  if (yb < -40 || yb > H + 40) return `<svg viewBox="0 0 ${W} ${H}" class="coupe" role="img" aria-label="Coupe du sol">${g}</svg>`;
   g += `<g class="mineur ${actif ? 'actif' : ''}" transform="translate(110 ${yb})">
       <rect x="-5" y="-22" width="10" height="13" rx="3" fill="#2f6fb5"/>
       <circle cx="0" cy="-27" r="5" fill="#f2c9a0"/>
@@ -77,6 +90,14 @@ function miniTerre(e) {
   return `<svg viewBox="0 -12 160 186" class="mini" role="img" aria-label="Position dans la Terre">${g}</svg>`;
 }
 
+function infoVue(e, vueKm) {
+  const prof = profondeur(e);
+  if (vueKm === null) return 'Fais glisser la coupe pour explorer la Terre.';
+  const ecart = vueKm - prof;
+  const rel = Math.abs(ecart) < 0.05 ? 'au niveau de ton mineur' : ecart < 0 ? `${fmtKm(-ecart)} au-dessus de ton mineur (déjà creusé)` : `${fmtKm(ecart)} sous ton mineur (reste à creuser)`;
+  return `Tu regardes à ${fmtKm(vueKm)} de profondeur, ${rel} · ${coucheA(vueKm).nom}`;
+}
+
 function coutHtml(cout, inv) {
   return Object.entries(cout).map(([r, n]) => `<span class="${(inv[r] || 0) >= n ? '' : 'manque'}">${Math.floor(Math.min(inv[r] || 0, n))}/${n} ${esc(RESSOURCES[r].toLowerCase())}</span>`).join(' · ');
 }
@@ -93,7 +114,8 @@ function zonesVivantes(ctx) {
     tete: `<div class="row2"><span class="titre" style="margin:0">${e.antipodes ? 'Arrivé aux Antipodes !' : e.centreAtteint ? 'Cap sur les Antipodes' : 'Cap sur le centre de la Terre'}</span><span class="h">${formatDuree(h * 60)} de travail</span></div>
       <div class="kmbig">${fmtKm(e.km <= RAYON ? e.km : e.km)} <span class="h">/ ${objectif.toLocaleString('fr-FR')} km</span></div>
       <div class="barre fine" style="height:10px"><div style="width:${pct}%;background:#e0861c"></div></div>`,
-    coupe: coupe(e, actif),
+    coupe: coupe(e, actif, ctx.ui.vueKm ?? null),
+    vue: infoVue(e, ctx.ui.vueKm ?? null),
     mini: miniTerre(e),
     couche: `<div class="encart couche"><strong>${esc(e.couche.nom)}</strong> · ${fmtKm(e.km <= RAYON ? e.km : 2 * RAYON - e.km)} de profondeur · ${esc(e.couche.temp)}<br>${esc(e.couche.texte)}</div>`,
     vitesse: `<div class="vit"><div><div class="h">Vitesse</div><strong>${e.bloque ? 'à l\'arrêt' : fmtV(e.vitesse) + ' par heure de travail'}</strong></div>
@@ -110,7 +132,7 @@ export function majForage(el, ctx) {
   if (!z0) return false;
   const z = zonesVivantes(ctx);
   if (z.signature !== el.dataset.sig) return false;
-  for (const k of ['tete', 'coupe', 'mini', 'couche', 'vitesse', 'inventaire']) el.querySelector('#f-' + k).innerHTML = z[k];
+  for (const k of ['tete', 'coupe', 'vue', 'mini', 'couche', 'vitesse', 'inventaire']) el.querySelector('#f-' + k).innerHTML = z[k];
   return true;
 }
 
@@ -127,7 +149,9 @@ export function rendreForage(el, ctx) {
   el.innerHTML = `<div class="forage">
     <div id="f-tete">${z.tete}</div>
     ${bloque ? `<div class="encart alerte">Ton mineur est arrêté à ${fmtKm(bloque.frontiere)} : il lui faut la <strong>${esc(bloque.nom)}</strong> ${esc(bloque.pourquoi)}. Ses trouvailles continuent d'arriver.</div>` : ''}
-    <div class="scene"><div id="f-coupe">${z.coupe}</div><div class="cote"><div id="f-mini">${z.mini}</div></div></div>
+    <div class="scene"><div id="f-coupe">${z.coupe}</div><div class="cote"><div id="f-mini">${z.mini}</div>
+      <div class="sauts"><button data-vue="surface">Surface</button><button data-vue="mineur">Mineur</button><button data-vue="centre">Centre</button></div></div></div>
+    <p class="h vue-info" id="f-vue">${z.vue}</p>
     <div id="f-couche">${z.couche}</div>
     <div id="f-vitesse">${z.vitesse}</div>
     <div class="titre">Trouvailles</div><div id="f-inventaire">${z.inventaire}</div>
@@ -135,6 +159,30 @@ export function rendreForage(el, ctx) {
     <div class="titre">Outils</div><div class="liste">${OUTILS.map((a) => article(a, 'outil')).join('')}</div>
     <p class="erreur" id="f-msg" role="status"></p>
   </div>`;
+  const zone = el.querySelector('#f-coupe');
+  const redessiner = () => {
+    zone.innerHTML = coupe(e, !!ctx.enCours, ctx.ui.vueKm ?? null);
+    el.querySelector('#f-vue').textContent = infoVue(e, ctx.ui.vueKm ?? null);
+  };
+  const bouger = (px) => { ctx.ui.vueKm = deplacerVue(ctx.ui.vueKm ?? profondeur(e), px, RAYON); redessiner(); };
+  let dernierY = null;
+  zone.addEventListener('pointerdown', (ev) => { dernierY = ev.clientY; zone.setPointerCapture(ev.pointerId); });
+  zone.addEventListener('pointermove', (ev) => {
+    if (dernierY === null) return;
+    const echelle = HV / zone.getBoundingClientRect().height;
+    bouger((dernierY - ev.clientY) * echelle);
+    dernierY = ev.clientY;
+  });
+  const lacher = () => { dernierY = null; };
+  zone.addEventListener('pointerup', lacher);
+  zone.addEventListener('pointercancel', lacher);
+  zone.addEventListener('wheel', (ev) => { ev.preventDefault(); bouger(ev.deltaY * 0.5); }, { passive: false });
+  el.querySelector('.sauts').addEventListener('click', (ev) => {
+    const v = ev.target.closest('[data-vue]')?.dataset.vue;
+    if (!v) return;
+    ctx.ui.vueKm = v === 'mineur' ? null : v === 'surface' ? 0 : RAYON;
+    redessiner();
+  });
   el.querySelector('.forage').addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-achat]');
     if (!b) return;
