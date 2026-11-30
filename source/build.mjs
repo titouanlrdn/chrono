@@ -1,7 +1,7 @@
 import { build } from 'esbuild';
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, copyFileSync } from 'node:fs';
 
-const r = await build({ entryPoints: ['src/ui/app.js'], bundle: true, minify: true, format: 'iife', target: 'es2020', write: false });
+const r = await build({ entryPoints: ['src/ui/app.js'], bundle: true, minify: true, define: { __VERSION__: JSON.stringify(new Date().toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'short', timeStyle: 'short' })) }, format: 'iife', target: 'es2020', write: false });
 const js = r.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 const css = readFileSync('src/ui/style.css', 'utf8');
 const html = readFileSync('src/index.template.html', 'utf8').replace('/*CSS*/', () => css).replace('/*JS*/', () => js);

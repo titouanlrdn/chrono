@@ -39,6 +39,9 @@ export function rendreReglages(el, ctx) {
     <label class="champ" style="flex-direction:row;display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="r-imp-reg" checked style="width:auto;min-height:0"> Reprendre aussi les matières et objectifs</label>
     <button id="r-importer">Importer</button>
     <p class="erreur" id="r-imp-msg" role="status"></p>
+    <div class="sous">Application</div>
+    <p class="h" style="font-size:13px;margin:0 0 8px">Version du ${esc(typeof __VERSION__ !== 'undefined' ? __VERSION__ : 'dev')}</p>
+    <button id="r-maj">Forcer la mise à jour</button>
     <div class="sous">Compte</div>
     <button id="r-deco">Se déconnecter</button>
     <button id="r-retour" style="margin-top:18px;width:100%">Retour au chrono</button>
@@ -91,6 +94,11 @@ export function rendreReglages(el, ctx) {
     el.querySelector('#r-imp').value = '';
   };
   el.querySelector('#r-deco').onclick = () => ctx.deconnecter();
+  el.querySelector('#r-maj').onclick = async () => {
+    try { for (const r of (await navigator.serviceWorker?.getRegistrations()) || []) await r.unregister(); } catch {}
+    try { for (const k of await caches.keys()) await caches.delete(k); } catch {}
+    location.replace(location.pathname + '?maj=' + Date.now() + location.hash);
+  };
   el.querySelector('#r-copie').onclick = async () => {
     const json = exporter();
     const txt = el.querySelector('#r-txt');
