@@ -2,8 +2,6 @@ import { esc, nomJour } from '../defauts.js';
 import { formatHeure } from '../temps.js';
 import { segmentsParJour, formatDuree, bornesPeriode, ajouterJours, periodePrecedente, jourSemaine } from '../temps.js';
 import { couleurCalendrier, PALIERS_CALENDRIER, lignesJours, statsPeriode, statsTout, minutesParJour, serieActuelle, meilleureSerie, calendrier, } from '../stats.js';
-import { calculerTrophees } from '../trophees.js';
-import { construireLivres } from '../livres.js';
 
 const PERIODES = [['semaine', 'Semaine'], ['mois', 'Mois'], ['annee', 'Année'], ['tout', 'Tout']];
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -89,25 +87,6 @@ export function rendreStats(el, ctx) {
     bilan = `<div class="encart"><strong>Bilan de la semaine${js === 0 ? ' dernière' : ''}</strong><br>${formatDuree(b.totalMin)} de travail${b.comparaisonPct === null ? '' : `, ${b.comparaisonPct >= 0 ? '+' : '−'}${Math.abs(b.comparaisonPct)} % par rapport à la semaine d'avant`}.${top ? ` Matière la plus travaillée : ${esc(ctx.nom(top[0]))} (${formatDuree(top[1])}).` : ''}</div>`;
   }
 
-  const nbLivres = construireLivres(segs).length;
-  const tro = calculerTrophees({ segments: segs, matieres: ctx.matieres, nbLivres });
-  const FIXES = ['Heures de travail', 'Régularité', 'Grosses journées', 'Bibliothèque'];
-  const carte = (f) => {
-    const liste = tro.filter((t) => t.famille === f);
-    const faits = liste.filter((t) => t.debloque);
-    const suivant = liste.find((t) => !t.debloque);
-    return `<div class="tro"><div class="f">${esc(f)}</div>${faits.map((t) => `<div class="t ok">${esc(t.titre)}</div>`).join('')}${suivant ? `<div class="t verrou">${esc(suivant.titre)}</div><div class="barre fine"><div style="width:${(suivant.actuel / suivant.cible) * 100}%"></div></div><div class="h">${Math.floor(suivant.actuel)} / ${suivant.cible}</div>` : ''}</div>`;
-  };
-  const matFam = [...new Set(tro.map((t) => t.famille))].filter((f) => !FIXES.includes(f));
-  const carteMatieres = `<div class="tro large"><div class="f">Par matière (25, 50, 100 puis 200 h)</div>${matFam.map((f) => {
-    const liste = tro.filter((t) => t.famille === f);
-    const n = liste.filter((t) => t.debloque).length;
-    const suivant = liste.find((t) => !t.debloque);
-    return `<div class="trm"><span class="n"><span style="color:#BA7517">${'★'.repeat(n)}</span><span class="h">${'○'.repeat(liste.length - n)}</span> ${esc(f)}</span><span class="h">${suivant ? `${Math.floor(suivant.actuel)} / ${suivant.cible} h` : 'tout débloqué'}</span></div>`;
-  }).join('')}</div>`;
-  const troHtml = `<div class="titre">Trophées <span class="h" style="font-family:Inter,sans-serif;font-size:14px;font-weight:400">${tro.filter((t) => t.debloque).length} / ${tro.length}</span></div>
-    <div class="trophees">${FIXES.map(carte).join('')}${carteMatieres}</div>`;
-
   const vide = !segs.length ? '<p class="vide">Lance ton premier chrono pour voir tes statistiques.</p>' : '';
 
   el.innerHTML = `<div class="stats">
@@ -122,14 +101,13 @@ export function rendreStats(el, ctx) {
         </div>
         ${chiffres}
         ${histo}
-        ${journees}
       </div>
-      <div>
+      ${journees ? `<div class="g-jours">${journees}</div>` : ''}
+      <div class="g-droite">
         ${repart}
         ${calHtml}
       </div>
     </div>
-    ${troHtml}
   </div>`;
 
   const grille = el.querySelector('.cal');

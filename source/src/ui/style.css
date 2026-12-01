@@ -87,7 +87,7 @@ input,select{min-height:44px;border-radius:10px;border:1px solid var(--line);bac
 .tro .t.verrou::before{content:"○ "}
 .tro .h{font-size:12px}
 .grille{display:grid;gap:8px 32px}
-@media(min-width:900px){.grille{grid-template-columns:1fr 1fr}}
+@media(min-width:900px){.grille{grid-template-columns:1fr 1fr;grid-template-areas:'gauche droite' 'jours jours'}.g-gauche{grid-area:gauche}.g-droite{grid-area:droite}.g-jours{grid-area:jours}}
 .biblio{position:relative}
 .meuble{display:grid;gap:0}
 @media(min-width:900px){.meuble{grid-template-columns:1fr 1fr}}
