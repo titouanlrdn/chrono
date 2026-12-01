@@ -116,3 +116,14 @@ test('calendrier : dégradé du noir (0) au violet foncé (9 h), vert pile à 5 
   assert.notEqual(couleurCalendrier(270), couleurCalendrier(285), 'nuances intermédiaires');
   assert.match(couleurCalendrier(5), /^rgb\(/);
 });
+
+test('histogramme : détail par matière dans chaque bâton (jours et mois)', () => {
+  const s = [seg('2026-11-23', 'eco', 120), seg('2026-11-23', 'maths', 30, 15), seg('2026-11-24', 'maths', 60)];
+  const r = statsPeriode(s, 'semaine', '2026-11-25', '2026-11-25');
+  assert.deepEqual(r.histogramme[0].parMatiere, { eco: 120, maths: 30 });
+  assert.deepEqual(r.histogramme[2].parMatiere, {});
+  const an = statsPeriode([seg('2026-10-05', 'eco', 60), seg('2026-10-06', 'maths', 30)], 'annee', '2026-11-28', '2026-11-28');
+  assert.deepEqual(an.histogramme[1].parMatiere, { eco: 60, maths: 30 });
+  const tout = statsTout([seg('2026-11-27', 'eco', 60)], '2026-11-28');
+  assert.deepEqual(tout.histogramme[0].parMatiere, { eco: 60 });
+});

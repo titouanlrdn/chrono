@@ -37,7 +37,7 @@ export function rendreStats(el, ctx) {
 
   const maxH = Math.max(60, ...st.histogramme.map((h) => h.min));
   const peu = st.histogramme.length > 14;
-  const histo = st.histogramme.length ? `<div class="histo">${st.histogramme.map((h, i) => `<div class="col" title="${esc(h.label)} · ${formatDuree(h.min)}"><div class="b" style="height:${(h.min / maxH) * 100}%"></div><span>${!peu || i % 5 === 0 ? esc(h.label) : ''}</span></div>`).join('')}</div>` : '';
+  const histo = st.histogramme.length ? `<div class="histo">${st.histogramme.map((h, i) => `<div class="col" title="${esc(h.label)} · ${formatDuree(h.min)}${Object.entries(h.parMatiere || {}).sort((a, b) => b[1] - a[1]).map(([id, m]) => `\n${esc(ctx.nom(id))} : ${formatDuree(m)}`).join('')}"><div class="b pile" style="height:${(h.min / maxH) * 100}%">${Object.entries(h.parMatiere || {}).sort((a, b) => b[1] - a[1]).map(([id, m]) => `<i style="flex:${m} 0 0;background:${esc(ctx.couleur(id))}" title="${esc(ctx.nom(id))} · ${formatDuree(m)}"></i>`).join('')}</div><span>${!peu || i % 5 === 0 ? esc(h.label) : ''}</span></div>`).join('')}</div>` : '';
 
   let journees = '';
   if (ui.periode === 'semaine' || ui.periode === 'mois') {

@@ -31,8 +31,9 @@ function histoMois(segments, debut, fin, avecAnnee) {
   while (y < yf || (y === yf && m <= mf)) {
     const cle = `${y}-${String(m + 1).padStart(2, '0')}`;
     let t = 0;
-    for (const s of segments) if (s.jour.startsWith(cle)) t += min(s);
-    out.push({ label: MOIS[m] + (avecAnnee ? ' ' + String(y).slice(2) : ''), min: t });
+    const parMatiere = {};
+    for (const s of segments) if (s.jour.startsWith(cle)) { t += min(s); parMatiere[s.matiereId] = (parMatiere[s.matiereId] || 0) + min(s); }
+    out.push({ label: MOIS[m] + (avecAnnee ? ' ' + String(y).slice(2) : ''), min: t, parMatiere });
     if (++m === 12) { m = 0; y++; }
   }
   return out;
@@ -54,7 +55,7 @@ export function statsPeriode(segments, type, jour, aujourdHui) {
     const pj = minutesParJour(segments);
     histogramme = Array.from({ length: n }, (_, i) => {
       const j = ajouterJours(debut, i);
-      return { label: type === 'semaine' ? JOURS[i] : String(+j.slice(8)), min: pj.get(j) || 0, jour: j };
+      return { label: type === 'semaine' ? JOURS[i] : String(+j.slice(8)), min: pj.get(j) || 0, jour: j, parMatiere: repartition(segments, j, j) };
     });
   }
   return {

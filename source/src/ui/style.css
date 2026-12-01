@@ -199,3 +199,6 @@ body.fond-biblio .onglets button.actif{color:#fff}
 .legende-cal{flex-direction:row;gap:6px}
 .legende-cal .degrade{width:12px;border-radius:4px;flex:none}
 .legende-cal .graduations{display:flex;flex-direction:column;justify-content:space-between;font-size:11px;color:var(--muted);white-space:nowrap;line-height:1}
+
+.histo .b.pile{display:flex;flex-direction:column-reverse;background:transparent;opacity:1;overflow:hidden;gap:1px}
+.histo .b.pile i{display:block;min-height:1px}
