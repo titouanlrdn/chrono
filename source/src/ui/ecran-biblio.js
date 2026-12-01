@@ -24,14 +24,19 @@ function planche(livres, ctx, livresGlobal, texteVide, etiquette = '') {
     const h = l.brochure ? Math.round(l.hauteur * 0.82) : l.hauteur;
     const w = l.epaisseur, y = bas - h;
     const lab = `${ctx.nom(l.matiereId)} · ${formatDuree(l.minutes)} · ${nomJour(l.jour).toLowerCase()}`;
+    const D = Math.min(5, 2 + w * 0.12), dy = D * 0.55;
     let g = `<g class="livre" data-i="${i}" tabindex="0" role="img" aria-label="${esc(lab)}">`;
+    g += `<polygon points="${x + w},${y + 2} ${x + w + D + 1.5},${y + 2 - dy} ${x + w + D + 1.5},${bas} ${x + w},${bas}" fill="#000" opacity=".28"/>`;
     g += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${l.brochure ? 0.5 : 1.2}" fill="${esc(coul)}"/>`;
     if (!l.brochure) {
       const fonce = assombrir(coul, 0.55);
       g += `<rect x="${x}" y="${y + 6}" width="${w}" height="2" fill="${fonce}"/><rect x="${x}" y="${y + h - 10}" width="${w}" height="2" fill="${fonce}"/>`;
       if (w >= 12) g += `<rect x="${x + 2.5}" y="${y + h * 0.32}" width="${w - 5}" height="${Math.min(16, h * 0.18)}" rx="1" fill="#f4ead8" opacity=".9"/>`;
-      g += `<rect x="${x}" y="${y}" width="1.2" height="${h}" fill="#fff" opacity=".18"/>`;
-    } else g += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff" opacity=".12"/>`;
+    }
+    g += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#dos)"/>`;
+    const fonceDessus = assombrir(coul, 0.7);
+    g += `<polygon points="${x},${y} ${x + w},${y} ${x + w + D},${y - dy} ${x + D},${y - dy}" fill="#efe2c4" stroke="${fonceDessus}" stroke-width=".8" stroke-linejoin="round"/>`;
+    if (w >= 6) for (let k = 1; k <= 2; k++) { const t = k / 3; g += `<line x1="${x + 1.2 + D * t}" y1="${y - dy * t}" x2="${x + w - 1.2 + D * t}" y2="${y - dy * t}" stroke="#cdbb95" stroke-width=".5"/>`; }
     parts.push(g + '</g>');
     x += w + ESPACE_LIVRES;
   }
@@ -66,7 +71,7 @@ export function rendreBiblio(el, ctx) {
   }).join('');
 
   el.innerHTML = `<div class="biblio">
-    <svg width="0" height="0" style="position:absolute"><defs><linearGradient id="ombre" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".35"/><stop offset=".25" stop-color="#000" stop-opacity="0"/></linearGradient></defs></svg>
+    <svg width="0" height="0" style="position:absolute"><defs><linearGradient id="ombre" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".35"/><stop offset=".25" stop-color="#000" stop-opacity="0"/></linearGradient><linearGradient id="dos" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".28"/><stop offset=".3" stop-color="#fff" stop-opacity=".16"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".38"/></linearGradient></defs></svg>
     <div class="fronton">
       <div class="plaque grande">Ta bibliothèque</div>
       <div class="compte">${livres.length} livre${livres.length > 1 ? 's' : ''} · ${formatDuree(totalH)} de travail</div>
