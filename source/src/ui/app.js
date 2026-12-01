@@ -57,6 +57,8 @@ function rendre() {
   const c = ctx();
   const large = S.onglet === 'bibliotheque' || S.onglet === 'stats';
   const reseau = !S.store.enLigne && S.store.enAttente ? `<p class="etat-reseau">Hors ligne · ${S.store.enAttente} modification${S.store.enAttente > 1 ? 's' : ''} en attente</p>` : '';
+  document.body.classList.toggle('fond-biblio', S.onglet === 'bibliotheque');
+  document.querySelectorAll('meta[name=theme-color]').forEach((m) => { m.dataset.orig ??= m.content; m.content = S.onglet === 'bibliotheque' ? '#a87a50' : m.dataset.orig; });
   racine.innerHTML = `<div class="app ${large ? 'large' : ''} ${S.onglet === 'bibliotheque' ? 'page-biblio' : ''}">
       <div class="top" style="justify-content:flex-end;margin-bottom:0"><button class="icone" data-a="reglages" aria-label="Réglages" title="Réglages">⚙</button></div>
       ${reseau}<div id="ecran"></div></div>

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#14120f" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#f6f3ec" media="(prefers-color-scheme: light)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Chrono">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -24,8 +24,8 @@ COLOUR and TYPE: papier blanc, encre presque noire, bois brun ; Literata pour le
 LAYOUT: une colonne de 560px max, onglets en bas, dialogues en feuille.
 */
 :root{color-scheme:light dark;
---bg:light-dark(#ffffff,#14120f);--ink:light-dark(#1c1917,#f1ece4);--muted:light-dark(#6b645c,#a39a8f);
---line:light-dark(#e7e2da,#2c2823);--soft:light-dark(#f5f2ed,#1d1a16);--card:light-dark(#ffffff,#1a1714);
+--bg:light-dark(#f6f3ec,#14120f);--ink:light-dark(#1c1917,#f1ece4);--muted:light-dark(#6b645c,#a39a8f);
+--line:light-dark(#e2ddd3,#2c2823);--soft:light-dark(#ece7dd,#1d1a16);--card:light-dark(#fbf9f4,#1a1714);
 --wood:#6b4423;--wood2:#4a2e17;--wood3:#2e1c0d;--accent:light-dark(#1c1917,#f1ece4);--danger:light-dark(#a32d2d,#f09595)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -190,6 +190,13 @@ textarea{font-size:16px}
 .mdet{font-size:13px}
 .carte-editeur{border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:22px;display:grid;gap:12px}
 
+body.fond-biblio{background:#a87a50}
+body.fond-biblio .onglets{background:#a87a50;border-top:1px solid #8e6440}
+body.fond-biblio .onglets button{color:#f3e2c2}
+body.fond-biblio .onglets button.actif{color:#fff}
+.app.page-biblio .top{background:#a87a50;margin:calc(-1 * max(12px,env(safe-area-inset-top))) 0 0;padding:max(12px,env(safe-area-inset-top)) 12px 6px}
+.app.page-biblio .icone{color:#fff6e6}
+
 </style>
 </head>
 <body>
@@ -336,7 +343,7 @@ ${y}`}var P=class extends Error{constructor({message:e,code:r,cause:s,name:n}){v
     <button id="r-importer">Importer</button>
     <p class="erreur" id="r-imp-msg" role="status"></p>
     <div class="sous">Application</div>
-    <p class="h" style="font-size:13px;margin:0 0 8px">Version du ${_("01/12/2026 14:48")}</p>
+    <p class="h" style="font-size:13px;margin:0 0 8px">Version du ${_("01/12/2026 14:52")}</p>
     <button id="r-maj">Forcer la mise \xE0 jour</button>
     <div class="sous">Compte</div>
     <button id="r-deco">Se d\xE9connecter</button>
@@ -403,7 +410,7 @@ ${y}`}var P=class extends Error{constructor({message:e,code:r,cause:s,name:n}){v
         <button data-lancer="${o}" class="gros">Lancer</button>
       </div>`}).join("")}</div>`:`<p class="h">Aucun mod\xE8le pour l'instant. Pr\xE9pare un programme ci-dessous et enregistre-le comme mod\xE8le.</p>`}
     <div class="carte-editeur" id="editeur"></div>
-  </div>`,t.querySelectorAll("[data-lancer]").forEach(i=>{i.onclick=()=>r(structuredClone(n[+i.dataset.lancer].etapes))}),Hi(t.querySelector("#editeur"),e,r)}var Ee=document.getElementById("racine"),E={donnees:{blocs:[],etat:{enCours:null},reglages:null},recu:!1,onglet:"chrono",jourVu:null,store:null,gardeFouVu:new Set,defautsEcrits:!1,ui:{}},zi=()=>{let t=location.hash.slice(1);return["chrono","minuteur","stats","bibliotheque","reglages"].includes(t)?t:"chrono"};function Bt(){let t=Date.now(),e=E.donnees.reglages||fs,r=new Map(e.matieres.map(n=>[n.id,n])),s=pe(t);return{maintenant:t,aujourdHui:s,jourVu:E.jourVu||s,reglages:e,matieres:e.matieres,enCours:E.donnees.etat.enCours,programme:E.donnees.etat.programme||null,blocs:E.donnees.etat.programme?[...E.donnees.blocs,...ps(E.donnees.etat.programme,t).map(n=>({...n,virtuel:!0}))]:E.donnees.blocs,nom:n=>r.get(n)?.nom||"Mati\xE8re supprim\xE9e",couleur:n=>r.get(n)?.couleur||"#888780",duree:n=>L(n/6e4),nouvelId:gr,appliquer:n=>E.store.appliquer(n),ui:E.ui,rafraichir:ge,deconnecter:()=>E.deconnecter?.()}}function Ue(t){let e={enCoursId:E.donnees.etat.enCours?.id??null},{ecritures:r}=t(E.donnees.etat,Date.now());r.length&&E.store.appliquer(r,e)}function Ul(t){Ue((e,r)=>yi(e,t,r,gr()))}function Xi(){let t=E.donnees.etat.programme;!t||E.programmeFini===t.id||wr(t,Date.now()).termine&&(E.programmeFini=t.id,E.store.appliquer(ms(E.donnees.etat,Date.now()).ecritures))}function ge(){if(!E.recu)return;Xi();let t=Bt(),e=E.onglet==="bibliotheque"||E.onglet==="stats",r=!E.store.enLigne&&E.store.enAttente?`<p class="etat-reseau">Hors ligne \xB7 ${E.store.enAttente} modification${E.store.enAttente>1?"s":""} en attente</p>`:"";Ee.innerHTML=`<div class="app ${e?"large":""} ${E.onglet==="bibliotheque"?"page-biblio":""}">
+  </div>`,t.querySelectorAll("[data-lancer]").forEach(i=>{i.onclick=()=>r(structuredClone(n[+i.dataset.lancer].etapes))}),Hi(t.querySelector("#editeur"),e,r)}var Ee=document.getElementById("racine"),E={donnees:{blocs:[],etat:{enCours:null},reglages:null},recu:!1,onglet:"chrono",jourVu:null,store:null,gardeFouVu:new Set,defautsEcrits:!1,ui:{}},zi=()=>{let t=location.hash.slice(1);return["chrono","minuteur","stats","bibliotheque","reglages"].includes(t)?t:"chrono"};function Bt(){let t=Date.now(),e=E.donnees.reglages||fs,r=new Map(e.matieres.map(n=>[n.id,n])),s=pe(t);return{maintenant:t,aujourdHui:s,jourVu:E.jourVu||s,reglages:e,matieres:e.matieres,enCours:E.donnees.etat.enCours,programme:E.donnees.etat.programme||null,blocs:E.donnees.etat.programme?[...E.donnees.blocs,...ps(E.donnees.etat.programme,t).map(n=>({...n,virtuel:!0}))]:E.donnees.blocs,nom:n=>r.get(n)?.nom||"Mati\xE8re supprim\xE9e",couleur:n=>r.get(n)?.couleur||"#888780",duree:n=>L(n/6e4),nouvelId:gr,appliquer:n=>E.store.appliquer(n),ui:E.ui,rafraichir:ge,deconnecter:()=>E.deconnecter?.()}}function Ue(t){let e={enCoursId:E.donnees.etat.enCours?.id??null},{ecritures:r}=t(E.donnees.etat,Date.now());r.length&&E.store.appliquer(r,e)}function Ul(t){Ue((e,r)=>yi(e,t,r,gr()))}function Xi(){let t=E.donnees.etat.programme;!t||E.programmeFini===t.id||wr(t,Date.now()).termine&&(E.programmeFini=t.id,E.store.appliquer(ms(E.donnees.etat,Date.now()).ecritures))}function ge(){if(!E.recu)return;Xi();let t=Bt(),e=E.onglet==="bibliotheque"||E.onglet==="stats",r=!E.store.enLigne&&E.store.enAttente?`<p class="etat-reseau">Hors ligne \xB7 ${E.store.enAttente} modification${E.store.enAttente>1?"s":""} en attente</p>`:"";document.body.classList.toggle("fond-biblio",E.onglet==="bibliotheque"),document.querySelectorAll("meta[name=theme-color]").forEach(n=>{var i;(i=n.dataset).orig??(i.orig=n.content),n.content=E.onglet==="bibliotheque"?"#a87a50":n.dataset.orig}),Ee.innerHTML=`<div class="app ${e?"large":""} ${E.onglet==="bibliotheque"?"page-biblio":""}">
       <div class="top" style="justify-content:flex-end;margin-bottom:0"><button class="icone" data-a="reglages" aria-label="R\xE9glages" title="R\xE9glages">\u2699</button></div>
       ${r}<div id="ecran"></div></div>
     <nav class="onglets">
