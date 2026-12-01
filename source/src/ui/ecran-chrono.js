@@ -109,8 +109,8 @@ export function rendreChrono(el, ctx) {
 }
 
 function formatTotal(min) {
-  const t = Math.floor(min);
-  return `${Math.floor(t / 60)} h ${String(t % 60).padStart(2, '0')}`;
+  const t = Math.floor(min * 60 + 1e-6);
+  return `${Math.floor(t / 3600)}:${String(Math.floor((t % 3600) / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
 }
 
 function chronoBloc(ms) {
