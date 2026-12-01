@@ -9,7 +9,7 @@ import { rendreChrono, majChrono } from './ecran-chrono.js';
 import { rendreStats } from './ecran-stats.js';
 import { rendreBiblio } from './ecran-biblio.js';
 import { rendreReglages } from './reglages.js';
-import { dialogueBloc, dialogueGardeFou, dialogueOuvert } from './dialogues.js';
+import { dialogueBloc, dialogueGardeFou, dialogueOuvert, dialoguePerdu } from './dialogues.js';
 import { rendreMinuteur, majMinuteur } from './ecran-minuteur.js';
 import { lancerPerdu, arreterPerdu } from '../perdu.js';
 import { blocsProgramme, positionProgramme, lancerProgramme, pauseProgramme, reprendreProgramme, terminerProgramme } from '../programme.js';
@@ -142,6 +142,8 @@ racine.addEventListener('click', (ev) => {
   else if (a === 'matiere') agir(sansPerdu((e, t) => changerMatiere(e, id, t, nouvelId())));
   else if (a === 'perdu-lancer') agir((e, t) => lancerPerdu(e, t, nouvelId()));
   else if (a === 'perdu-arreter') agir((e, t) => arreterPerdu(e, t));
+  else if (a === 'perdu-ajouter') dialoguePerdu(c, null, c.jourVu);
+  else if (a === 'perdu-modifier') { const p = c.perdus.find((x) => x.id === id); if (p) dialoguePerdu(c, p); }
   else if (a === 'jour') { const j = ajouterJours(c.jourVu, +b.dataset.d); S.jourVu = j >= c.aujourdHui ? null : j; rendre(); }
   else if (a === 'aujourdhui') { S.jourVu = null; rendre(); }
   else if (a === 'ajouter') dialogueBloc(c, null, c.jourVu);

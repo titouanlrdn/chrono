@@ -252,3 +252,6 @@ body.fond-biblio .onglets button.actif{color:#fff}
 .perdu-stats .titre{color:light-dark(#9b3b31,#f0a59c)}
 .pv-grand{font-family:Literata,Georgia,serif;font-size:clamp(40px,10vw,64px);font-weight:600;color:light-dark(#9b3b31,#f0a59c);line-height:1.1}
 .perdu-liste{margin:0;padding-left:20px;display:grid;gap:6px;font-size:15px}
+
+.perdu-liste-jour{margin-top:8px}
+.ajout-perdu{color:light-dark(#9b3b31,#f0a59c);border-color:light-dark(#f1c9c4,#4a2420)}

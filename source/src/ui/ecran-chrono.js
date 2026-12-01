@@ -3,6 +3,7 @@ import { formatDuree, formatHeure, partiesParis } from '../temps.js';
 import { resumeJour } from '../chrono.js';
 import { positionProgramme } from '../programme.js';
 import { minutesPerdues } from '../perdu.js';
+import { jourMetier as jourDe } from '../temps.js';
 
 export function zonesChrono(ctx) {
   const { jourVu, aujourdHui, enCours, maintenant } = ctx;
@@ -74,10 +75,15 @@ export function majChrono(el, ctx) {
 export function rendreChrono(el, ctx) {
   const { jourVu, aujourdHui, enCours } = ctx;
   const { estAujourdhui, r, segs, barre, chips, enCoursHtml, prog, perduTxt, perduCourant } = zonesChrono(ctx);
-  const perduCarte = estAujourdhui ? `<div class="perdu-carte ${ctx.perduEnCours ? 'actif' : ''}">
+  const perdusJour = ctx.perdus.filter((p) => jourDe(p.debut) === jourVu || jourDe(p.fin - 1) === jourVu).sort((a, b) => b.debut - a.debut);
+  const perduListe = `<div class="liste perdu-liste-jour">
+      ${perdusJour.map((p) => `<button class="ligne" data-a="perdu-modifier" data-id="${esc(p.id)}"><span class="pastille" style="background:#c0392b"></span><span class="h">${formatHeure(p.debut)} – ${formatHeure(p.fin)}</span><span class="n">Temps perdu</span><span class="d">${formatDuree((p.fin - p.debut) / 60e3)}</span></button>`).join('')}
+      <button data-a="perdu-ajouter" class="ajout-perdu">+ Ajouter du temps perdu oublié</button>
+    </div>`;
+  const perduCarte = !estAujourdhui ? `<div class="titre">Temps perdu</div>${perduListe}` : `<div class="perdu-carte ${ctx.perduEnCours ? 'actif' : ''}">
       <div><div class="lb">${ctx.perduEnCours ? 'Tu procrastines depuis <strong id="z-perdu-cours">' + perduCourant + '</strong>' : "Temps perdu aujourd'hui"}</div><div class="pv" id="z-perdu">${perduTxt}</div></div>
       <button data-a="${ctx.perduEnCours ? 'perdu-arreter' : 'perdu-lancer'}">${ctx.perduEnCours ? "J'arrête, je retourne bosser" : 'Je procrastine'}</button>
-    </div>` : '';
+    </div>${perduListe}`;
 
   const actives = ctx.matieres.filter((m) => !m.archivee);
   const actions = !estAujourdhui ? '' : prog ? '' : `<div class="actions">

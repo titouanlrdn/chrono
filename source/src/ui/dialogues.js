@@ -164,3 +164,45 @@ export function editeurProgramme(zone, ctx, onLancer) {
   });
   dessiner();
 }
+
+/** Ajout (bloc = null) ou modification d'un bloc de temps perdu. */
+export function dialoguePerdu(ctx, bloc, jourParDefaut) {
+  const jour = bloc ? jourMetier(bloc.debut) : jourParDefaut;
+  const v = monter(`
+    <h2>${bloc ? 'Modifier le temps perdu' : 'Ajouter du temps perdu oublié'}</h2>
+    <label class="champ">Jour<input id="dp-jour" type="date" value="${esc(jour)}" max="${esc(ctx.aujourdHui)}"></label>
+    <div class="deux">
+      <label class="champ">Début<input id="dp-deb" type="time" value="${bloc ? heureSaisie(bloc.debut) : ''}"></label>
+      <label class="champ">Fin<input id="dp-fin" type="time" value="${bloc ? heureSaisie(bloc.fin) : ''}"></label>
+    </div>
+    <p class="erreur" id="dp-err" role="alert"></p>
+    <div class="boutons">
+      ${bloc ? '<button id="dp-sup" style="margin-right:auto">Supprimer</button>' : ''}
+      <button id="dp-ann">Annuler</button>
+      <button id="dp-ok" class="principal">Enregistrer</button>
+    </div>`);
+  const $ = (id) => v.querySelector('#' + id);
+  const err = $('dp-err');
+  v.querySelectorAll('input').forEach((i) => i.addEventListener('input', () => { err.textContent = ''; }));
+  $('dp-ann').onclick = fermer;
+  if (bloc) {
+    let confirmer = false;
+    $('dp-sup').onclick = () => {
+      if (!confirmer) { confirmer = true; $('dp-sup').textContent = 'Confirmer la suppression'; $('dp-sup').style.color = 'var(--danger)'; return; }
+      ctx.appliquer([{ op: 'delete', cle: 'p_' + bloc.id }]);
+      fermer();
+    };
+  }
+  $('dp-ok').onclick = () => {
+    const j = $('dp-jour').value, d = $('dp-deb').value, f = $('dp-fin').value;
+    if (!j || !d || !f) { err.textContent = 'Indique le jour, le début et la fin.'; return; }
+    const { debut, fin } = intervalleSaisi(j, d, f);
+    const nouveau = { id: bloc?.id || ctx.nouvelId(), kind: 'perdu', matiereId: '__perdu', debut, fin };
+    const autres = [...ctx.perdus.map((p) => ({ ...p, matiereId: '__perdu' })), ...ctx.blocs.filter((b) => !b.virtuel)];
+    const enCours = ctx.perduEnCours ? { ...ctx.perduEnCours, matiereId: '__perdu' } : ctx.enCours;
+    const msg = validerBloc(nouveau, autres, enCours, Date.now(), (id) => (id === '__perdu' ? 'Temps perdu' : ctx.nom(id)));
+    if (msg) { err.textContent = msg; return; }
+    ctx.appliquer([{ op: 'set', cle: 'p_' + nouveau.id, valeur: { kind: 'perdu', id: nouveau.id, debut, fin } }]);
+    fermer();
+  };
+}
