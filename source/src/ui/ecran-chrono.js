@@ -2,6 +2,7 @@ import { esc, nomJour } from '../defauts.js';
 import { formatDuree, formatHeure, partiesParis } from '../temps.js';
 import { resumeJour } from '../chrono.js';
 import { positionProgramme } from '../programme.js';
+import { minutesPerdues } from '../perdu.js';
 
 export function zonesChrono(ctx) {
   const { jourVu, aujourdHui, enCours, maintenant } = ctx;
@@ -26,7 +27,8 @@ export function zonesChrono(ctx) {
   const enCoursHtml = ctx.programme ? '' : estAujourdhui && enCours
     ? `<div><span class="encours"><span class="pastille" style="background:${esc(ctx.couleur(enCours.matiereId))}"></span>${esc(ctx.nom(enCours.matiereId))} · ${chronoBloc(maintenant - enCours.debut)} en cours</span></div>`
     : estAujourdhui ? `<div><span class="encours" style="color:var(--muted)">${segs.length ? 'En pause' : 'Choisis une matière pour commencer'}</span></div>` : '';
-  return { estAujourdhui, r, segs, barre, chips, enCoursHtml, prog: zoneProgramme(ctx) };
+  const perduMin = minutesPerdues(ctx.perdus, ctx.perduEnCours, ctx.jourVu, ctx.jourVu, ctx.maintenant);
+  return { estAujourdhui, r, segs, barre, chips, enCoursHtml, prog: zoneProgramme(ctx), perduTxt: formatTotal(perduMin), perduCourant: ctx.perduEnCours ? formatTotal((ctx.maintenant - ctx.perduEnCours.debut) / 60e3) : '' };
 }
 
 export const hms = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : String(m)) + ':' + String(x).padStart(2, '0'); };
@@ -62,6 +64,8 @@ export function majChrono(el, ctx) {
   el.querySelector('#z-encours').innerHTML = z.enCoursHtml;
   el.querySelector('#z-barre').innerHTML = z.barre;
   el.querySelector('#z-chips').innerHTML = z.chips;
+  const zp = el.querySelector('#z-perdu'); if (zp) zp.textContent = z.perduTxt;
+  const zc = el.querySelector('#z-perdu-cours'); if (zc) zc.textContent = z.perduCourant;
   if (!!z.prog !== !!el.querySelector('#zp-reste')) return false;
   if (z.prog) el.querySelector('#zp-reste').innerHTML = z.prog.reste + ' · ' + z.prog.chrono + ' au total';
   return true;
@@ -69,7 +73,11 @@ export function majChrono(el, ctx) {
 
 export function rendreChrono(el, ctx) {
   const { jourVu, aujourdHui, enCours } = ctx;
-  const { estAujourdhui, r, segs, barre, chips, enCoursHtml, prog } = zonesChrono(ctx);
+  const { estAujourdhui, r, segs, barre, chips, enCoursHtml, prog, perduTxt, perduCourant } = zonesChrono(ctx);
+  const perduCarte = estAujourdhui ? `<div class="perdu-carte ${ctx.perduEnCours ? 'actif' : ''}">
+      <div><div class="lb">${ctx.perduEnCours ? 'Tu procrastines depuis <strong id="z-perdu-cours">' + perduCourant + '</strong>' : "Temps perdu aujourd'hui"}</div><div class="pv" id="z-perdu">${perduTxt}</div></div>
+      <button data-a="${ctx.perduEnCours ? 'perdu-arreter' : 'perdu-lancer'}">${ctx.perduEnCours ? "J'arrête, je retourne bosser" : 'Je procrastine'}</button>
+    </div>` : '';
 
   const actives = ctx.matieres.filter((m) => !m.archivee);
   const actions = !estAujourdhui ? '' : prog ? '' : `<div class="actions">
@@ -105,6 +113,7 @@ export function rendreChrono(el, ctx) {
     <div id="z-barre">${barre}</div>
     <div id="z-chips">${chips}</div>
     ${actions}
+    ${perduCarte}
     ${liste}`;
 }
 

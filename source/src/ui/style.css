@@ -240,3 +240,15 @@ body.fond-biblio .onglets button.actif{color:#fff}
 .histo .col .zone .b{flex:none}
 .histo .col .zone .val{position:absolute;left:0;right:0;text-align:center;margin-bottom:3px}
 .histo{padding-top:16px}
+
+.perdu-carte{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:18px;padding:12px 14px;border-radius:14px;border:1px solid light-dark(#f1c9c4,#4a2420);background:light-dark(#fbeeec,#2a1715)}
+.perdu-carte .lb{font-size:13px;color:light-dark(#9b3b31,#f0a59c)}
+.perdu-carte .pv{font-family:Literata,Georgia,serif;font-size:26px;font-weight:600;font-variant-numeric:tabular-nums;color:light-dark(#9b3b31,#f0a59c)}
+.perdu-carte button{border-color:light-dark(#e3a59c,#7a3a32);color:light-dark(#9b3b31,#f0a59c);background:transparent;font-weight:600}
+.perdu-carte.actif{background:light-dark(#c0392b,#8e2a20);border-color:transparent}
+.perdu-carte.actif .lb,.perdu-carte.actif .pv,.perdu-carte.actif button{color:#fff}
+.perdu-carte.actif button{border-color:rgba(255,255,255,.6)}
+.perdu-stats{margin-top:28px;padding:16px;border-radius:16px;background:light-dark(#fbeeec,#2a1715);border:1px solid light-dark(#f1c9c4,#4a2420)}
+.perdu-stats .titre{color:light-dark(#9b3b31,#f0a59c)}
+.pv-grand{font-family:Literata,Georgia,serif;font-size:clamp(40px,10vw,64px);font-weight:600;color:light-dark(#9b3b31,#f0a59c);line-height:1.1}
+.perdu-liste{margin:0;padding-left:20px;display:grid;gap:6px;font-size:15px}

@@ -1,4 +1,5 @@
 import { esc, nomJour } from '../defauts.js';
+import { minutesPerdues, conversions } from '../perdu.js';
 import { formatHeure } from '../temps.js';
 import { segmentsParJour, formatDuree, bornesPeriode, ajouterJours, periodePrecedente, jourSemaine } from '../temps.js';
 import { couleurCalendrier, PALIERS_CALENDRIER, lignesJours, statsPeriode, statsTout, minutesParJour, serieActuelle, meilleureSerie, calendrier, } from '../stats.js';
@@ -97,6 +98,25 @@ export function rendreStats(el, ctx) {
 
   const vide = !segs.length ? '<p class="vide">Lance ton premier chrono pour voir tes statistiques.</p>' : '';
 
+  const finPerdu = st.fin > auj ? auj : st.fin;
+  const perduMin = minutesPerdues(ctx.perdus || [], ctx.perduEnCours, st.debut, finPerdu, ctx.maintenant);
+  const cv = conversions(perduMin);
+  const nb = (x, d = 0) => x.toLocaleString('fr-FR', { maximumFractionDigits: d });
+  const distance = cv.metres >= 1000 ? `${nb(cv.metres / 1000, 2)} km` : `${nb(cv.metres)} m`;
+  const perduHtml = `<div class="perdu-stats">
+    <div class="titre" style="margin-top:0">Temps perdu</div>
+    ${perduMin < 1 ? '<p class="h">Aucun temps perdu sur cette période. Continue comme ça, soldat.</p>' : `
+    <div class="pv-grand">${formatDuree(perduMin)}</div>
+    <p style="margin:4px 0 12px;font-size:16px">Tu as déroulé <strong>${distance}</strong> de réels, soit environ <strong>${nb(cv.reels)} vidéos</strong>.</p>
+    <p class="h" style="margin:0 0 8px">À la place, tu aurais pu :</p>
+    <ul class="perdu-liste">
+      <li>Lire <strong>${nb(cv.pages)} pages</strong> d'un livre.</li>
+      <li>Regarder <strong>${nb(cv.documentaires, 1)} documentaire${cv.documentaires >= 2 ? 's' : ''}</strong> d'une heure et demie.</li>
+      <li>Préparer <strong>${nb(cv.kholles, 1)} kholle${cv.kholles >= 2 ? 's' : ''}</strong> d'une heure.</li>
+      <li>Ajouter <strong>${nb(perduMin / 60, 1)} h</strong> à ta bibliothèque, soit ${nb((perduMin / 2100) * 100)} % d'une étagère pleine.</li>
+    </ul>
+    <p class="h" style="font-size:12px;margin-top:8px">Calcul : 8,5 s par réel en moyenne, 14 cm par écran, 30 pages lues par heure.</p>`}
+  </div>`;
   el.innerHTML = `<div class="stats">
     <div class="seg">${PERIODES.map(([id, t]) => `<button data-p="${id}" class="${ui.periode === id ? 'actif' : ''}">${t}</button>`).join('')}</div>
     ${vide}${bilan}
@@ -116,6 +136,7 @@ export function rendreStats(el, ctx) {
         ${calHtml}
       </div>
     </div>
+    ${perduHtml}
   </div>`;
 
   const grille = el.querySelector('.cal');

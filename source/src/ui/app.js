@@ -11,6 +11,7 @@ import { rendreBiblio } from './ecran-biblio.js';
 import { rendreReglages } from './reglages.js';
 import { dialogueBloc, dialogueGardeFou, dialogueOuvert } from './dialogues.js';
 import { rendreMinuteur, majMinuteur } from './ecran-minuteur.js';
+import { lancerPerdu, arreterPerdu } from '../perdu.js';
 import { blocsProgramme, positionProgramme, lancerProgramme, pauseProgramme, reprendreProgramme, terminerProgramme } from '../programme.js';
 
 const racine = document.getElementById('racine');
@@ -28,7 +29,7 @@ function ctx() {
   const aujourdHui = jourMetier(maintenant);
   return {
     maintenant, aujourdHui, jourVu: S.jourVu || aujourdHui, reglages,
-    matieres: reglages.matieres, enCours: S.donnees.etat.enCours, programme: S.donnees.etat.programme || null,
+    matieres: reglages.matieres, enCours: S.donnees.etat.enCours, perdus: S.donnees.perdus || [], perduEnCours: S.donnees.etat.perdu || null, programme: S.donnees.etat.programme || null,
     blocs: S.donnees.etat.programme ? [...S.donnees.blocs, ...blocsProgramme(S.donnees.etat.programme, maintenant).map((b) => ({ ...b, virtuel: true }))] : S.donnees.blocs,
     nom: (id) => parId.get(id)?.nom || 'Matière supprimée',
     couleur: (id) => parId.get(id)?.couleur || '#888780',
@@ -37,13 +38,20 @@ function ctx() {
   };
 }
 
+/** Si le compteur de temps perdu tourne, l'arrête avant l'action de travail. */
+const sansPerdu = (fn) => (e, t) => {
+  if (!e.perdu) return fn(e, t);
+  const a = arreterPerdu(e, t), b = fn(a.etat, t);
+  return { etat: b.etat, ecritures: [...a.ecritures.filter((w) => w.cle !== 'etat'), ...(b.ecritures.some((w) => w.cle === 'etat') ? b.ecritures : [...b.ecritures, { op: 'set', cle: 'etat', valeur: b.etat }])] };
+};
+
 function agir(fn) {
   const cond = { enCoursId: S.donnees.etat.enCours?.id ?? null };
   const { ecritures } = fn(S.donnees.etat, Date.now());
   if (ecritures.length) S.store.appliquer(ecritures, cond);
 }
 
-function lancerProg(etapes) { agir((e, t) => lancerProgramme(e, etapes, t, nouvelId())); }
+function lancerProg(etapes) { agir(sansPerdu((e, t) => lancerProgramme(e, etapes, t, nouvelId()))); }
 
 function finirProgrammeSiTermine() {
   const p = S.donnees.etat.programme;
@@ -131,12 +139,14 @@ racine.addEventListener('click', (ev) => {
   if (a === 'theme') { basculerTheme(); return; }
   if (a === 'reglages') { location.hash = S.onglet === 'reglages' ? 'chrono' : 'reglages'; return; }
   if (a === 'pause') agir((e, t) => pause(e, t));
-  else if (a === 'matiere') agir((e, t) => changerMatiere(e, id, t, nouvelId()));
+  else if (a === 'matiere') agir(sansPerdu((e, t) => changerMatiere(e, id, t, nouvelId())));
+  else if (a === 'perdu-lancer') agir((e, t) => lancerPerdu(e, t, nouvelId()));
+  else if (a === 'perdu-arreter') agir((e, t) => arreterPerdu(e, t));
   else if (a === 'jour') { const j = ajouterJours(c.jourVu, +b.dataset.d); S.jourVu = j >= c.aujourdHui ? null : j; rendre(); }
   else if (a === 'aujourdhui') { S.jourVu = null; rendre(); }
   else if (a === 'ajouter') dialogueBloc(c, null, c.jourVu);
   else if (a === 'prog-pause') agir((e, t) => pauseProgramme(e, t));
-  else if (a === 'prog-reprendre') agir((e, t) => reprendreProgramme(e, t));
+  else if (a === 'prog-reprendre') agir(sansPerdu((e, t) => reprendreProgramme(e, t)));
   else if (a === 'prog-arreter') {
     if (b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = 'Confirmer l\'arrêt'; setTimeout(() => { if (b.isConnected) { b.dataset.ok = ''; b.textContent = 'Arrêter'; } }, 4000); return; }
     S.programmeFini = S.donnees.etat.programme?.id;
@@ -153,7 +163,7 @@ function tic(t) {
     dernierTic = t;
     if (S.recu && S.donnees.etat.programme) finirProgrammeSiTermine();
     if (S.recu && S.donnees.etat.programme && S.onglet === 'minuteur') { const z = racine.querySelector('#ecran'); if (z && !majMinuteur(z, ctx())) rendre(); }
-    if (S.recu && (S.donnees.etat.enCours || S.donnees.etat.programme) && S.onglet === 'chrono') { const z = racine.querySelector('#ecran'); if (z && !majChrono(z, ctx())) rendre(); verifierGardeFou(ctx()); }
+    if (S.recu && (S.donnees.etat.enCours || S.donnees.etat.programme || S.donnees.etat.perdu) && S.onglet === 'chrono') { const z = racine.querySelector('#ecran'); if (z && !majChrono(z, ctx())) rendre(); verifierGardeFou(ctx()); }
     else if (S.recu && S.onglet === 'chrono' && jourMetier(Date.now()) !== S.dernierJour) rendre();
     S.dernierJour = jourMetier(Date.now());
   }

@@ -33,10 +33,13 @@ export function creerStore({ db, uid, stockage, reessai = true, delaiEcriture = 
   function vue() {
     const docs = new Map(serveur);
     for (const { lot } of file) for (const w of lot) w.op === 'set' ? docs.set(w.cle, w.valeur) : docs.delete(w.cle);
-    const blocs = [];
-    for (const [k, v] of docs) if (k.startsWith('b_') && v && v.kind === 'bloc') blocs.push(v);
+    const blocs = [], perdus = [];
+    for (const [k, v] of docs) {
+      if (k.startsWith('b_') && v && v.kind === 'bloc') blocs.push(v);
+      else if (k.startsWith('p_') && v && v.kind === 'perdu') perdus.push(v);
+    }
     blocs.sort((a, b) => a.debut - b.debut);
-    return { blocs, etat: docs.get('etat') || { enCours: null }, reglages: docs.get('reglages') || null, confirme };
+    return { blocs, perdus, etat: docs.get('etat') || { enCours: null }, reglages: docs.get('reglages') || null, confirme };
   }
   const publier = () => { if (ecouteur) ecouteur(vue()); };
 
