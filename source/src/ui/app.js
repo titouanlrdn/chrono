@@ -9,7 +9,8 @@ import { rendreChrono, majChrono } from './ecran-chrono.js';
 import { rendreStats } from './ecran-stats.js';
 import { rendreBiblio } from './ecran-biblio.js';
 import { rendreReglages } from './reglages.js';
-import { dialogueBloc, dialogueGardeFou, dialogueOuvert } from './dialogues.js';
+import { dialogueBloc, dialogueGardeFou, dialogueOuvert, dialogueProgramme } from './dialogues.js';
+import { blocsProgramme, positionProgramme, lancerProgramme, pauseProgramme, reprendreProgramme, terminerProgramme } from '../programme.js';
 
 const racine = document.getElementById('racine');
 const S = {
@@ -26,7 +27,8 @@ function ctx() {
   const aujourdHui = jourMetier(maintenant);
   return {
     maintenant, aujourdHui, jourVu: S.jourVu || aujourdHui, reglages,
-    matieres: reglages.matieres, blocs: S.donnees.blocs, enCours: S.donnees.etat.enCours,
+    matieres: reglages.matieres, enCours: S.donnees.etat.enCours, programme: S.donnees.etat.programme || null,
+    blocs: S.donnees.etat.programme ? [...S.donnees.blocs, ...blocsProgramme(S.donnees.etat.programme, maintenant).map((b) => ({ ...b, virtuel: true }))] : S.donnees.blocs,
     nom: (id) => parId.get(id)?.nom || 'Matière supprimée',
     couleur: (id) => parId.get(id)?.couleur || '#888780',
     duree: (ms) => formatDuree(ms / 60e3),
@@ -40,8 +42,15 @@ function agir(fn) {
   if (ecritures.length) S.store.appliquer(ecritures, cond);
 }
 
+function finirProgrammeSiTermine() {
+  const p = S.donnees.etat.programme;
+  if (!p || S.programmeFini === p.id) return;
+  if (positionProgramme(p, Date.now()).termine) { S.programmeFini = p.id; S.store.appliquer(terminerProgramme(S.donnees.etat, Date.now()).ecritures); }
+}
+
 function rendre() {
   if (!S.recu) return;
+  finirProgrammeSiTermine();
   const c = ctx();
   const large = S.onglet === 'bibliotheque' || S.onglet === 'stats';
   const reseau = !S.store.enLigne && S.store.enAttente ? `<p class="etat-reseau">Hors ligne · ${S.store.enAttente} modification${S.store.enAttente > 1 ? 's' : ''} en attente</p>` : '';
@@ -82,6 +91,14 @@ racine.addEventListener('click', (ev) => {
   else if (a === 'jour') { const j = ajouterJours(c.jourVu, +b.dataset.d); S.jourVu = j >= c.aujourdHui ? null : j; rendre(); }
   else if (a === 'aujourdhui') { S.jourVu = null; rendre(); }
   else if (a === 'ajouter') dialogueBloc(c, null, c.jourVu);
+  else if (a === 'programme') dialogueProgramme(c, (etapes) => agir((e, t) => lancerProgramme(e, etapes, t, nouvelId())));
+  else if (a === 'prog-pause') agir((e, t) => pauseProgramme(e, t));
+  else if (a === 'prog-reprendre') agir((e, t) => reprendreProgramme(e, t));
+  else if (a === 'prog-arreter') {
+    if (b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = 'Confirmer l\'arrêt'; setTimeout(() => { if (b.isConnected) { b.dataset.ok = ''; b.textContent = 'Arrêter'; } }, 4000); return; }
+    S.programmeFini = S.donnees.etat.programme?.id;
+    agir((e, t) => terminerProgramme(e, t));
+  }
   else if (a === 'modifier') { const bl = c.blocs.find((x) => x.id === id); if (bl) dialogueBloc(c, bl); }
 });
 
@@ -91,7 +108,8 @@ let dernierTic = 0;
 function tic(t) {
   if (t - dernierTic > 1000) {
     dernierTic = t;
-    if (S.recu && S.donnees.etat.enCours && S.onglet === 'chrono') { const z = racine.querySelector('#ecran'); if (z && !majChrono(z, ctx())) rendre(); verifierGardeFou(ctx()); }
+    if (S.recu && S.donnees.etat.programme) finirProgrammeSiTermine();
+    if (S.recu && (S.donnees.etat.enCours || S.donnees.etat.programme) && S.onglet === 'chrono') { const z = racine.querySelector('#ecran'); if (z && !majChrono(z, ctx())) rendre(); verifierGardeFou(ctx()); }
     else if (S.recu && S.onglet === 'chrono' && jourMetier(Date.now()) !== S.dernierJour) rendre();
     S.dernierJour = jourMetier(Date.now());
   }

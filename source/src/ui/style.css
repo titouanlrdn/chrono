@@ -147,3 +147,19 @@ textarea{font-size:16px}
 .plaque-zone{text-align:center;padding:14px 0 10px}
 .app.page-biblio .bulle{background:#f3e2c2;color:#2a180c}
 @media(min-width:900px){.meuble{gap:0 18px}}
+
+.prog{text-align:center;padding:10px 0 4px}
+.prog .lb{font-size:13px;color:var(--muted)}
+.prog-chrono{font-family:Literata,Georgia,serif;font-size:clamp(56px,18vw,84px);line-height:1.05;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-1px}
+.prog-reste{font-size:16px;margin-top:2px}
+.prog-barre{display:flex;gap:2px;height:26px;margin-top:14px;border-radius:7px;overflow:hidden}
+.pseg{display:flex;justify-content:flex-start;min-width:4px}
+.pseg>div{height:100%}
+.prog-pct{font-size:14px;color:var(--muted);margin-top:6px;font-variant-numeric:tabular-nums}
+.total.petit .v{font-size:28px}
+.total.petit{padding-top:16px}
+.pg-liste{display:grid;gap:6px}
+.pg-etape{display:grid;grid-template-columns:12px minmax(0,1fr) 86px 40px 40px;gap:6px;align-items:center}
+.pg-etape .petit{min-width:40px;padding:0}
+.pg-min{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--muted)}
+.pg-min input{padding:0 6px;text-align:right}

@@ -3,7 +3,7 @@ import { esc, PALETTE } from '../defauts.js';
 export function rendreReglages(el, ctx) {
   const r = ctx.reglages;
   const sauver = (modif) => {
-    const nouveau = structuredClone({ matieres: r.matieres, seuilGardeFouMin: r.seuilGardeFouMin ?? 180 });
+    const nouveau = structuredClone({ ...r, seuilGardeFouMin: r.seuilGardeFouMin ?? 180 });
     modif(nouveau);
     ctx.appliquer([{ op: 'set', cle: 'reglages', valeur: nouveau }]);
   };
