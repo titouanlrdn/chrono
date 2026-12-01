@@ -201,3 +201,19 @@ body.fond-biblio .onglets button.actif{color:#fff}
 
 .histo .b.pile{display:flex;flex-direction:column-reverse;background:transparent;opacity:1;overflow:hidden;gap:1px}
 .histo .b.pile i{display:block;min-height:1px}
+
+.chiffres{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:4px}
+
+.cf{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.cf-l{font-size:12px;color:var(--muted)}
+.cf-v{font-family:Literata,Georgia,serif;font-size:26px;font-weight:600;font-variant-numeric:tabular-nums;margin:2px 0}
+.cf-sur{font-size:16px;color:var(--muted);font-weight:400}
+.cf-s{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.histo{height:200px;margin-top:22px}
+.histo .col{position:relative}
+.histo .val{font-style:normal;font-size:11px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.repart{display:grid;gap:10px}
+.rp-tete{display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-bottom:4px}
+.rp-tete>span:first-child{display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rp-barre{height:10px;background:var(--soft);border-radius:5px;overflow:hidden}
+.rp-barre>div{height:100%;border-radius:5px}

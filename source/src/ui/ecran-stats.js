@@ -30,14 +30,17 @@ export function rendreStats(el, ctx) {
 
   const parMat = Object.entries(st.parMatiere).sort((a, b) => b[1] - a[1]);
   const total = st.totalMin || 1;
+  const maxMat = parMat.length ? parMat[0][1] : 1;
   const repart = parMat.length
-    ? `<div class="barre" style="margin-top:14px">${parMat.map(([id, m]) => `<div style="width:${(m / total) * 100}%;background:${esc(ctx.couleur(id))}" title="${esc(ctx.nom(id))}"></div>`).join('')}</div>
-       <div class="liste" style="margin-top:10px">${parMat.map(([id, m]) => `<div class="ligne" style="padding:8px 12px"><span class="pastille" style="background:${esc(ctx.couleur(id))}"></span><span class="n">${esc(ctx.nom(id))}</span><span class="h">${Math.round((m / total) * 100)} %</span><span class="d">${formatDuree(m)}</span></div>`).join('')}</div>`
+    ? `<div class="titre">Par matière</div><div class="repart">${parMat.map(([id, m]) => `<div class="rp">
+        <div class="rp-tete"><span><span class="pastille" style="background:${esc(ctx.couleur(id))}"></span> ${esc(ctx.nom(id))}</span><span class="h">${Math.round((m / total) * 100)} % · <strong style="color:var(--ink)">${formatDuree(m)}</strong></span></div>
+        <div class="rp-barre"><div style="width:${(m / maxMat) * 100}%;background:${esc(ctx.couleur(id))}"></div></div></div>`).join('')}</div>`
     : '<p class="vide">Rien sur cette période.</p>';
 
   const maxH = Math.max(60, ...st.histogramme.map((h) => h.min));
   const peu = st.histogramme.length > 14;
-  const histo = st.histogramme.length ? `<div class="histo">${st.histogramme.map((h, i) => `<div class="col" title="${esc(h.label)} · ${formatDuree(h.min)}${Object.entries(h.parMatiere || {}).sort((a, b) => b[1] - a[1]).map(([id, m]) => `\n${esc(ctx.nom(id))} : ${formatDuree(m)}`).join('')}"><div class="b pile" style="height:${(h.min / maxH) * 100}%">${Object.entries(h.parMatiere || {}).sort((a, b) => b[1] - a[1]).map(([id, m]) => `<i style="flex:${m} 0 0;background:${esc(ctx.couleur(id))}" title="${esc(ctx.nom(id))} · ${formatDuree(m)}"></i>`).join('')}</div><span>${!peu || i % 5 === 0 ? esc(h.label) : ''}</span></div>`).join('')}</div>` : '';
+  const court = (min) => { const t = Math.round(min); return t < 60 ? `${t}m` : `${Math.floor(t / 60)}h${t % 60 ? String(t % 60).padStart(2, '0') : ''}`; };
+  const histo = st.histogramme.length ? `<div class="histo">${st.histogramme.map((h, i) => `<div class="col${!peu ? ' avec-val' : ''}" title="${esc(h.label)} · ${formatDuree(h.min)}${Object.entries(h.parMatiere || {}).sort((a, b) => b[1] - a[1]).map(([id, m]) => `\n${esc(ctx.nom(id))} : ${formatDuree(m)}`).join('')}">${!peu && h.min > 0 ? `<em class="val">${court(h.min)}</em>` : ''}<div class="b pile" style="height:${(h.min / maxH) * 100}%">${Object.entries(h.parMatiere || {}).sort((a, b) => b[1] - a[1]).map(([id, m]) => `<i style="flex:${m} 0 0;background:${esc(ctx.couleur(id))}" title="${esc(ctx.nom(id))} · ${formatDuree(m)}"></i>`).join('')}</div><span>${!peu || i % 5 === 0 ? esc(h.label) : ''}</span></div>`).join('')}</div>` : '';
 
   let journees = '';
   if (ui.periode === 'semaine' || ui.periode === 'mois') {
@@ -53,6 +56,13 @@ export function rendreStats(el, ctx) {
       </div>`;
   }
 
+  const mj = st.meilleurJour;
+  const chiffres = `<div class="chiffres">
+    <div class="cf"><div class="cf-l">Total</div><div class="cf-v">${formatDuree(st.totalMin)}</div><div class="cf-s">${st.comparaisonPct === null ? '&nbsp;' : `${st.comparaisonPct >= 0 ? '+' : '−'}${Math.abs(st.comparaisonPct)} % vs avant`}</div></div>
+    <div class="cf"><div class="cf-l">Moyenne par jour</div><div class="cf-v">${formatDuree(st.moyenneJourMin)}</div><div class="cf-s">jours sans travail compris</div></div>
+    <div class="cf"><div class="cf-l">Meilleure journée</div><div class="cf-v">${mj ? formatDuree(mj.min) : '—'}</div><div class="cf-s">${mj ? esc(nomJour(mj.jour)) : '&nbsp;'}</div></div>
+    <div class="cf"><div class="cf-l">Jours travaillés</div><div class="cf-v">${st.joursTravailles.n} <span class="cf-sur">/ ${st.joursTravailles.sur}</span></div><div class="cf-s">au moins 30 min</div></div>
+  </div>`;
   const comp = st.comparaisonPct === null ? '' : ` · ${st.comparaisonPct >= 0 ? '+' : '−'}${Math.abs(st.comparaisonPct)} % par rapport à la période d'avant`;
 
 
@@ -110,14 +120,13 @@ export function rendreStats(el, ctx) {
           <span class="date">${esc(titre)}</span>
           ${ui.periode === 'tout' || ui.decalage === 0 ? '<span style="width:44px"></span>' : '<button class="icone" data-d="-1" aria-label="Période suivante">›</button>'}
         </div>
-        <div class="total" style="padding-top:0"><div class="v" style="font-size:clamp(44px,12vw,60px)">${formatDuree(st.totalMin)}</div>
-          <div class="h" style="font-size:14px">${formatDuree(st.moyenneJourMin)} par jour en moyenne${comp}</div></div>
+        ${chiffres}
         ${histo}
-        ${repart}
         ${journees}
       </div>
       <div>
-                ${calHtml}
+        ${repart}
+        ${calHtml}
       </div>
     </div>
     ${troHtml}

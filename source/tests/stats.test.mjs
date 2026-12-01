@@ -127,3 +127,16 @@ test('histogramme : détail par matière dans chaque bâton (jours et mois)', ()
   const tout = statsTout([seg('2026-11-27', 'eco', 60)], '2026-11-28');
   assert.deepEqual(tout.histogramme[0].parMatiere, { eco: 60 });
 });
+
+test('statsPeriode : meilleure journée et jours travaillés', () => {
+  const s = [seg('2026-11-23', 'eco', 120), seg('2026-11-23', 'maths', 30, 15), seg('2026-11-24', 'maths', 200), seg('2026-11-25', 'eco', 20)];
+  const r = statsPeriode(s, 'semaine', '2026-11-25', '2026-11-25');
+  assert.deepEqual(r.meilleurJour, { jour: '2026-11-24', min: 200 });
+  assert.deepEqual(r.joursTravailles, { n: 2, sur: 3 }, '20 min ne compte pas (seuil 30 min), 3 jours écoulés');
+  const vide = statsPeriode([], 'semaine', '2026-11-25', '2026-11-25');
+  assert.equal(vide.meilleurJour, null);
+  assert.deepEqual(vide.joursTravailles, { n: 0, sur: 3 });
+  const t = statsTout(s, '2026-11-25');
+  assert.deepEqual(t.meilleurJour, { jour: '2026-11-24', min: 200 });
+  assert.deepEqual(t.joursTravailles, { n: 2, sur: 3 });
+});

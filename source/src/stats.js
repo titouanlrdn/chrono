@@ -39,6 +39,13 @@ function histoMois(segments, debut, fin, avecAnnee) {
   return out;
 }
 
+function extras(segments, debut, fin) {
+  const pj = minutesParJour(segments.filter((x) => x.jour >= debut && x.jour <= fin));
+  let meilleurJour = null;
+  for (const [j, m] of pj) if (!meilleurJour || m > meilleurJour.min) meilleurJour = { jour: j, min: m };
+  return { meilleurJour, joursTravailles: { n: [...pj.values()].filter((m) => m >= 30).length, sur: nbJours(debut, fin) } };
+}
+
 export function statsPeriode(segments, type, jour, aujourdHui) {
   const { debut, fin } = bornesPeriode(type, jour);
   const enCours = aujourdHui >= debut && aujourdHui <= fin;
@@ -59,6 +66,7 @@ export function statsPeriode(segments, type, jour, aujourdHui) {
     });
   }
   return {
+    ...extras(segments, debut, finEff),
     debut, fin, totalMin, moyenneJourMin: totalMin / jours,
     parMatiere: repartition(segments, debut, finEff), histogramme,
     comparaisonPct: totalPrec > 0 ? Math.round(((totalMin - totalPrec) / totalPrec) * 100) : null,
@@ -66,10 +74,11 @@ export function statsPeriode(segments, type, jour, aujourdHui) {
 }
 
 export function statsTout(segments, aujourdHui) {
-  if (!segments.length) return { debut: aujourdHui, fin: aujourdHui, totalMin: 0, moyenneJourMin: 0, parMatiere: {}, histogramme: [], comparaisonPct: null };
+  if (!segments.length) return { debut: aujourdHui, fin: aujourdHui, totalMin: 0, moyenneJourMin: 0, parMatiere: {}, histogramme: [], comparaisonPct: null, meilleurJour: null, joursTravailles: { n: 0, sur: 1 } };
   const debut = segments.reduce((a, s) => (s.jour < a ? s.jour : a), aujourdHui);
   const totalMin = somme(segments, debut, aujourdHui);
   return {
+    ...extras(segments, debut, aujourdHui),
     debut, fin: aujourdHui, totalMin, moyenneJourMin: totalMin / nbJours(debut, aujourdHui),
     parMatiere: repartition(segments, debut, aujourdHui), histogramme: histoMois(segments, debut, aujourdHui, true), comparaisonPct: null,
   };
