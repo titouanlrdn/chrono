@@ -95,3 +95,17 @@ test('lignesJours : une ligne par jour, blocs placés sur l\'axe 4 h → 4 h', (
   assert.equal(l[0].morceaux[0].a, 1 / 3);
   assert.equal(l[2].morceaux[0].de, 0);
 });
+
+import { teinteCalendrier, couleurCalendrier } from '../src/stats.js';
+test('dégradé du calendrier sur 12 h : rouge → orange → jaune → vert → bleu', () => {
+  assert.equal(couleurCalendrier(0), null);
+  assert.equal(teinteCalendrier(0), 0);
+  assert.ok(teinteCalendrier(1) < 1, 'presque rouge');
+  assert.equal(teinteCalendrier(180), 30);
+  assert.equal(teinteCalendrier(270), 42.5);
+  assert.equal(teinteCalendrier(360), 55);
+  assert.equal(teinteCalendrier(540), 130);
+  assert.equal(teinteCalendrier(720), 210);
+  assert.equal(teinteCalendrier(900), 210);
+  assert.match(couleurCalendrier(360), /^hsl\(55 /);
+});

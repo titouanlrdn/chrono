@@ -1,7 +1,7 @@
 import { esc, nomJour } from '../defauts.js';
 import { formatHeure } from '../temps.js';
 import { segmentsParJour, formatDuree, bornesPeriode, ajouterJours, periodePrecedente, jourSemaine } from '../temps.js';
-import { lignesJours, statsPeriode, statsTout, minutesParJour, serieActuelle, meilleureSerie, calendrier, progressionObjectifs, matieresDelaissees } from '../stats.js';
+import { couleurCalendrier, lignesJours, statsPeriode, statsTout, minutesParJour, serieActuelle, meilleureSerie, calendrier, progressionObjectifs, matieresDelaissees } from '../stats.js';
 import { calculerTrophees } from '../trophees.js';
 import { construireLivres } from '../livres.js';
 
@@ -62,8 +62,14 @@ export function rendreStats(el, ctx) {
   const cal = calendrier(pj, auj, 26);
   const calHtml = `<div class="titre">Régularité</div>
     <div class="row2" style="margin-bottom:8px"><span>Série actuelle : <strong>${serieActuelle(pj, auj)} j</strong></span><span class="h">Meilleure : ${meilleureSerie(pj)} j</span></div>
-    <div class="cal">${cal.map((c) => `<i class="n${c.niveau}${c.futur ? ' fu' : ''}" title="${esc(nomJour(c.jour))} · ${formatDuree(c.min)}"></i>`).join('')}</div>
-    <div class="h" style="font-size:12px;margin-top:6px">Un carré par jour, de lundi (en haut) à dimanche. Un jour compte dans la série à partir de 30 min.</div>`;
+    <div class="cal-zone">
+      <div class="cal">${cal.map((c) => `<i class="${c.futur ? 'fu' : ''}" style="${c.min > 0 ? 'background:' + couleurCalendrier(c.min) : ''}" title="${esc(nomJour(c.jour))} · ${formatDuree(c.min)}"></i>`).join('')}</div>
+      <div class="legende-cal" aria-label="Légende : de 0 à 12 heures">
+        <div class="degrade"></div>
+        <div class="graduations"><span>12 h +</span><span>9 h</span><span>6 h</span><span>3 h</span><span>0 h</span></div>
+      </div>
+    </div>
+    <div class="h" style="font-size:12px;margin-top:6px">Un carré par jour, de lundi (en haut) à dimanche. Gris : aucun travail. Un jour compte dans la série à partir de 30 min.</div>`;
 
   let bilan = '';
   const js = jourSemaine(auj);
@@ -121,6 +127,8 @@ export function rendreStats(el, ctx) {
     ${troHtml}
   </div>`;
 
+  const grille = el.querySelector('.cal');
+  if (grille) grille.scrollLeft = grille.scrollWidth;
   el.querySelector('.stats').addEventListener('click', (e) => {
     const p = e.target.closest('[data-p]');
     if (p) { ui.periode = p.dataset.p; ui.decalage = 0; ctx.rafraichir(); return; }

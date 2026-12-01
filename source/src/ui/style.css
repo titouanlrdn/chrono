@@ -76,7 +76,6 @@ input,select{min-height:44px;border-radius:10px;border:1px solid var(--line);bac
 .histo span{font-size:11px;color:var(--muted);height:14px;white-space:nowrap}
 .cal{display:grid;grid-template-rows:repeat(7,1fr);grid-auto-flow:column;gap:3px;justify-content:start;overflow-x:auto}
 .cal i{width:12px;height:12px;border-radius:3px;background:var(--soft);display:block}
-.cal i.n1{background:#C0DD97}.cal i.n2{background:#97C459}.cal i.n3{background:#639922}.cal i.n4{background:#3B6D11}
 .cal i.fu{opacity:.35}
 .encart{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:12px;font-size:15px;background:var(--soft)}
 .trophees{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
@@ -149,3 +148,9 @@ textarea{font-size:16px}
 .sauts{display:grid;gap:6px;margin-top:10px}
 .sauts button{min-height:40px;font-size:13px;padding:0 6px}
 .vue-info{font-size:13px;margin:6px 0 0}
+
+.cal-zone{display:flex;gap:12px;align-items:stretch}
+.cal-zone .cal{flex:1;min-width:0}
+.legende-cal{display:flex;gap:6px;flex:none}
+.legende-cal .degrade{width:12px;border-radius:4px;background:linear-gradient(to top,hsl(0 72% 50%) 0%,hsl(30 72% 50%) 25%,hsl(55 72% 50%) 50%,hsl(130 72% 50%) 75%,hsl(210 72% 50%) 100%)}
+.legende-cal .graduations{display:flex;flex-direction:column;justify-content:space-between;font-size:11px;color:var(--muted);white-space:nowrap}

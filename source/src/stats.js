@@ -132,3 +132,17 @@ export function lignesJours(segments, debut, fin) {
   }
   return lignes;
 }
+
+const PALIERS = [[0, 0], [180, 30], [360, 55], [540, 130], [720, 210]];
+/** Teinte (degrés HSL) d'un jour selon ses minutes de travail, de 0 h (rouge) à 12 h (bleu). */
+export function teinteCalendrier(min) {
+  if (min >= 720) return 210;
+  for (let i = 1; i < PALIERS.length; i++) {
+    const [m1, t1] = PALIERS[i - 1], [m2, t2] = PALIERS[i];
+    if (min <= m2) return t1 + ((min - m1) / (m2 - m1)) * (t2 - t1);
+  }
+  return 210;
+}
+export function couleurCalendrier(min) {
+  return min > 0 ? `hsl(${Math.round(teinteCalendrier(min) * 10) / 10} 72% 50%)` : null;
+}
