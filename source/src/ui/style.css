@@ -217,3 +217,21 @@ body.fond-biblio .onglets button.actif{color:#fff}
 .rp-tete>span:first-child{display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rp-barre{height:10px;background:var(--soft);border-radius:5px;overflow:hidden}
 .rp-barre>div{height:100%;border-radius:5px}
+
+/* Compteurs géants */
+.total .v{font-size:clamp(64px,20vw,210px)!important;line-height:1}
+.prog-chrono{font-size:clamp(70px,22vw,240px)!important;line-height:1}
+.prog-reste{font-size:clamp(16px,2.2vw,26px)}
+.prog-pct{font-size:clamp(14px,1.6vw,20px)}
+.encours{font-size:clamp(14px,1.5vw,18px)}
+@media(min-width:900px){
+  .barre{height:34px}
+  .prog-barre{height:44px}
+  .reperes{font-size:13px}
+  .matieres{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+  .actions .deux{max-width:640px;margin:0 auto;width:100%}
+  .liste .ligne{font-size:15px}
+  .minuteur .liste{grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
+  .carte-editeur{max-width:760px;margin-left:auto;margin-right:auto}
+  .chiffres{gap:14px}
+}

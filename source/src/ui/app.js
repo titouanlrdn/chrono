@@ -92,7 +92,7 @@ function rendre() {
   if (!S.recu) return;
   finirProgrammeSiTermine();
   const c = ctx();
-  const large = S.onglet === 'bibliotheque' || S.onglet === 'stats';
+  const large = S.onglet !== 'reglages';
   const reseau = !S.store.enLigne && S.store.enAttente ? `<p class="etat-reseau">Hors ligne · ${S.store.enAttente} modification${S.store.enAttente > 1 ? 's' : ''} en attente</p>` : '';
   document.body.classList.toggle('fond-biblio', S.onglet === 'bibliotheque');
   majCouleurBarre();
