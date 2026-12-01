@@ -94,15 +94,15 @@ export function meilleureSerie(pj) {
   return best;
 }
 
-export function calendrier(pj, aujourdHui, semaines = 26) {
+export function calendrier(pj, aujourdHui, depuis = null) {
   const finSem = bornesPeriode('semaine', aujourdHui).fin;
-  const debut = ajouterJours(finSem, -(semaines * 7) + 1);
-  return Array.from({ length: semaines * 7 }, (_, i) => {
-    const jour = ajouterJours(debut, i);
+  const debut = bornesPeriode('semaine', depuis && depuis < aujourdHui ? depuis : aujourdHui).debut;
+  const out = [];
+  for (let jour = debut; jour <= finSem; jour = ajouterJours(jour, 1)) {
     const m = pj.get(jour) || 0;
-    const niveau = m === 0 ? 0 : m < 60 ? 1 : m < 180 ? 2 : m < 300 ? 3 : 4;
-    return { jour, min: m, niveau, futur: jour > aujourdHui };
-  });
+    out.push({ jour, min: m, avant: !!depuis && jour < depuis, futur: jour > aujourdHui });
+  }
+  return out;
 }
 
 export function progressionObjectifs(segments, matieres, jour) {

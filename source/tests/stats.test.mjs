@@ -54,15 +54,23 @@ test('séries : jour compté à partir de 30 min, aujourd\'hui ne casse pas', ()
   assert.equal(serieActuelle(minutesParJour([...[seg('2026-11-26', 'e', 40), seg('2026-11-27', 'e', 40), seg('2026-11-28', 'e', 40)]]), '2026-11-28'), 3);
 });
 
-test('calendrier : niveaux aux bornes', () => {
-  const p = minutesParJour([seg('2026-11-27', 'e', 59), seg('2026-11-28', 'e', 60)]);
-  const c = calendrier(p, '2026-11-28', 2);
-  assert.equal(c.at(-1).jour, '2026-11-29');
-  const j = Object.fromEntries(c.map(x => [x.jour, x.niveau]));
-  assert.equal(j['2026-11-27'], 1);
-  assert.equal(j['2026-11-28'], 2);
-  assert.equal(j['2026-11-26'], 0);
+test('calendrier : commence à la semaine du premier jour enregistré', () => {
+  const p = minutesParJour([seg('2026-11-26', 'e', 59), seg('2026-11-28', 'e', 60)]);
+  const c = calendrier(p, '2026-12-02', '2026-11-26');
+  assert.equal(c[0].jour, '2026-11-23', 'lundi de la première semaine');
+  assert.equal(c.at(-1).jour, '2026-12-06', 'dimanche de la semaine en cours');
   assert.equal(c.length, 14);
+  const j = Object.fromEntries(c.map((x) => [x.jour, x]));
+  assert.equal(j['2026-11-24'].avant, true, 'avant le lancement : caché');
+  assert.equal(j['2026-11-27'].min, 0);
+  assert.equal(j['2026-11-27'].avant, false);
+  assert.equal(j['2026-12-04'].futur, true);
+});
+
+test('calendrier sans données : seulement la semaine en cours', () => {
+  const c = calendrier(new Map(), '2026-12-02', null);
+  assert.equal(c.length, 7);
+  assert.equal(c[0].jour, '2026-11-30');
 });
 
 test('objectifs de la semaine', () => {
