@@ -47,7 +47,7 @@ input,select{min-height:44px;border-radius:10px;border:1px solid var(--line);bac
 .ligne .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ligne .d{font-variant-numeric:tabular-nums;white-space:nowrap}
 .lien{border:0;background:transparent;color:var(--muted);text-decoration:underline;padding:0 4px}
-.onglets{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(3,1fr);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+.onglets{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom);z-index:5}
 .onglets button{border:0;border-radius:0;background:transparent;min-height:58px;font-size:14px;color:var(--muted)}
 .onglets button.actif{color:var(--ink);font-weight:600}
 .voile{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:10}
@@ -163,3 +163,11 @@ textarea{font-size:16px}
 .pg-etape .petit{min-width:40px;padding:0}
 .pg-min{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--muted)}
 .pg-min input{padding:0 6px;text-align:right}
+
+.bandeau-prog{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:10px 14px;margin:4px 0 8px;border-radius:12px;background:var(--soft);font-size:14px}
+.bandeau-prog>span:nth-child(2){flex:1}
+.modele{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:8px}
+.modele .mh{display:flex;justify-content:space-between;align-items:baseline}
+.mini-barre{display:flex;gap:2px;height:10px;border-radius:4px;overflow:hidden}
+.mdet{font-size:13px}
+.carte-editeur{border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:22px;display:grid;gap:12px}

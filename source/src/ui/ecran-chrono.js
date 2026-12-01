@@ -29,9 +29,9 @@ export function zonesChrono(ctx) {
   return { estAujourdhui, r, segs, barre, chips, enCoursHtml, prog: zoneProgramme(ctx) };
 }
 
-const hms = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : String(m)) + ':' + String(x).padStart(2, '0'); };
+export const hms = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : String(m)) + ':' + String(x).padStart(2, '0'); };
 
-function zoneProgramme(ctx) {
+export function zoneProgramme(ctx) {
   const p = ctx.programme;
   if (!p) return null;
   const pos = positionProgramme(p, ctx.maintenant);
@@ -62,14 +62,8 @@ export function majChrono(el, ctx) {
   el.querySelector('#z-encours').innerHTML = z.enCoursHtml;
   el.querySelector('#z-barre').innerHTML = z.barre;
   el.querySelector('#z-chips').innerHTML = z.chips;
-  if (!!z.prog !== !!el.querySelector('#zp-chrono')) return false;
-  if (z.prog) {
-    const c = el.querySelector('#zp-chrono');
-    c.textContent = z.prog.chrono; c.style.color = z.prog.couleur;
-    el.querySelector('#zp-reste').innerHTML = z.prog.reste;
-    el.querySelector('#zp-barre').innerHTML = z.prog.barre;
-    el.querySelector('#zp-pct').textContent = z.prog.pct;
-  }
+  if (!!z.prog !== !!el.querySelector('#zp-reste')) return false;
+  if (z.prog) el.querySelector('#zp-reste').innerHTML = z.prog.reste + ' · ' + z.prog.chrono + ' au total';
   return true;
 }
 
@@ -78,13 +72,10 @@ export function rendreChrono(el, ctx) {
   const { estAujourdhui, r, segs, barre, chips, enCoursHtml, prog } = zonesChrono(ctx);
 
   const actives = ctx.matieres.filter((m) => !m.archivee);
-  const actions = !estAujourdhui ? '' : prog ? `<div class="actions"><div class="deux">
-      <button data-a="${prog.enPause ? 'prog-reprendre' : 'prog-pause'}" class="gros">${prog.enPause ? 'Reprendre' : 'Pause'}</button>
-      <button data-a="prog-arreter">Arrêter</button></div></div>` : `<div class="actions">
+  const actions = !estAujourdhui ? '' : prog ? '' : `<div class="actions">
       ${enCours ? '<button class="gros" data-a="pause">Pause</button>' : ''}
       <div class="lb" style="font-size:13px;color:var(--muted)">${enCours ? 'Changer de matière' : (segs.length ? 'Reprendre avec' : 'Lancer le chrono avec')}</div>
       <div class="matieres">${actives.map((m) => `<button data-a="matiere" data-id="${esc(m.id)}" class="${enCours?.matiereId === m.id ? 'actif' : ''}" style="${enCours?.matiereId === m.id ? 'color:' + esc(m.couleur) : ''}"><span class="pastille" style="background:${esc(m.couleur)}"></span><span style="color:var(--ink)">${esc(m.nom)}</span></button>`).join('')}</div>
-      <button data-a="programme" style="margin-top:4px">Préparer un programme de séance</button>
     </div>`;
 
   const blocsJour = ctx.blocs.filter((b) => segs.some((s) => s.blocId === b.id));
@@ -105,14 +96,8 @@ export function rendreChrono(el, ctx) {
       </div>
       ${estAujourdhui ? '' : '<button class="lien" data-a="aujourdhui">Aujourd\'hui</button>'}
     </div>
-    ${prog && estAujourdhui ? `<div class="prog">
-      <div class="lb">Temps restant du programme</div>
-      <div class="prog-chrono" id="zp-chrono" style="color:${esc(prog.couleur)}">${prog.chrono}</div>
-      <div class="prog-reste" id="zp-reste">${prog.reste}</div>
-      <div class="prog-barre" id="zp-barre">${prog.barre}</div>
-      <div class="prog-pct" id="zp-pct">${prog.pct}</div>
-    </div>` : ''}
-    <div class="total ${prog && estAujourdhui ? 'petit' : ''}">
+    ${prog && estAujourdhui ? `<button class="bandeau-prog" data-a="onglet" data-id="minuteur"><span class="pastille" style="background:${esc(prog.couleur)}"></span><span><strong>Programme en cours</strong><br><span id="zp-reste">${prog.reste} · ${prog.chrono} au total</span></span><span class="h">Ouvrir ›</span></button>` : ''}
+    <div class="total">
       <div class="lb">Total ${estAujourdhui ? "aujourd'hui" : 'ce jour-là'}</div>
       <div class="v" id="z-total">${formatTotal(r.totalMin)}</div>
       <div id="z-encours">${enCoursHtml}</div>

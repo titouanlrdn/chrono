@@ -9,7 +9,8 @@ import { rendreChrono, majChrono } from './ecran-chrono.js';
 import { rendreStats } from './ecran-stats.js';
 import { rendreBiblio } from './ecran-biblio.js';
 import { rendreReglages } from './reglages.js';
-import { dialogueBloc, dialogueGardeFou, dialogueOuvert, dialogueProgramme } from './dialogues.js';
+import { dialogueBloc, dialogueGardeFou, dialogueOuvert } from './dialogues.js';
+import { rendreMinuteur, majMinuteur } from './ecran-minuteur.js';
 import { blocsProgramme, positionProgramme, lancerProgramme, pauseProgramme, reprendreProgramme, terminerProgramme } from '../programme.js';
 
 const racine = document.getElementById('racine');
@@ -18,7 +19,7 @@ const S = {
   recu: false, onglet: 'chrono', jourVu: null, store: null, gardeFouVu: new Set(), defautsEcrits: false, ui: {},
 };
 
-const lireOnglet = () => { const h = location.hash.slice(1); return ['chrono', 'stats', 'bibliotheque', 'reglages'].includes(h) ? h : 'chrono'; };
+const lireOnglet = () => { const h = location.hash.slice(1); return ['chrono', 'minuteur', 'stats', 'bibliotheque', 'reglages'].includes(h) ? h : 'chrono'; };
 
 function ctx() {
   const maintenant = Date.now();
@@ -42,6 +43,8 @@ function agir(fn) {
   if (ecritures.length) S.store.appliquer(ecritures, cond);
 }
 
+function lancerProg(etapes) { agir((e, t) => lancerProgramme(e, etapes, t, nouvelId())); }
+
 function finirProgrammeSiTermine() {
   const p = S.donnees.etat.programme;
   if (!p || S.programmeFini === p.id) return;
@@ -58,12 +61,13 @@ function rendre() {
       <div class="top" style="justify-content:flex-end;margin-bottom:0"><button class="icone" data-a="reglages" aria-label="Réglages" title="Réglages">⚙</button></div>
       ${reseau}<div id="ecran"></div></div>
     <nav class="onglets">
-      ${[['chrono', 'Chrono'], ['stats', 'Stats'], ['bibliotheque', 'Bibliothèque']].map(([id, t]) => `<button data-a="onglet" data-id="${id}" class="${S.onglet === id ? 'actif' : ''}">${t}</button>`).join('')}
+      ${[['chrono', 'Chrono'], ['minuteur', 'Minuteur'], ['stats', 'Stats'], ['bibliotheque', 'Biblio']].map(([id, t]) => `<button data-a="onglet" data-id="${id}" class="${S.onglet === id ? 'actif' : ''}">${t}</button>`).join('')}
     </nav>`;
   const ecran = racine.querySelector('#ecran');
   if (S.onglet === 'chrono') rendreChrono(ecran, c);
   else if (S.onglet === 'stats') rendreStats(ecran, c);
   else if (S.onglet === 'bibliotheque') rendreBiblio(ecran, c);
+  else if (S.onglet === 'minuteur') rendreMinuteur(ecran, c, lancerProg);
   else rendreReglages(ecran, c);
   verifierGardeFou(c);
 }
@@ -91,7 +95,6 @@ racine.addEventListener('click', (ev) => {
   else if (a === 'jour') { const j = ajouterJours(c.jourVu, +b.dataset.d); S.jourVu = j >= c.aujourdHui ? null : j; rendre(); }
   else if (a === 'aujourdhui') { S.jourVu = null; rendre(); }
   else if (a === 'ajouter') dialogueBloc(c, null, c.jourVu);
-  else if (a === 'programme') dialogueProgramme(c, (etapes) => agir((e, t) => lancerProgramme(e, etapes, t, nouvelId())));
   else if (a === 'prog-pause') agir((e, t) => pauseProgramme(e, t));
   else if (a === 'prog-reprendre') agir((e, t) => reprendreProgramme(e, t));
   else if (a === 'prog-arreter') {
@@ -109,6 +112,7 @@ function tic(t) {
   if (t - dernierTic > 1000) {
     dernierTic = t;
     if (S.recu && S.donnees.etat.programme) finirProgrammeSiTermine();
+    if (S.recu && S.donnees.etat.programme && S.onglet === 'minuteur') { const z = racine.querySelector('#ecran'); if (z && !majMinuteur(z, ctx())) rendre(); }
     if (S.recu && (S.donnees.etat.enCours || S.donnees.etat.programme) && S.onglet === 'chrono') { const z = racine.querySelector('#ecran'); if (z && !majChrono(z, ctx())) rendre(); verifierGardeFou(ctx()); }
     else if (S.recu && S.onglet === 'chrono' && jourMetier(Date.now()) !== S.dernierJour) rendre();
     S.dernierJour = jourMetier(Date.now());

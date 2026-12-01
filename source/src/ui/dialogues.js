@@ -102,19 +102,18 @@ export function dialogueSimple(titre, htmlCorps, boutons) {
 }
 
 /** Éditeur de programme de séance, avec modèles enregistrés dans les réglages. */
-export function dialogueProgramme(ctx, onLancer) {
+export function editeurProgramme(zone, ctx, onLancer) {
   const actives = ctx.matieres.filter((m) => !m.archivee);
-  let etapes = [{ type: 'matiere', matiereId: actives[0]?.id, min: 60 }];
+  ctx.ui.brouillon ||= [{ type: 'matiere', matiereId: actives[0]?.id, min: 60 }];
+  let etapes = ctx.ui.brouillon;
   const modeles = () => ctx.reglages.modeles || [];
-  const v = monter('<div id="pg"></div>');
-  const zone = v.querySelector('#pg');
   const options = (e) => `<option value="__pause" ${e.type === 'pause' ? 'selected' : ''}>Pause</option>` +
     actives.map((m) => `<option value="${esc(m.id)}" ${e.type === 'matiere' && e.matiereId === m.id ? 'selected' : ''}>${esc(m.nom)}</option>`).join('');
   const total = () => etapes.reduce((t, e) => t + (+e.min || 0), 0);
   const fmt = (min) => (min >= 60 ? `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}` : `${min} min`);
   function dessiner(msg = '') {
     zone.innerHTML = `
-      <h2>Programme de séance</h2>
+      <div class="titre" style="margin-top:0">Nouveau programme</div>
       ${modeles().length ? `<label class="champ">Partir d'un modèle<select id="pg-mod"><option value="">—</option>${modeles().map((m, i) => `<option value="${i}">${esc(m.nom)} (${fmt(m.etapes.reduce((t, e) => t + e.min, 0))})</option>`).join('')}</select></label>` : ''}
       <div class="pg-liste">${etapes.map((e, i) => `
         <div class="pg-etape" data-i="${i}">
@@ -131,12 +130,13 @@ export function dialogueProgramme(ctx, onLancer) {
         ${modeles().length ? `<div class="h" style="font-size:13px;margin-top:8px">Supprimer un modèle : ${modeles().map((m, i) => `<button class="lien" data-supmod="${i}">${esc(m.nom)}</button>`).join(' ')}</div>` : ''}
       </details>
       <p class="erreur" id="pg-err" role="alert">${esc(msg)}</p>
-      <div class="boutons"><button id="pg-ann">Annuler</button><button id="pg-go" class="principal">Lancer maintenant</button></div>`;
+      <button id="pg-go" class="gros" style="width:100%">Lancer maintenant</button>`;
+    ctx.ui.brouillon = etapes;
   }
   const sauverModeles = (liste) => ctx.appliquer([{ op: 'set', cle: 'reglages', valeur: { ...ctx.reglages, modeles: liste } }]);
   zone.addEventListener('change', (ev) => {
     const row = ev.target.closest('.pg-etape');
-    if (ev.target.id === 'pg-mod' && ev.target.value !== '') { etapes = structuredClone(modeles()[+ev.target.value].etapes); dessiner(); return; }
+    if (ev.target.id === 'pg-mod' && ev.target.value !== '') { etapes = structuredClone(modeles()[+ev.target.value].etapes); ctx.ui.brouillon = etapes; dessiner(); return; }
     if (!row) return;
     const e = etapes[+row.dataset.i];
     if (ev.target.dataset.ch === 'quoi') { if (ev.target.value === '__pause') { e.type = 'pause'; delete e.matiereId; } else { e.type = 'matiere'; e.matiereId = ev.target.value; } }
@@ -150,7 +150,6 @@ export function dialogueProgramme(ctx, onLancer) {
     if (row && t.dataset.op === 'haut') { const i = +row.dataset.i; [etapes[i - 1], etapes[i]] = [etapes[i], etapes[i - 1]]; dessiner(); return; }
     if (t.id === 'pg-ajout') { etapes.push({ type: 'matiere', matiereId: actives[0]?.id, min: 45 }); dessiner(); return; }
     if (t.id === 'pg-pause') { etapes.push({ type: 'pause', min: 10 }); dessiner(); return; }
-    if (t.id === 'pg-ann') { fermer(); return; }
     if (t.dataset.supmod !== undefined) { const l = modeles().filter((_, i) => i !== +t.dataset.supmod); ctx.reglages.modeles = l; sauverModeles(l); dessiner(); return; }
     if (t.id === 'pg-sauve') {
       const nom = zone.querySelector('#pg-nom').value.trim();
@@ -160,7 +159,7 @@ export function dialogueProgramme(ctx, onLancer) {
     }
     if (t.id === 'pg-go') {
       if (!etapes.some((e) => e.type === 'matiere')) { dessiner('Ajoute au moins une matière.'); return; }
-      onLancer(structuredClone(etapes)); fermer();
+      onLancer(structuredClone(etapes));
     }
   });
   dessiner();
