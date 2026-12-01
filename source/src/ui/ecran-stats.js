@@ -104,28 +104,27 @@ export function rendreStats(el, ctx) {
 
   const vide = !segs.length ? '<p class="vide">Lance ton premier chrono pour voir tes statistiques.</p>' : '';
 
-  el.innerHTML = `<div class="stats">
+  el.innerHTML = `<div class="stats classe">
     <div class="seg">${PERIODES.map(([id, t]) => `<button data-p="${id}" class="${ui.periode === id ? 'actif' : ''}">${t}</button>`).join('')}</div>
-    ${vide}${bilan}${delHtml}
-    <div class="grille">
-      <div>
-        <div class="top" style="margin-top:14px">
-          ${ui.periode === 'tout' ? '<span></span>' : '<button class="icone" data-d="1" aria-label="Période précédente">‹</button>'}
-          <span class="date">${esc(titre)}</span>
-          ${ui.periode === 'tout' || ui.decalage === 0 ? '<span style="width:44px"></span>' : '<button class="icone" data-d="-1" aria-label="Période suivante">›</button>'}
-        </div>
-        <div class="total" style="padding-top:0"><div class="v" style="font-size:clamp(44px,12vw,60px)">${formatDuree(st.totalMin)}</div>
-          <div class="h" style="font-size:14px">${formatDuree(st.moyenneJourMin)} par jour en moyenne${comp}</div></div>
-        ${histo}
-        ${repart}
-        ${journees}
+    ${vide}
+    ${bilan || delHtml ? `<div class="postits">${bilan.replace('class="encart"', 'class="postit"')}${delHtml.replace('class="encart"', 'class="postit rose"')}</div>` : ''}
+    <div class="tableau">
+      <div class="top">
+        ${ui.periode === 'tout' ? '<span></span>' : '<button class="icone" data-d="1" aria-label="Période précédente">‹</button>'}
+        <span class="date">${esc(titre)}</span>
+        ${ui.periode === 'tout' || ui.decalage === 0 ? '<span style="width:44px"></span>' : '<button class="icone" data-d="-1" aria-label="Période suivante">›</button>'}
       </div>
-      <div>
-        ${objHtml}
-        ${calHtml}
-      </div>
+      <div class="total" style="padding-top:0"><div class="v">${formatDuree(st.totalMin)}</div>
+        <div class="craie-petit">${formatDuree(st.moyenneJourMin)} par jour en moyenne${comp}</div></div>
+      ${histo}
+      ${repart}
+      <div class="rebord"><i></i><i></i><i></i></div>
     </div>
-    ${troHtml}
+    <div class="grille">
+      ${journees ? `<div class="cahier">${journees}</div>` : ''}
+      <div class="cahier">${objHtml}${calHtml}</div>
+    </div>
+    <div class="liege">${troHtml}</div>
   </div>`;
 
   const grille = el.querySelector('.cal');
