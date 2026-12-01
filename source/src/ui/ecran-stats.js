@@ -1,7 +1,7 @@
 import { esc, nomJour } from '../defauts.js';
 import { formatHeure } from '../temps.js';
 import { segmentsParJour, formatDuree, bornesPeriode, ajouterJours, periodePrecedente, jourSemaine } from '../temps.js';
-import { couleurCalendrier, PALIERS_CALENDRIER, lignesJours, statsPeriode, statsTout, minutesParJour, serieActuelle, meilleureSerie, calendrier, progressionObjectifs, matieresDelaissees } from '../stats.js';
+import { couleurCalendrier, PALIERS_CALENDRIER, lignesJours, statsPeriode, statsTout, minutesParJour, serieActuelle, meilleureSerie, calendrier, } from '../stats.js';
 import { calculerTrophees } from '../trophees.js';
 import { construireLivres } from '../livres.js';
 
@@ -55,8 +55,6 @@ export function rendreStats(el, ctx) {
 
   const comp = st.comparaisonPct === null ? '' : ` · ${st.comparaisonPct >= 0 ? '+' : '−'}${Math.abs(st.comparaisonPct)} % par rapport à la période d'avant`;
 
-  const objectifs = progressionObjectifs(segs, ctx.matieres, auj);
-  const objHtml = objectifs.length ? `<div class="titre">Objectifs de la semaine</div><div class="liste">${objectifs.map((o) => `<div><div class="row2"><span>${esc(ctx.nom(o.matiereId))}</span><span class="h">${formatDuree(o.faitMin)} / ${formatDuree(o.objectifMin)}</span></div><div class="barre fine"><div style="width:${Math.min(100, (o.faitMin / o.objectifMin) * 100)}%;background:${esc(ctx.couleur(o.matiereId))}"></div></div></div>`).join('')}</div>` : `<div class="titre">Objectifs de la semaine</div><p class="vide" style="text-align:left">Fixe des objectifs par matière dans les réglages (roue en haut à droite).</p>`;
 
   const pj = minutesParJour(segs);
   const premierJour = segs.length ? segs.reduce((a, x) => (x.jour < a ? x.jour : a), auj) : null;
@@ -80,8 +78,6 @@ export function rendreStats(el, ctx) {
     const top = Object.entries(b.parMatiere).sort((a, c) => c[1] - a[1])[0];
     bilan = `<div class="encart"><strong>Bilan de la semaine${js === 0 ? ' dernière' : ''}</strong><br>${formatDuree(b.totalMin)} de travail${b.comparaisonPct === null ? '' : `, ${b.comparaisonPct >= 0 ? '+' : '−'}${Math.abs(b.comparaisonPct)} % par rapport à la semaine d'avant`}.${top ? ` Matière la plus travaillée : ${esc(ctx.nom(top[0]))} (${formatDuree(top[1])}).` : ''}</div>`;
   }
-  const del = matieresDelaissees(segs, ctx.matieres, auj);
-  const delHtml = del.length ? `<div class="encart">${del.map((d) => `Pas de ${esc(ctx.nom(d.matiereId))} depuis ${d.jours} jours.`).join('<br>')}</div>` : '';
 
   const nbLivres = construireLivres(segs).length;
   const tro = calculerTrophees({ segments: segs, matieres: ctx.matieres, nbLivres });
@@ -106,7 +102,7 @@ export function rendreStats(el, ctx) {
 
   el.innerHTML = `<div class="stats">
     <div class="seg">${PERIODES.map(([id, t]) => `<button data-p="${id}" class="${ui.periode === id ? 'actif' : ''}">${t}</button>`).join('')}</div>
-    ${vide}${bilan}${delHtml}
+    ${vide}${bilan}
     <div class="grille">
       <div>
         <div class="top" style="margin-top:14px">
@@ -121,8 +117,7 @@ export function rendreStats(el, ctx) {
         ${journees}
       </div>
       <div>
-        ${objHtml}
-        ${calHtml}
+                ${calHtml}
       </div>
     </div>
     ${troHtml}

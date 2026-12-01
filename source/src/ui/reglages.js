@@ -11,7 +11,6 @@ export function rendreReglages(el, ctx) {
     <div class="mat ${m.archivee ? 'archivee' : ''}" data-i="${i}">
       <input type="color" value="${esc(m.couleur)}" data-champ="couleur" aria-label="Couleur de ${esc(m.nom)}" list="palette">
       <input type="text" value="${esc(m.nom)}" data-champ="nom" aria-label="Nom" maxlength="40">
-      <label class="obj"><input type="number" min="0" max="80" step="0.5" inputmode="decimal" value="${m.objectifMin ? m.objectifMin / 60 : ''}" data-champ="objectif" placeholder="–" aria-label="Objectif en heures par semaine"><span>h/sem.</span></label>
       <button data-act="archiver" class="petit">${m.archivee ? 'Réactiver' : 'Archiver'}</button>
     </div>`;
   const actives = r.matieres.map((m, i) => [m, i]).filter(([m]) => !m.archivee);
@@ -21,7 +20,7 @@ export function rendreReglages(el, ctx) {
     <div class="titre" style="margin-top:0">Réglages</div>
     <datalist id="palette">${PALETTE.map((c) => `<option value="${c}">`).join('')}</datalist>
     <div class="sous">Matières</div>
-    <p class="h" style="font-size:13px;margin:0 0 8px">Couleur, nom et objectif hebdomadaire (laisse vide pour ne pas en avoir). Une matière archivée disparaît du chrono mais garde son historique.</p>
+    <p class="h" style="font-size:13px;margin:0 0 8px">Couleur et nom. Une matière archivée disparaît du chrono mais garde son historique.</p>
     <div class="liste">${actives.map(([m, i]) => ligne(m, i)).join('')}</div>
     <div class="deux" style="margin-top:8px"><input id="r-nouv" placeholder="Nouvelle matière" maxlength="40"><button id="r-ajout">Ajouter</button></div>
     ${archivees.length ? `<div class="sous">Matières archivées</div><div class="liste">${archivees.map(([m, i]) => ligne(m, i)).join('')}</div>` : ''}
@@ -36,7 +35,7 @@ export function rendreReglages(el, ctx) {
     <div class="sous">Importer des données</div>
     <p class="h" style="font-size:13px;margin:0 0 8px">Colle ici le texte copié depuis l'ancienne version (bouton « Copier mes données »). Les blocs déjà présents ne sont pas dupliqués.</p>
     <textarea id="r-imp" placeholder='{"blocs": [...]}' style="width:100%;height:90px;font:12px monospace;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px"></textarea>
-    <label class="champ" style="flex-direction:row;display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="r-imp-reg" checked style="width:auto;min-height:0"> Reprendre aussi les matières et objectifs</label>
+    <label class="champ" style="flex-direction:row;display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="r-imp-reg" checked style="width:auto;min-height:0"> Reprendre aussi les matières</label>
     <button id="r-importer">Importer</button>
     <p class="erreur" id="r-imp-msg" role="status"></p>
     <div class="sous">Application</div>
@@ -55,7 +54,6 @@ export function rendreReglages(el, ctx) {
       sauver((n) => {
         if (ch === 'couleur') n.matieres[i].couleur = inp.value;
         if (ch === 'nom') n.matieres[i].nom = inp.value.trim();
-        if (ch === 'objectif') { const v = parseFloat(String(inp.value).replace(',', '.')); n.matieres[i].objectifMin = v > 0 ? Math.round(v * 60) : null; }
       });
     }));
     ligneEl.querySelector('[data-act=archiver]').onclick = () => {

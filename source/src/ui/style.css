@@ -96,13 +96,12 @@ input,select{min-height:44px;border-radius:10px;border:1px solid var(--line);bac
 .livre:hover rect:first-child,.livre:focus rect:first-child{filter:brightness(1.15)}
 .bulle{position:absolute;z-index:3;background:var(--ink);color:var(--bg);font-size:13px;padding:6px 10px;border-radius:8px;white-space:nowrap;pointer-events:none}
 .sous{font-weight:600;margin:22px 0 6px}
-.mat{display:grid;grid-template-columns:44px minmax(0,1fr) 92px auto;gap:6px;align-items:center}
+.mat{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:6px;align-items:center}
 .mat input[type=color]{padding:4px;height:44px;width:44px}
 .mat .obj{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--muted)}
 .mat .obj input{padding:0 6px;text-align:right}
 .mat.archivee{opacity:.6}
 .petit{padding:0 10px;font-size:13px}
-@media(max-width:480px){.mat{grid-template-columns:44px minmax(0,1fr) auto;grid-template-areas:'c n a' '. o o'}.mat input[type=color]{grid-area:c}.mat input[type=text]{grid-area:n}.mat .petit{grid-area:a}.mat .obj{grid-area:o;width:160px}.liste .mat{padding-bottom:6px}}
 
 .tro.large{grid-column:1/-1}
 .trm{display:flex;justify-content:space-between;gap:8px;font-size:14px;padding:3px 0;border-top:1px solid var(--line)}
