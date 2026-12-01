@@ -1,6 +1,6 @@
 import { esc, nomJour } from '../defauts.js';
 import { segmentsParJour, formatDuree, ajouterJours } from '../temps.js';
-import { construireLivres, etageres, hash } from '../livres.js';
+import { construireLivres, etageres, hash, rangees, LARGEUR_ETAGERE, ESPACE_LIVRES, ESPACE_JOURS, MARGE_ETAGERE } from '../livres.js';
 
 const MOIS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
 
@@ -10,27 +10,14 @@ function assombrir(hex, f) {
   return `rgb(${c.join(',')})`;
 }
 
-const LARGEUR = 560;
-
-function rangees(livres) {
-  const out = [[]];
-  let x = 10, jourPrec = null;
-  for (const l of livres) {
-    const pas = (jourPrec && l.jour !== jourPrec ? 4 : 0) + l.epaisseur + 1;
-    if (x + pas > LARGEUR - 10 && out.at(-1).length) { out.push([]); x = 10; jourPrec = null; }
-    x += (jourPrec && l.jour !== jourPrec ? 4 : 0) + l.epaisseur + 1;
-    jourPrec = l.jour;
-    out.at(-1).push(l);
-  }
-  return out;
-}
+const LARGEUR = LARGEUR_ETAGERE;
 
 function planche(livres, ctx, livresGlobal, texteVide, etiquette = '') {
   const H = 124, bas = 96;
-  let x = 10, jourPrec = null;
+  let x = MARGE_ETAGERE, jourPrec = null;
   const parts = [];
   for (const l of livres) {
-    if (jourPrec && l.jour !== jourPrec) x += 4;
+    if (jourPrec && l.jour !== jourPrec) x += ESPACE_JOURS;
     jourPrec = l.jour;
     const i = livresGlobal.push(l) - 1;
     const coul = ctx.couleur(l.matiereId);
@@ -46,7 +33,7 @@ function planche(livres, ctx, livresGlobal, texteVide, etiquette = '') {
       g += `<rect x="${x}" y="${y}" width="1.2" height="${h}" fill="#fff" opacity=".18"/>`;
     } else g += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff" opacity=".12"/>`;
     parts.push(g + '</g>');
-    x += w + 1;
+    x += w + ESPACE_LIVRES;
   }
   const vide = !livres.length && texteVide ? `<text x="${LARGEUR / 2}" y="62" text-anchor="middle" font-size="12" fill="#c9a77f">${texteVide}</text>` : '';
   return `<svg viewBox="0 0 ${LARGEUR} ${H}" role="group" aria-label="Étagère">

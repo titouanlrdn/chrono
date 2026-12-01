@@ -12,15 +12,16 @@ test('moins de 5 min : pas de livre', () => {
 test('15 min : brochure, épaisseur minimale', () => {
   const [l] = construireLivres([seg('2026-11-28', 'e', 15)]);
   assert.equal(l.brochure, true);
-  assert.equal(l.epaisseur, 4, 'minimum visible');
+  assert.equal(l.epaisseur, 3.5);
+  assert.equal(construireLivres([seg('2026-11-28', 'e', 10)])[0].epaisseur, 3, 'minimum visible');
 });
 
 test('épaisseur proportionnelle au temps : 4 h = 2 × 2 h, sans plafond', () => {
   const ep = (min) => construireLivres([seg('2026-11-28', 'e', min)])[0].epaisseur;
-  assert.equal(ep(120), 20);
-  assert.equal(ep(240), 40);
-  assert.equal(ep(360), 60);
-  assert.equal(ep(600), 100);
+  assert.equal(ep(120), 27.6);
+  assert.equal(ep(240), 55.2);
+  assert.equal(ep(360), 82.8);
+  assert.equal(ep(600), 138);
   assert.equal(construireLivres([seg('2026-11-28', 'e', 120)])[0].brochure, false);
 });
 
@@ -55,4 +56,13 @@ test('semaine en cours toujours présente, même vide', () => {
   assert.equal(e.length, 1);
   assert.equal(e[0].semaines[0].debut, '2026-11-23');
   assert.equal(e[0].semaines[0].livres.length, 0);
+});
+
+import { rangees } from '../src/livres.js';
+test('une étagère pleine ≈ 35 h : 35 livres d\'1 h ou 70 livres de 30 min tiennent sur une rangée', () => {
+  const jours = ['2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29'];
+  const mk = (n, min) => construireLivres(Array.from({ length: n }, (_, i) => seg(jours[i % 7], 'm' + i, min, 6 + (i % 14))));
+  assert.equal(rangees(mk(35, 60)).length, 1);
+  assert.equal(rangees(mk(70, 30)).length, 1);
+  assert.equal(rangees(mk(45, 60)).length, 2, 'au-delà de 35 h, une deuxième rangée');
 });

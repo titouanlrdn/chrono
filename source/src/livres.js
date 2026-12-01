@@ -1,5 +1,22 @@
 import { bornesPeriode, ajouterJours } from './temps.js';
 
+/** Une étagère pleine ≈ 35 h de travail. */
+export const LARGEUR_ETAGERE = 560, MARGE_ETAGERE = 10, ESPACE_LIVRES = 0.5, ESPACE_JOURS = 3, PX_PAR_MIN = 0.23;
+
+/** Répartit les livres d'une semaine en rangées de la largeur d'une étagère. */
+export function rangees(livres) {
+  const out = [[]];
+  let x = MARGE_ETAGERE, jourPrec = null;
+  for (const l of livres) {
+    const pas = (jourPrec && l.jour !== jourPrec ? ESPACE_JOURS : 0) + l.epaisseur + ESPACE_LIVRES;
+    if (x + pas > LARGEUR_ETAGERE - MARGE_ETAGERE && out.at(-1).length) { out.push([]); x = MARGE_ETAGERE; jourPrec = null; }
+    x += (jourPrec && l.jour !== jourPrec ? ESPACE_JOURS : 0) + l.epaisseur + ESPACE_LIVRES;
+    jourPrec = l.jour;
+    out.at(-1).push(l);
+  }
+  return out;
+}
+
 export function hash(s) {
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
@@ -17,7 +34,7 @@ export function construireLivres(segments) {
   }
   return [...par.values()]
     .filter((l) => l.minutes >= 5)
-    .map((l) => ({ ...l, epaisseur: Math.max(4, Math.round(l.minutes / 6)), hauteur: 60 + (hash(l.jour + l.matiereId) % 31), brochure: l.minutes < 30 }))
+    .map((l) => ({ ...l, epaisseur: Math.max(3, Math.round(l.minutes * PX_PAR_MIN * 10) / 10), hauteur: 60 + (hash(l.jour + l.matiereId) % 31), brochure: l.minutes < 30 }))
     .sort((a, b) => (a.jour < b.jour ? -1 : a.jour > b.jour ? 1 : a.ordre - b.ordre));
 }
 
