@@ -133,23 +133,18 @@ export function lignesJours(segments, debut, fin) {
   return lignes;
 }
 
-/** Paliers du calendrier : [minutes, teinte, saturation %, clarté %] — une couleur nette par heure jusqu'à 10 h. */
+/** Paliers du calendrier : couleur franche selon les minutes travaillées (0 = noir, géré à l'affichage). */
 export const PALIERS_CALENDRIER = [
-  [0, -5, 70, 36], [60, 5, 78, 48], [120, 18, 85, 52], [180, 32, 90, 52], [240, 45, 92, 50], [300, 56, 90, 47],
-  [360, 82, 68, 44], [420, 128, 52, 40], [480, 172, 62, 36], [540, 212, 70, 48], [600, 268, 58, 52],
+  { des: 0, nom: 'rouge', couleur: '#D93B30', label: 'moins de 2 h' },
+  { des: 120, nom: 'orange', couleur: '#F08A24', label: '2 h' },
+  { des: 210, nom: 'jaune', couleur: '#F2CB2E', label: '3 h 30' },
+  { des: 300, nom: 'vert', couleur: '#3FA34D', label: '5 h' },
+  { des: 360, nom: 'bleu clair', couleur: '#5BB8F0', label: '6 h' },
+  { des: 420, nom: 'bleu foncé', couleur: '#1F4FA8', label: '7 h' },
+  { des: 480, nom: 'violet clair', couleur: '#B48AE6', label: '8 h' },
+  { des: 540, nom: 'violet foncé', couleur: '#5B2A91', label: '9 h et +' },
 ];
-const interp = (min) => {
-  const P = PALIERS_CALENDRIER;
-  if (min >= P.at(-1)[0]) return P.at(-1).slice(1);
-  for (let i = 1; i < P.length; i++) {
-    if (min <= P[i][0]) { const t = (min - P[i - 1][0]) / (P[i][0] - P[i - 1][0]); return [1, 2, 3].map((k) => P[i - 1][k] + t * (P[i][k] - P[i - 1][k])); }
-  }
-  return P.at(-1).slice(1);
-};
-/** Teinte (degrés HSL, peut être négative pour le rouge foncé) selon les minutes de travail du jour. */
-export function teinteCalendrier(min) { return interp(Math.max(0, min))[0]; }
 export function couleurCalendrier(min) {
   if (!(min > 0)) return null;
-  const [h, sa, l] = interp(min).map((x) => Math.round(x * 10) / 10);
-  return `hsl(${(h + 360) % 360} ${sa}% ${l}%)`;
+  return [...PALIERS_CALENDRIER].reverse().find((p) => min >= p.des).couleur;
 }

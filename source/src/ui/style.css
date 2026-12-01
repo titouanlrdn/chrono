@@ -191,3 +191,7 @@ body.fond-biblio .onglets button.actif{color:#fff}
 @media(prefers-reduced-motion:no-preference){#ouverture .ouv-phrase{animation:ouv 1.2s .35s ease both}}
 
 .icone svg{display:block;margin:auto}
+
+.legende-cal{display:flex;flex-direction:column;justify-content:space-between;gap:2px;flex:none}
+.legende-cal .lg{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);white-space:nowrap;line-height:1.1}
+.legende-cal .lg i{width:11px;height:11px;border-radius:3px;display:inline-block;flex:none}

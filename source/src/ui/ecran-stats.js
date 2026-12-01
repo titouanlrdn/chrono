@@ -65,9 +65,9 @@ export function rendreStats(el, ctx) {
     <div class="row2" style="margin-bottom:8px"><span>Série actuelle : <strong>${serieActuelle(pj, auj)} j</strong></span><span class="h">Meilleure : ${meilleureSerie(pj)} j</span></div>
     <div class="cal-zone">
       <div class="cal">${cal.map((c) => `<i class="${c.avant ? 'av' : c.futur ? 'fu' : c.min > 0 ? '' : 'rien'}" style="${c.min > 0 ? 'background:' + couleurCalendrier(c.min) : ''}" title="${esc(nomJour(c.jour))} · ${formatDuree(c.min)}"></i>`).join('')}</div>
-      <div class="legende-cal" aria-label="Légende : de 0 à 12 heures">
-        <div class="degrade" style="background:linear-gradient(to top,${PALIERS_CALENDRIER.map(([m, h, sa, l]) => `hsl(${(h + 360) % 360} ${sa}% ${l}%) ${(m / 600) * 100}%`).join(',')})"></div>
-        <div class="graduations"><span>10 h +</span><span>8 h</span><span>6 h</span><span>4 h</span><span>2 h</span><span>0 h</span></div>
+      <div class="legende-cal" aria-label="Légende des couleurs">
+        ${[...PALIERS_CALENDRIER].reverse().map((p) => `<div class="lg"><i style="background:${p.couleur}"></i>${p.label}</div>`).join('')}
+        <div class="lg"><i style="background:#111"></i>aucun travail</div>
       </div>
     </div>
     <div class="h" style="font-size:12px;margin-top:6px">Un carré par jour, de lundi (en haut) à dimanche. Noir : aucun travail. Un jour compte dans la série à partir de 30 min.</div>`;
