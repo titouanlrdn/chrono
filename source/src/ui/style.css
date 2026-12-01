@@ -172,9 +172,16 @@ textarea{font-size:16px}
 .mdet{font-size:13px}
 .carte-editeur{border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:22px;display:grid;gap:12px}
 
-body.fond-biblio{background:#a87a50}
+body.fond-biblio{background:#3a2313}
 body.fond-biblio .onglets{background:#a87a50;border-top:1px solid #8e6440}
 body.fond-biblio .onglets button{color:#f3e2c2}
 body.fond-biblio .onglets button.actif{color:#fff}
-.app.page-biblio .top{background:#a87a50;margin:calc(-1 * max(12px,env(safe-area-inset-top))) 0 0;padding:max(12px,env(safe-area-inset-top)) 12px 6px}
+.app.page-biblio .top{padding:0 12px}
 .app.page-biblio .icone{color:#fff6e6}
+
+#ouverture{position:fixed;inset:0;z-index:100;background:#efe3cc;display:flex;align-items:center;justify-content:center;transition:opacity .6s ease}
+#ouverture .ouv-texte{font-family:Literata,Georgia,serif;font-style:italic;font-weight:600;font-size:clamp(34px,10vw,56px);line-height:1.15;color:#5a3a1e;text-align:center;letter-spacing:-.5px}
+#ouverture.fin{opacity:0;pointer-events:none}
+#ouverture.cache{display:none}
+@media(prefers-reduced-motion:no-preference){#ouverture .ouv-texte{animation:ouv 1.2s ease both}}
+@keyframes ouv{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}

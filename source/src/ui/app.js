@@ -51,6 +51,36 @@ function finirProgrammeSiTermine() {
   if (positionProgramme(p, Date.now()).termine) { S.programmeFini = p.id; S.store.appliquer(terminerProgramme(S.donnees.etat, Date.now()).ecritures); }
 }
 
+const sombre = () => document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+function majCouleurBarre() {
+  const c = S.onglet === 'bibliotheque' ? '#3a2313' : sombre() ? '#14120f' : '#f6f3ec';
+  document.querySelectorAll('meta[name=theme-color]').forEach((m) => { m.content = c; });
+}
+function basculerTheme() {
+  const t = sombre() ? 'light' : 'dark';
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem('chrono.theme', t); } catch {}
+  rendre();
+}
+
+function fermerOuverture() {
+  const o = document.getElementById('ouverture');
+  if (!o || o.classList.contains('fin')) return;
+  o.classList.add('fin');
+  setTimeout(() => o.classList.add('cache'), 600);
+}
+const DEBUT = Date.now();
+let cacheDepuis = null;
+document.addEventListener('visibilitychange', () => {
+  const o = document.getElementById('ouverture');
+  if (document.hidden) { cacheDepuis = Date.now(); return; }
+  if (o && cacheDepuis && Date.now() - cacheDepuis > 10 * 60e3) {
+    o.classList.remove('fin', 'cache');
+    setTimeout(fermerOuverture, 1400);
+  }
+});
+setTimeout(fermerOuverture, 1600);
+
 function rendre() {
   if (!S.recu) return;
   finirProgrammeSiTermine();
@@ -58,9 +88,9 @@ function rendre() {
   const large = S.onglet === 'bibliotheque' || S.onglet === 'stats';
   const reseau = !S.store.enLigne && S.store.enAttente ? `<p class="etat-reseau">Hors ligne · ${S.store.enAttente} modification${S.store.enAttente > 1 ? 's' : ''} en attente</p>` : '';
   document.body.classList.toggle('fond-biblio', S.onglet === 'bibliotheque');
-  document.querySelectorAll('meta[name=theme-color]').forEach((m) => { m.dataset.orig ??= m.content; m.content = S.onglet === 'bibliotheque' ? '#a87a50' : m.dataset.orig; });
+  majCouleurBarre();
   racine.innerHTML = `<div class="app ${large ? 'large' : ''} ${S.onglet === 'bibliotheque' ? 'page-biblio' : ''}">
-      <div class="top" style="justify-content:flex-end;margin-bottom:0"><button class="icone" data-a="reglages" aria-label="Réglages" title="Réglages">⚙</button></div>
+      <div class="top" style="justify-content:flex-end;margin-bottom:0;gap:2px"><button class="icone" data-a="theme" aria-label="${sombre() ? 'Passer en mode clair' : 'Passer en mode sombre'}" title="${sombre() ? 'Mode clair' : 'Mode sombre'}">${sombre() ? '☀' : '☾'}</button><button class="icone" data-a="reglages" aria-label="Réglages" title="Réglages">⚙</button></div>
       ${reseau}<div id="ecran"></div></div>
     <nav class="onglets">
       ${[['chrono', 'Chrono'], ['minuteur', 'Minuteur'], ['stats', 'Stats'], ['bibliotheque', 'Biblio']].map(([id, t]) => `<button data-a="onglet" data-id="${id}" class="${S.onglet === id ? 'actif' : ''}">${t}</button>`).join('')}
@@ -91,6 +121,7 @@ racine.addEventListener('click', (ev) => {
   const a = b.dataset.a, id = b.dataset.id;
   const c = ctx();
   if (a === 'onglet') { location.hash = id; return; }
+  if (a === 'theme') { basculerTheme(); return; }
   if (a === 'reglages') { location.hash = S.onglet === 'reglages' ? 'chrono' : 'reglages'; return; }
   if (a === 'pause') agir((e, t) => pause(e, t));
   else if (a === 'matiere') agir((e, t) => changerMatiere(e, id, t, nouvelId()));
