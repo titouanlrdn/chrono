@@ -185,3 +185,7 @@ body.fond-biblio .onglets button.actif{color:#fff}
 #ouverture.cache{display:none}
 @media(prefers-reduced-motion:no-preference){#ouverture .ouv-texte{animation:ouv 1.2s ease both}}
 @keyframes ouv{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+#ouverture .ouv-bloc{text-align:center;padding:0 28px;max-width:520px}
+#ouverture .ouv-phrase{font-family:Inter,system-ui,sans-serif;font-size:17px;line-height:1.45;color:#7a5a3a;margin:22px auto 0;max-width:340px}
+@media(prefers-reduced-motion:no-preference){#ouverture .ouv-phrase{animation:ouv 1.2s .35s ease both}}

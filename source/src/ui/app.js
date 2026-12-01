@@ -75,11 +75,12 @@ document.addEventListener('visibilitychange', () => {
   const o = document.getElementById('ouverture');
   if (document.hidden) { cacheDepuis = Date.now(); return; }
   if (o && cacheDepuis && Date.now() - cacheDepuis > 10 * 60e3) {
+    window.__nouvellePhrase?.();
     o.classList.remove('fin', 'cache');
-    setTimeout(fermerOuverture, 1400);
+    setTimeout(fermerOuverture, 2400);
   }
 });
-setTimeout(fermerOuverture, 1600);
+setTimeout(fermerOuverture, 2600);
 
 function rendre() {
   if (!S.recu) return;
