@@ -107,11 +107,9 @@ input,select{min-height:44px;border-radius:10px;border:1px solid var(--line);bac
 .grille{display:grid;gap:8px 32px}
 @media(min-width:900px){.grille{grid-template-columns:1fr 1fr}}
 .biblio{position:relative}
-.mois-titre{font-family:Literata,Georgia,serif;font-size:18px;font-weight:600;margin:18px 0 6px}
-.meuble{background:var(--wood3);padding:10px;border-radius:8px;display:grid;gap:10px}
+.meuble{display:grid;gap:0}
 @media(min-width:900px){.meuble{grid-template-columns:1fr 1fr}}
-.etagere .sem{font-size:12px;color:#e8cfa9;margin:0 0 4px 2px}
-.etagere svg{display:block;width:100%;height:auto;border-radius:3px}
+.etagere svg{display:block;width:100%;height:auto}
 .livre{cursor:pointer;outline:none}
 .livre:hover rect:first-child,.livre:focus rect:first-child{filter:brightness(1.15)}
 .bulle{position:absolute;z-index:3;background:var(--ink);color:var(--bg);font-size:13px;padding:6px 10px;border-radius:8px;white-space:nowrap;pointer-events:none}
@@ -131,7 +129,6 @@ input,select{min-height:44px;border-radius:10px;border:1px solid var(--line);bac
 .logo-co{font-family:Literata,Georgia,serif;font-size:44px;font-weight:600;letter-spacing:-1px}
 .feuille-co{display:grid;gap:12px;text-align:left;margin-top:16px}
 textarea{font-size:16px}
-.etagere svg+svg{margin-top:4px}
 .journees{display:grid;gap:5px;margin-top:4px}
 .jl{display:grid;grid-template-columns:52px minmax(0,1fr) 52px;align-items:center;gap:8px;font-size:12px}
 .jl .jn{color:var(--muted);white-space:nowrap}
@@ -151,6 +148,23 @@ textarea{font-size:16px}
 
 .cal i.rien{background:#111;box-shadow:inset 0 0 0 1px light-dark(transparent,#444)}
 .cal i.av{background:transparent}
+
+.app.page-biblio{max-width:none;min-height:100vh;padding-left:0;padding-right:0;
+  background-color:#3a2313;
+  background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.025) 0 2px,transparent 2px 11px),repeating-linear-gradient(90deg,rgba(0,0,0,.12) 0 1px,transparent 1px 37px),linear-gradient(90deg,#2a180c,#3a2313 6%,#3a2313 94%,#2a180c)}
+.app.page-biblio .top{padding:0 12px}
+.app.page-biblio .icone{color:#e8cfa9}
+.app.page-biblio .etat-reseau{color:#e8cfa9}
+.biblio{max-width:1100px;margin:0 auto;padding:0 clamp(10px,3vw,28px) 24px;border-left:10px solid #24150a;border-right:10px solid #24150a;box-shadow:inset 0 0 40px rgba(0,0,0,.45)}
+.fronton{text-align:center;padding:14px 0 18px;border-bottom:10px solid #24150a;margin:0 calc(-1 * clamp(10px,3vw,28px)) 6px;background:linear-gradient(#4b2e19,#3a2313)}
+.plaque{display:inline-block;font-family:Literata,Georgia,serif;font-weight:600;font-size:14px;letter-spacing:.06em;color:#3a2313;padding:5px 16px;border-radius:4px;
+  background:linear-gradient(#f0d58a,#c79d45 55%,#a87f2c);box-shadow:inset 0 1px 0 #fff3c4,inset 0 -1px 0 #7a5a1c,0 2px 4px rgba(0,0,0,.5)}
+.plaque.grande{font-size:20px;padding:7px 22px}
+.fronton .compte{color:#f3e2c2;margin-top:10px;font-size:15px}
+.fronton .regle,.biblio .regle{color:#d8bf98;font-size:12px;margin-top:4px;padding:0 12px}
+.plaque-zone{text-align:center;padding:14px 0 10px}
+.app.page-biblio .bulle{background:#f3e2c2;color:#2a180c}
+@media(min-width:900px){.meuble{gap:0 18px}}
 
 </style>
 </head>
@@ -250,19 +264,22 @@ ${y}`}var P=class extends Error{constructor({message:e,code:r,cause:s,name:n}){v
       </div>
     </div>
     ${Di}
-  </div>`;let _r=t.querySelector(".cal");_r&&(_r.scrollLeft=_r.scrollWidth),t.querySelector(".stats").addEventListener("click",S=>{let x=S.target.closest("[data-p]");if(x){r.periode=x.dataset.p,r.decalage=0,e.rafraichir();return}let F=S.target.closest("[data-d]");F&&(r.decalage=Math.max(0,r.decalage+ +F.dataset.d),e.rafraichir())})}var fl=["Janvier","F\xE9vrier","Mars","Avril","Mai","Juin","Juillet","Ao\xFBt","Septembre","Octobre","Novembre","D\xE9cembre"];function pl(t,e){let r=parseInt(t.slice(1),16);return`rgb(${[r>>16&255,r>>8&255,r&255].map(n=>Math.round(n*e)).join(",")})`}var _e=560;function gl(t){let e=[[]],r=10,s=null;for(let n of t){let i=(s&&n.jour!==s?4:0)+n.epaisseur+1;r+i>_e-10&&e.at(-1).length&&(e.push([]),r=10,s=null),r+=(s&&n.jour!==s?4:0)+n.epaisseur+1,s=n.jour,e.at(-1).push(n)}return e}function ml(t,e,r,s){let o=10,a=null,l=[];for(let u of t){a&&u.jour!==a&&(o+=4),a=u.jour;let h=r.push(u)-1,d=e.couleur(u.matiereId),f=u.brochure?Math.round(u.hauteur*.82):u.hauteur,g=u.epaisseur,p=96-f,v=`${e.nom(u.matiereId)} \xB7 ${N(u.minutes)} \xB7 ${le(u.jour).toLowerCase()}`,y=`<g class="livre" data-i="${h}" tabindex="0" role="img" aria-label="${E(v)}">`;if(y+=`<rect x="${o}" y="${p}" width="${g}" height="${f}" rx="${u.brochure?.5:1.2}" fill="${E(d)}"/>`,u.brochure)y+=`<rect x="${o}" y="${p}" width="${g}" height="${f}" fill="#fff" opacity=".12"/>`;else{let m=pl(d,.55);y+=`<rect x="${o}" y="${p+6}" width="${g}" height="2" fill="${m}"/><rect x="${o}" y="${p+f-10}" width="${g}" height="2" fill="${m}"/>`,g>=12&&(y+=`<rect x="${o+2.5}" y="${p+f*.32}" width="${g-5}" height="${Math.min(16,f*.18)}" rx="1" fill="#f4ead8" opacity=".9"/>`),y+=`<rect x="${o}" y="${p}" width="1.2" height="${f}" fill="#fff" opacity=".18"/>`}l.push(y+"</g>"),o+=g+1}let c=!t.length&&s?`<text x="${_e/2}" y="62" text-anchor="middle" font-size="12" fill="#c9a77f">${s}</text>`:"";return`<svg viewBox="0 0 ${_e} 112" role="group" aria-label="\xC9tag\xE8re">
-      <rect x="0" y="0" width="${_e}" height="112" fill="var(--wood2)"/>
-      <rect x="0" y="0" width="${_e}" height="112" fill="url(#ombre)"/>
-      ${c}${l.join("")}
-      <rect x="0" y="96" width="${_e}" height="10" fill="var(--wood)"/>
-      <rect x="0" y="96" width="${_e}" height="2" fill="#8a5a31"/>
-      <rect x="0" y="106" width="${_e}" height="6" fill="var(--wood3)"/>
-    </svg>`}function vl(t,e,r,s){let n=gl(t.livres);return`<div class="etagere"><div class="sem">Semaine du ${E(le(t.debut,!1).toLowerCase())}</div>
-    ${n.map(i=>ml(i,e,s,r===0?"Les livres de cette semaine arriveront ici.":"")).join("")}</div>`}function Ti(t,e){let r=it(e.blocs,e.enCours,e.maintenant),s=br(r),n=Ei(s,e.aujourdHui),i=r.reduce((d,f)=>d+(f.fin-f.debut),0)/6e4,o=[],a=0,l=n.map(d=>{let[f,g]=d.mois.split("-").map(Number);return`<div class="mois-titre">${fl[g-1]} ${f}</div><div class="meuble">${d.semaines.map(p=>vl(p,e,a++,o)).join("")}</div>`}).join("");t.innerHTML=`<div class="biblio">
+  </div>`;let _r=t.querySelector(".cal");_r&&(_r.scrollLeft=_r.scrollWidth),t.querySelector(".stats").addEventListener("click",S=>{let x=S.target.closest("[data-p]");if(x){r.periode=x.dataset.p,r.decalage=0,e.rafraichir();return}let F=S.target.closest("[data-d]");F&&(r.decalage=Math.max(0,r.decalage+ +F.dataset.d),e.rafraichir())})}var fl=["Janvier","F\xE9vrier","Mars","Avril","Mai","Juin","Juillet","Ao\xFBt","Septembre","Octobre","Novembre","D\xE9cembre"];function pl(t,e){let r=parseInt(t.slice(1),16);return`rgb(${[r>>16&255,r>>8&255,r&255].map(n=>Math.round(n*e)).join(",")})`}var _e=560;function gl(t){let e=[[]],r=10,s=null;for(let n of t){let i=(s&&n.jour!==s?4:0)+n.epaisseur+1;r+i>_e-10&&e.at(-1).length&&(e.push([]),r=10,s=null),r+=(s&&n.jour!==s?4:0)+n.epaisseur+1,s=n.jour,e.at(-1).push(n)}return e}function ml(t,e,r,s,n=""){let a=10,l=null,c=[];for(let h of t){l&&h.jour!==l&&(a+=4),l=h.jour;let d=r.push(h)-1,f=e.couleur(h.matiereId),g=h.brochure?Math.round(h.hauteur*.82):h.hauteur,p=h.epaisseur,v=96-g,y=`${e.nom(h.matiereId)} \xB7 ${N(h.minutes)} \xB7 ${le(h.jour).toLowerCase()}`,m=`<g class="livre" data-i="${d}" tabindex="0" role="img" aria-label="${E(y)}">`;if(m+=`<rect x="${a}" y="${v}" width="${p}" height="${g}" rx="${h.brochure?.5:1.2}" fill="${E(f)}"/>`,h.brochure)m+=`<rect x="${a}" y="${v}" width="${p}" height="${g}" fill="#fff" opacity=".12"/>`;else{let b=pl(f,.55);m+=`<rect x="${a}" y="${v+6}" width="${p}" height="2" fill="${b}"/><rect x="${a}" y="${v+g-10}" width="${p}" height="2" fill="${b}"/>`,p>=12&&(m+=`<rect x="${a+2.5}" y="${v+g*.32}" width="${p-5}" height="${Math.min(16,g*.18)}" rx="1" fill="#f4ead8" opacity=".9"/>`),m+=`<rect x="${a}" y="${v}" width="1.2" height="${g}" fill="#fff" opacity=".18"/>`}c.push(m+"</g>"),a+=p+1}let u=!t.length&&s?`<text x="${_e/2}" y="62" text-anchor="middle" font-size="12" fill="#c9a77f">${s}</text>`:"";return`<svg viewBox="0 0 ${_e} 124" role="group" aria-label="\xC9tag\xE8re">
+      <rect x="0" y="0" width="${_e}" height="124" fill="var(--wood2)"/>
+      <rect x="0" y="0" width="${_e}" height="124" fill="url(#ombre)"/>
+      ${u}${c.join("")}
+      <rect x="0" y="96" width="${_e}" height="24" fill="var(--wood)"/>
+      <rect x="0" y="96" width="${_e}" height="2" fill="#a06c3c"/>
+      <rect x="0" y="118" width="${_e}" height="6" fill="#00000055"/>
+      ${n?`<text x="12" y="113" font-size="15" letter-spacing=".3" fill="#f3e2c2" opacity=".9" font-family="Literata, Georgia, serif">${n}</text>`:""}
+    </svg>`}function vl(t,e,r,s){let n=gl(t.livres),i=E("Semaine du "+le(t.debut,!1).toLowerCase());return`<div class="etagere">${n.map((o,a)=>ml(o,e,s,r===0?"Les livres de cette semaine arriveront ici.":"",a===0?i:"")).join("")}</div>`}function Ti(t,e){let r=it(e.blocs,e.enCours,e.maintenant),s=br(r),n=Ei(s,e.aujourdHui),i=r.reduce((d,f)=>d+(f.fin-f.debut),0)/6e4,o=[],a=0,l=n.map(d=>{let[f,g]=d.mois.split("-").map(Number);return`<div class="plaque-zone"><span class="plaque">${fl[g-1]} ${f}</span></div><div class="meuble">${d.semaines.map(p=>vl(p,e,a++,o)).join("")}</div>`}).join("");t.innerHTML=`<div class="biblio">
     <svg width="0" height="0" style="position:absolute"><defs><linearGradient id="ombre" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".35"/><stop offset=".25" stop-color="#000" stop-opacity="0"/></linearGradient></defs></svg>
-    <div class="row2" style="margin:4px 0 6px"><span class="titre" style="margin:0">Ta biblioth\xE8que</span><span class="h">${s.length} livre${s.length>1?"s":""} \xB7 ${N(i)}</span></div>
-    <p class="h" style="font-size:13px;margin:0 0 10px">Un livre par mati\xE8re et par jour \xB7 \xE9paisseur proportionnelle au temps \xB7 moins de 30 min = brochure \xB7 une \xE9tag\xE8re par semaine</p>
-    ${s.length?"":'<p class="vide">Ta biblioth\xE8que se remplira au fil de ton travail.</p>'}
+    <div class="fronton">
+      <div class="plaque grande">Ta biblioth\xE8que</div>
+      <div class="compte">${s.length} livre${s.length>1?"s":""} \xB7 ${N(i)} de travail</div>
+      <div class="regle">Un livre par mati\xE8re et par jour \xB7 \xE9paisseur proportionnelle au temps \xB7 moins de 30 min : brochure \xB7 une \xE9tag\xE8re par semaine</div>
+    </div>
+    ${s.length?"":'<p class="regle" style="text-align:center;padding:8px 0">Ta biblioth\xE8que se remplira au fil de ton travail.</p>'}
     ${l}
     <div class="bulle" hidden></div>
   </div>`;let c=t.querySelector(".bulle"),u=t.querySelector(".biblio"),h=d=>{let f=o[+d.dataset.i];if(!f)return;c.textContent=`${e.nom(f.matiereId)} \xB7 ${N(f.minutes)} \xB7 ${le(f.jour).toLowerCase()}`,c.hidden=!1;let g=d.getBoundingClientRect(),p=u.getBoundingClientRect(),v=c.offsetWidth,y=g.left-p.left+g.width/2-v/2;y=Math.max(0,Math.min(y,p.width-v)),c.style.left=y+"px",c.style.top=g.top-p.top-c.offsetHeight-8+"px"};u.addEventListener("pointerover",d=>{let f=d.target.closest(".livre");f&&d.pointerType==="mouse"&&h(f)}),u.addEventListener("pointerout",d=>{d.pointerType==="mouse"&&d.target.closest(".livre")&&(c.hidden=!0)}),u.addEventListener("click",d=>{let f=d.target.closest(".livre");f?h(f):c.hidden=!0}),u.addEventListener("focusin",d=>{let f=d.target.closest(".livre");f&&h(f)})}function Ai(t,e){let r=e.reglages,s=l=>{let c=structuredClone({matieres:r.matieres,seuilGardeFouMin:r.seuilGardeFouMin??180});l(c),e.appliquer([{op:"set",cle:"reglages",valeur:c}])},n=(l,c)=>`
@@ -294,7 +311,7 @@ ${y}`}var P=class extends Error{constructor({message:e,code:r,cause:s,name:n}){v
     <button id="r-importer">Importer</button>
     <p class="erreur" id="r-imp-msg" role="status"></p>
     <div class="sous">Application</div>
-    <p class="h" style="font-size:13px;margin:0 0 8px">Version du ${E("01/12/2026 14:22")}</p>
+    <p class="h" style="font-size:13px;margin:0 0 8px">Version du ${E("01/12/2026 14:25")}</p>
     <button id="r-maj">Forcer la mise \xE0 jour</button>
     <div class="sous">Compte</div>
     <button id="r-deco">Se d\xE9connecter</button>
@@ -321,7 +338,7 @@ ${y}`}var P=class extends Error{constructor({message:e,code:r,cause:s,name:n}){v
     <div class="boutons">
       <button id="g-cont">Je travaille toujours</button>
       <button id="g-ok" class="principal">Valider l'heure</button>
-    </div>`),i=o=>n.querySelector("#"+o);i("g-h").addEventListener("input",()=>{i("g-err").textContent=""}),i("g-cont").onclick=()=>{s(),Le()},i("g-ok").onclick=()=>{let o=i("g-h").value;if(!o){i("g-err").textContent="Indique une heure.";return}let a=pe(e.debut),l=nt(a,o);if(l<=e.debut&&(l=nt(pe(Date.now()),o)),l<=e.debut){i("g-err").textContent="Cette heure est avant le d\xE9but du bloc.";return}if(l>Date.now()){i("g-err").textContent="Cette heure est dans le futur.";return}r(l),Le()}}var Ne=document.getElementById("racine"),A={donnees:{blocs:[],etat:{enCours:null},reglages:null},recu:!1,onglet:"chrono",jourVu:null,store:null,gardeFouVu:new Set,defautsEcrits:!1,ui:{}},$i=()=>{let t=location.hash.slice(1);return["chrono","stats","bibliotheque","reglages"].includes(t)?t:"chrono"};function wr(){let t=Date.now(),e=A.donnees.reglages||ls,r=new Map(e.matieres.map(n=>[n.id,n])),s=pe(t);return{maintenant:t,aujourdHui:s,jourVu:A.jourVu||s,reglages:e,matieres:e.matieres,blocs:A.donnees.blocs,enCours:A.donnees.etat.enCours,nom:n=>r.get(n)?.nom||"Mati\xE8re supprim\xE9e",couleur:n=>r.get(n)?.couleur||"#888780",duree:n=>N(n/6e4),nouvelId:rs,appliquer:n=>A.store.appliquer(n),ui:A.ui,rafraichir:Se,deconnecter:()=>A.deconnecter?.()}}function ms(t){let e={enCoursId:A.donnees.etat.enCours?.id??null},{ecritures:r}=t(A.donnees.etat,Date.now());r.length&&A.store.appliquer(r,e)}function Se(){if(!A.recu)return;let t=wr(),e=A.onglet==="bibliotheque"||A.onglet==="stats",r=!A.store.enLigne&&A.store.enAttente?`<p class="etat-reseau">Hors ligne \xB7 ${A.store.enAttente} modification${A.store.enAttente>1?"s":""} en attente</p>`:"";Ne.innerHTML=`<div class="app ${e?"large":""}">
+    </div>`),i=o=>n.querySelector("#"+o);i("g-h").addEventListener("input",()=>{i("g-err").textContent=""}),i("g-cont").onclick=()=>{s(),Le()},i("g-ok").onclick=()=>{let o=i("g-h").value;if(!o){i("g-err").textContent="Indique une heure.";return}let a=pe(e.debut),l=nt(a,o);if(l<=e.debut&&(l=nt(pe(Date.now()),o)),l<=e.debut){i("g-err").textContent="Cette heure est avant le d\xE9but du bloc.";return}if(l>Date.now()){i("g-err").textContent="Cette heure est dans le futur.";return}r(l),Le()}}var Ne=document.getElementById("racine"),A={donnees:{blocs:[],etat:{enCours:null},reglages:null},recu:!1,onglet:"chrono",jourVu:null,store:null,gardeFouVu:new Set,defautsEcrits:!1,ui:{}},$i=()=>{let t=location.hash.slice(1);return["chrono","stats","bibliotheque","reglages"].includes(t)?t:"chrono"};function wr(){let t=Date.now(),e=A.donnees.reglages||ls,r=new Map(e.matieres.map(n=>[n.id,n])),s=pe(t);return{maintenant:t,aujourdHui:s,jourVu:A.jourVu||s,reglages:e,matieres:e.matieres,blocs:A.donnees.blocs,enCours:A.donnees.etat.enCours,nom:n=>r.get(n)?.nom||"Mati\xE8re supprim\xE9e",couleur:n=>r.get(n)?.couleur||"#888780",duree:n=>N(n/6e4),nouvelId:rs,appliquer:n=>A.store.appliquer(n),ui:A.ui,rafraichir:Se,deconnecter:()=>A.deconnecter?.()}}function ms(t){let e={enCoursId:A.donnees.etat.enCours?.id??null},{ecritures:r}=t(A.donnees.etat,Date.now());r.length&&A.store.appliquer(r,e)}function Se(){if(!A.recu)return;let t=wr(),e=A.onglet==="bibliotheque"||A.onglet==="stats",r=!A.store.enLigne&&A.store.enAttente?`<p class="etat-reseau">Hors ligne \xB7 ${A.store.enAttente} modification${A.store.enAttente>1?"s":""} en attente</p>`:"";Ne.innerHTML=`<div class="app ${e?"large":""} ${A.onglet==="bibliotheque"?"page-biblio":""}">
       <div class="top" style="justify-content:flex-end;margin-bottom:0"><button class="icone" data-a="reglages" aria-label="R\xE9glages" title="R\xE9glages">\u2699</button></div>
       ${r}<div id="ecran"></div></div>
     <nav class="onglets">

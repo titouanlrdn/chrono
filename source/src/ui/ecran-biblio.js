@@ -25,8 +25,8 @@ function rangees(livres) {
   return out;
 }
 
-function planche(livres, ctx, livresGlobal, texteVide) {
-  const H = 112, bas = 96;
+function planche(livres, ctx, livresGlobal, texteVide, etiquette = '') {
+  const H = 124, bas = 96;
   let x = 10, jourPrec = null;
   const parts = [];
   for (const l of livres) {
@@ -53,16 +53,17 @@ function planche(livres, ctx, livresGlobal, texteVide) {
       <rect x="0" y="0" width="${LARGEUR}" height="${H}" fill="var(--wood2)"/>
       <rect x="0" y="0" width="${LARGEUR}" height="${H}" fill="url(#ombre)"/>
       ${vide}${parts.join('')}
-      <rect x="0" y="${bas}" width="${LARGEUR}" height="10" fill="var(--wood)"/>
-      <rect x="0" y="${bas}" width="${LARGEUR}" height="2" fill="#8a5a31"/>
-      <rect x="0" y="${bas + 10}" width="${LARGEUR}" height="6" fill="var(--wood3)"/>
+      <rect x="0" y="${bas}" width="${LARGEUR}" height="24" fill="var(--wood)"/>
+      <rect x="0" y="${bas}" width="${LARGEUR}" height="2" fill="#a06c3c"/>
+      <rect x="0" y="${bas + 22}" width="${LARGEUR}" height="6" fill="#00000055"/>
+      ${etiquette ? `<text x="12" y="${bas + 17}" font-size="15" letter-spacing=".3" fill="#f3e2c2" opacity=".9" font-family="Literata, Georgia, serif">${etiquette}</text>` : ''}
     </svg>`;
 }
 
 function etagere(sem, ctx, index, livresGlobal) {
   const r = rangees(sem.livres);
-  return `<div class="etagere"><div class="sem">Semaine du ${esc(nomJour(sem.debut, false).toLowerCase())}</div>
-    ${r.map((liv) => planche(liv, ctx, livresGlobal, index === 0 ? 'Les livres de cette semaine arriveront ici.' : '')).join('')}</div>`;
+  const nom = esc('Semaine du ' + nomJour(sem.debut, false).toLowerCase());
+  return `<div class="etagere">${r.map((liv, k) => planche(liv, ctx, livresGlobal, index === 0 ? 'Les livres de cette semaine arriveront ici.' : '', k === 0 ? nom : '')).join('')}</div>`;
 }
 
 export function rendreBiblio(el, ctx) {
@@ -74,14 +75,17 @@ export function rendreBiblio(el, ctx) {
   let idx = 0;
   const html = groupes.map((g) => {
     const [y, m] = g.mois.split('-').map(Number);
-    return `<div class="mois-titre">${MOIS[m - 1]} ${y}</div><div class="meuble">${g.semaines.map((s) => etagere(s, ctx, idx++, global)).join('')}</div>`;
+    return `<div class="plaque-zone"><span class="plaque">${MOIS[m - 1]} ${y}</span></div><div class="meuble">${g.semaines.map((s) => etagere(s, ctx, idx++, global)).join('')}</div>`;
   }).join('');
 
   el.innerHTML = `<div class="biblio">
     <svg width="0" height="0" style="position:absolute"><defs><linearGradient id="ombre" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".35"/><stop offset=".25" stop-color="#000" stop-opacity="0"/></linearGradient></defs></svg>
-    <div class="row2" style="margin:4px 0 6px"><span class="titre" style="margin:0">Ta bibliothèque</span><span class="h">${livres.length} livre${livres.length > 1 ? 's' : ''} · ${formatDuree(totalH)}</span></div>
-    <p class="h" style="font-size:13px;margin:0 0 10px">Un livre par matière et par jour · épaisseur proportionnelle au temps · moins de 30 min = brochure · une étagère par semaine</p>
-    ${!livres.length ? '<p class="vide">Ta bibliothèque se remplira au fil de ton travail.</p>' : ''}
+    <div class="fronton">
+      <div class="plaque grande">Ta bibliothèque</div>
+      <div class="compte">${livres.length} livre${livres.length > 1 ? 's' : ''} · ${formatDuree(totalH)} de travail</div>
+      <div class="regle">Un livre par matière et par jour · épaisseur proportionnelle au temps · moins de 30 min : brochure · une étagère par semaine</div>
+    </div>
+    ${!livres.length ? '<p class="regle" style="text-align:center;padding:8px 0">Ta bibliothèque se remplira au fil de ton travail.</p>' : ''}
     ${html}
     <div class="bulle" hidden></div>
   </div>`;
