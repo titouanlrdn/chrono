@@ -96,16 +96,15 @@ test('lignesJours : une ligne par jour, blocs placés sur l\'axe 4 h → 4 h', (
   assert.equal(l[2].morceaux[0].de, 0);
 });
 
-import { teinteCalendrier, couleurCalendrier } from '../src/stats.js';
-test('dégradé du calendrier sur 12 h : rouge → orange → jaune → vert → bleu', () => {
+import { teinteCalendrier, couleurCalendrier, PALIERS_CALENDRIER } from '../src/stats.js';
+test('dégradé du calendrier sur 10 h, une couleur par heure', () => {
   assert.equal(couleurCalendrier(0), null);
-  assert.equal(teinteCalendrier(0), 0);
-  assert.ok(teinteCalendrier(1) < 1, 'presque rouge');
-  assert.equal(teinteCalendrier(180), 30);
-  assert.equal(teinteCalendrier(270), 42.5);
-  assert.equal(teinteCalendrier(360), 55);
-  assert.equal(teinteCalendrier(540), 130);
-  assert.equal(teinteCalendrier(720), 210);
-  assert.equal(teinteCalendrier(900), 210);
-  assert.match(couleurCalendrier(360), /^hsl\(55 /);
+  assert.equal(PALIERS_CALENDRIER.length, 11);
+  assert.equal(PALIERS_CALENDRIER.at(-1)[0], 600);
+  for (let i = 1; i < PALIERS_CALENDRIER.length; i++) assert.ok(PALIERS_CALENDRIER[i][1] > PALIERS_CALENDRIER[i - 1][1], 'teintes croissantes');
+  assert.equal(teinteCalendrier(300), PALIERS_CALENDRIER[5][1]);
+  assert.equal(teinteCalendrier(800), PALIERS_CALENDRIER[10][1]);
+  assert.notEqual(couleurCalendrier(120), couleurCalendrier(180));
+  assert.match(couleurCalendrier(30), /^hsl\(/);
+  assert.equal(couleurCalendrier(600), couleurCalendrier(900), 'au-delà de 10 h, même couleur');
 });

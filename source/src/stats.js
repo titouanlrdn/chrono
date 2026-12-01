@@ -133,16 +133,23 @@ export function lignesJours(segments, debut, fin) {
   return lignes;
 }
 
-const PALIERS = [[0, 0], [180, 30], [360, 55], [540, 130], [720, 210]];
-/** Teinte (degrés HSL) d'un jour selon ses minutes de travail, de 0 h (rouge) à 12 h (bleu). */
-export function teinteCalendrier(min) {
-  if (min >= 720) return 210;
-  for (let i = 1; i < PALIERS.length; i++) {
-    const [m1, t1] = PALIERS[i - 1], [m2, t2] = PALIERS[i];
-    if (min <= m2) return t1 + ((min - m1) / (m2 - m1)) * (t2 - t1);
+/** Paliers du calendrier : [minutes, teinte, saturation %, clarté %] — une couleur nette par heure jusqu'à 10 h. */
+export const PALIERS_CALENDRIER = [
+  [0, -5, 70, 36], [60, 5, 78, 48], [120, 18, 85, 52], [180, 32, 90, 52], [240, 45, 92, 50], [300, 56, 90, 47],
+  [360, 82, 68, 44], [420, 128, 52, 40], [480, 172, 62, 36], [540, 212, 70, 48], [600, 268, 58, 52],
+];
+const interp = (min) => {
+  const P = PALIERS_CALENDRIER;
+  if (min >= P.at(-1)[0]) return P.at(-1).slice(1);
+  for (let i = 1; i < P.length; i++) {
+    if (min <= P[i][0]) { const t = (min - P[i - 1][0]) / (P[i][0] - P[i - 1][0]); return [1, 2, 3].map((k) => P[i - 1][k] + t * (P[i][k] - P[i - 1][k])); }
   }
-  return 210;
-}
+  return P.at(-1).slice(1);
+};
+/** Teinte (degrés HSL, peut être négative pour le rouge foncé) selon les minutes de travail du jour. */
+export function teinteCalendrier(min) { return interp(Math.max(0, min))[0]; }
 export function couleurCalendrier(min) {
-  return min > 0 ? `hsl(${Math.round(teinteCalendrier(min) * 10) / 10} 72% 50%)` : null;
+  if (!(min > 0)) return null;
+  const [h, sa, l] = interp(min).map((x) => Math.round(x * 10) / 10);
+  return `hsl(${(h + 360) % 360} ${sa}% ${l}%)`;
 }

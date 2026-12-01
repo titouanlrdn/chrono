@@ -152,5 +152,5 @@ textarea{font-size:16px}
 .cal-zone{display:flex;gap:12px;align-items:stretch}
 .cal-zone .cal{flex:1;min-width:0}
 .legende-cal{display:flex;gap:6px;flex:none}
-.legende-cal .degrade{width:12px;border-radius:4px;background:linear-gradient(to top,hsl(0 72% 50%) 0%,hsl(30 72% 50%) 25%,hsl(55 72% 50%) 50%,hsl(130 72% 50%) 75%,hsl(210 72% 50%) 100%)}
+.legende-cal .degrade{width:12px;border-radius:4px}
 .legende-cal .graduations{display:flex;flex-direction:column;justify-content:space-between;font-size:11px;color:var(--muted);white-space:nowrap}
