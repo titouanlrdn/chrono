@@ -52,6 +52,7 @@ function dernierJourMois(y, m) { return new Date(Date.UTC(y, m, 0)).getUTCDate()
 
 export function bornesPeriode(type, jour) {
   const [y, m] = lire(jour);
+  if (type === 'jour') return { debut: jour, fin: jour };
   if (type === 'semaine') {
     const debut = ajouterJours(jour, -jourSemaine(jour));
     return { debut, fin: ajouterJours(debut, 6) };

@@ -63,7 +63,7 @@ input,select{min-height:44px;border-radius:10px;border:1px solid var(--line);bac
 .message{max-width:420px;margin:30vh auto 0;text-align:center;color:var(--muted);padding:0 20px}
 @media (prefers-reduced-motion:no-preference){.encours .pastille{animation:pulse 2s ease-in-out infinite}}
 @keyframes pulse{50%{opacity:.35}}
-.seg{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--soft);padding:4px;border-radius:12px}
+.seg{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;background:var(--soft);padding:4px;border-radius:12px}
 .seg button{border:0;background:transparent;min-height:40px;font-size:14px;border-radius:9px}
 .seg button.actif{background:var(--card);font-weight:600;box-shadow:0 0 0 1px var(--line)}
 .h{color:var(--muted)}

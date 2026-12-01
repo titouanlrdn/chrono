@@ -1,4 +1,4 @@
-import { bornesPeriode, periodePrecedente, ajouterJours, debutJour, finJour } from './temps.js';
+import { bornesPeriode, periodePrecedente, ajouterJours, debutJour, finJour, partiesParis } from './temps.js';
 
 const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const JOURS = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'];
@@ -56,7 +56,18 @@ export function statsPeriode(segments, type, jour, aujourdHui) {
   const finPrec = enCours ? ajouterJours(prec.debut, Math.min(jours, nbJours(prec.debut, prec.fin)) - 1) : prec.fin;
   const totalPrec = somme(segments, prec.debut, finPrec);
   let histogramme;
-  if (type === 'annee') histogramme = histoMois(segments, debut, fin, false);
+  if (type === 'jour') {
+    const d0 = debutJour(debut), n = Math.round((finJour(debut) - d0) / 3600e3);
+    histogramme = Array.from({ length: n }, (_, k) => {
+      const a = d0 + k * 3600e3, b = a + 3600e3, parMatiere = {};
+      let t = 0;
+      for (const x of segments) {
+        const o = (Math.min(b, x.fin) - Math.max(a, x.debut)) / 60e3;
+        if (o > 0) { parMatiere[x.matiereId] = (parMatiere[x.matiereId] || 0) + o; t += o; }
+      }
+      return { label: partiesParis(a).h + 'h', min: t, parMatiere };
+    });
+  } else if (type === 'annee') histogramme = histoMois(segments, debut, fin, false);
   else {
     const n = nbJours(debut, fin);
     const pj = minutesParJour(segments);

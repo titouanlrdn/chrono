@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { lignesJours, statsPeriode, statsTout, minutesParJour, serieActuelle, meilleureSerie, calendrier, progressionObjectifs, matieresDelaissees } from '../src/stats.js';
-import { debutJour } from '../src/temps.js';
+import { debutJour, bornesPeriode, periodePrecedente } from '../src/temps.js';
 
 const seg = (jour, matiereId, min, heure = 10) => { const d = debutJour(jour) + (heure - 4) * 3600e3; return { jour, matiereId, debut: d, fin: d + min * 60e3, blocId: jour + matiereId + heure }; };
 
@@ -139,4 +139,23 @@ test('statsPeriode : meilleure journée et jours travaillés', () => {
   const t = statsTout(s, '2026-11-25');
   assert.deepEqual(t.meilleurJour, { jour: '2026-11-24', min: 200 });
   assert.deepEqual(t.joursTravailles, { n: 2, sur: 3 });
+});
+
+test('période jour : bornes, veille, et une barre par heure de 4 h à 4 h', () => {
+  assert.deepEqual(bornesPeriode('jour', '2026-11-25'), { debut: '2026-11-25', fin: '2026-11-25' });
+  assert.deepEqual(periodePrecedente('jour', '2026-11-25'), { debut: '2026-11-24', fin: '2026-11-24' });
+  const s = [seg('2026-11-25', 'eco', 90, 10), seg('2026-11-24', 'eco', 60, 9)];
+  const r = statsPeriode(s, 'jour', '2026-11-25', '2026-11-26');
+  assert.equal(r.histogramme.length, 24);
+  assert.equal(r.histogramme[0].label, '4h');
+  assert.equal(r.histogramme[6].label, '10h');
+  assert.deepEqual(r.histogramme[6].parMatiere, { eco: 60 });
+  assert.deepEqual(r.histogramme[7].parMatiere, { eco: 30 });
+  assert.equal(r.histogramme[6].min, 60);
+  assert.equal(r.totalMin, 90);
+  assert.equal(r.comparaisonPct, 50);
+});
+
+test('période jour : changement d\'heure (25 h)', () => {
+  assert.equal(statsPeriode([], 'jour', '2026-10-24', '2026-10-30').histogramme.length, 25);
 });

@@ -3,12 +3,13 @@ import { formatHeure } from '../temps.js';
 import { segmentsParJour, formatDuree, bornesPeriode, ajouterJours, periodePrecedente, jourSemaine } from '../temps.js';
 import { couleurCalendrier, PALIERS_CALENDRIER, lignesJours, statsPeriode, statsTout, minutesParJour, serieActuelle, meilleureSerie, calendrier, } from '../stats.js';
 
-const PERIODES = [['semaine', 'Semaine'], ['mois', 'Mois'], ['annee', 'Année'], ['tout', 'Tout']];
+const PERIODES = [['jour', 'Jour'], ['semaine', 'Semaine'], ['mois', 'Mois'], ['annee', 'Année'], ['tout', 'Tout']];
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 
 function libelle(type, b, aujourdHui) {
   const [y, m] = b.debut.split('-').map(Number);
   const courant = aujourdHui >= b.debut && aujourdHui <= b.fin;
+  if (type === 'jour') return courant ? "Aujourd'hui" : nomJour(b.debut);
   if (type === 'semaine') return courant ? 'Cette semaine' : `Semaine du ${nomJour(b.debut, false).toLowerCase()}`;
   if (type === 'mois') return courant ? 'Ce mois-ci' : `${MOIS[m - 1].replace(/^./, (c) => c.toUpperCase())} ${y}`;
   return courant ? 'Cette année scolaire' : `Année ${y}–${y + 1}`;
@@ -38,10 +39,10 @@ export function rendreStats(el, ctx) {
   const maxH = Math.max(60, ...st.histogramme.map((h) => h.min));
   const peu = st.histogramme.length > 14;
   const court = (min) => { const t = Math.round(min); return t < 60 ? `${t}m` : `${Math.floor(t / 60)}h${t % 60 ? String(t % 60).padStart(2, '0') : ''}`; };
-  const histo = st.histogramme.length ? `<div class="histo">${st.histogramme.map((h, i) => `<div class="col${!peu ? ' avec-val' : ''}" title="${esc(h.label)} · ${formatDuree(h.min)}${Object.entries(h.parMatiere || {}).sort((a, b) => b[1] - a[1]).map(([id, m]) => `\n${esc(ctx.nom(id))} : ${formatDuree(m)}`).join('')}">${!peu && h.min > 0 ? `<em class="val">${court(h.min)}</em>` : ''}<div class="b pile" style="height:${(h.min / maxH) * 100}%">${Object.entries(h.parMatiere || {}).sort((a, b) => b[1] - a[1]).map(([id, m]) => `<i style="flex:${m} 0 0;background:${esc(ctx.couleur(id))}" title="${esc(ctx.nom(id))} · ${formatDuree(m)}"></i>`).join('')}</div><span>${!peu || i % 5 === 0 ? esc(h.label) : ''}</span></div>`).join('')}</div>` : '';
+  const histo = st.histogramme.length ? `<div class="histo">${st.histogramme.map((h, i) => `<div class="col${!peu ? ' avec-val' : ''}" title="${esc(h.label)} · ${formatDuree(h.min)}${Object.entries(h.parMatiere || {}).sort((a, b) => b[1] - a[1]).map(([id, m]) => `\n${esc(ctx.nom(id))} : ${formatDuree(m)}`).join('')}">${!peu && h.min > 0 ? `<em class="val">${court(h.min)}</em>` : ''}<div class="b pile" style="height:${(h.min / maxH) * 100}%">${Object.entries(h.parMatiere || {}).sort((a, b) => b[1] - a[1]).map(([id, m]) => `<i style="flex:${m} 0 0;background:${esc(ctx.couleur(id))}" title="${esc(ctx.nom(id))} · ${formatDuree(m)}"></i>`).join('')}</div><span>${!peu || i % (ui.periode === 'jour' ? 4 : 5) === 0 ? esc(h.label) : ''}</span></div>`).join('')}</div>` : '';
 
   let journees = '';
-  if (ui.periode === 'semaine' || ui.periode === 'mois') {
+  if (ui.periode === 'jour' || ui.periode === 'semaine' || ui.periode === 'mois') {
     const finVue = st.fin > auj ? auj : st.fin;
     const lignes = st.debut <= finVue ? lignesJours(segs, st.debut, finVue).reverse() : [];
     const JS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
@@ -55,7 +56,14 @@ export function rendreStats(el, ctx) {
   }
 
   const mj = st.meilleurJour;
-  const chiffres = `<div class="chiffres">
+  const segsJour = ui.periode === 'jour' ? segs.filter((x) => x.jour === st.debut) : [];
+  const chiffresJour = `<div class="chiffres">
+    <div class="cf"><div class="cf-l">Total</div><div class="cf-v">${formatDuree(st.totalMin)}</div><div class="cf-s">${st.comparaisonPct === null ? '&nbsp;' : `${st.comparaisonPct >= 0 ? '+' : '−'}${Math.abs(st.comparaisonPct)} % vs la veille`}</div></div>
+    <div class="cf"><div class="cf-l">Début</div><div class="cf-v">${segsJour.length ? formatHeure(segsJour[0].debut) : '—'}</div><div class="cf-s">première session</div></div>
+    <div class="cf"><div class="cf-l">Fin</div><div class="cf-v">${segsJour.length ? formatHeure(Math.max(...segsJour.map((x) => x.fin))) : '—'}</div><div class="cf-s">dernière session</div></div>
+    <div class="cf"><div class="cf-l">Matières</div><div class="cf-v">${new Set(segsJour.map((x) => x.matiereId)).size}</div><div class="cf-s">travaillées ce jour-là</div></div>
+  </div>`;
+  const chiffres = ui.periode === 'jour' ? chiffresJour : `<div class="chiffres">
     <div class="cf"><div class="cf-l">Total</div><div class="cf-v">${formatDuree(st.totalMin)}</div><div class="cf-s">${st.comparaisonPct === null ? '&nbsp;' : `${st.comparaisonPct >= 0 ? '+' : '−'}${Math.abs(st.comparaisonPct)} % vs avant`}</div></div>
     <div class="cf"><div class="cf-l">Moyenne par jour</div><div class="cf-v">${formatDuree(st.moyenneJourMin)}</div><div class="cf-s">jours sans travail compris</div></div>
     <div class="cf"><div class="cf-l">Meilleure journée</div><div class="cf-v">${mj ? formatDuree(mj.min) : '—'}</div><div class="cf-s">${mj ? esc(nomJour(mj.jour)) : '&nbsp;'}</div></div>
