@@ -56,7 +56,7 @@ export function rendreStats(el, ctx) {
   const comp = st.comparaisonPct === null ? '' : ` · ${st.comparaisonPct >= 0 ? '+' : '−'}${Math.abs(st.comparaisonPct)} % par rapport à la période d'avant`;
 
   const objectifs = progressionObjectifs(segs, ctx.matieres, auj);
-  const objHtml = objectifs.length ? `<div class="titre">Objectifs de la semaine</div><div class="liste">${objectifs.map((o) => `<div><div class="row2"><span>${esc(ctx.nom(o.matiereId))}</span><span class="h">${formatDuree(o.faitMin)} / ${formatDuree(o.objectifMin)}</span></div><div class="barre fine"><div style="width:${Math.min(100, (o.faitMin / o.objectifMin) * 100)}%;background:${esc(ctx.couleur(o.matiereId))}"></div></div></div>`).join('')}</div>` : `<div class="titre">Objectifs de la semaine</div><p class="vide" style="text-align:left">Fixe des objectifs par matière dans les réglages (⚙).</p>`;
+  const objHtml = objectifs.length ? `<div class="titre">Objectifs de la semaine</div><div class="liste">${objectifs.map((o) => `<div><div class="row2"><span>${esc(ctx.nom(o.matiereId))}</span><span class="h">${formatDuree(o.faitMin)} / ${formatDuree(o.objectifMin)}</span></div><div class="barre fine"><div style="width:${Math.min(100, (o.faitMin / o.objectifMin) * 100)}%;background:${esc(ctx.couleur(o.matiereId))}"></div></div></div>`).join('')}</div>` : `<div class="titre">Objectifs de la semaine</div><p class="vide" style="text-align:left">Fixe des objectifs par matière dans les réglages (roue en haut à droite).</p>`;
 
   const pj = minutesParJour(segs);
   const premierJour = segs.length ? segs.reduce((a, x) => (x.jour < a ? x.jour : a), auj) : null;

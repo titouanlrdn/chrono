@@ -51,6 +51,12 @@ function finirProgrammeSiTermine() {
   if (positionProgramme(p, Date.now()).termine) { S.programmeFini = p.id; S.store.appliquer(terminerProgramme(S.donnees.etat, Date.now()).ecritures); }
 }
 
+const svg = (d) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICONES = {
+  soleil: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
+  lune: svg('<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'),
+  reglages: svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
+};
 const sombre = () => document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
 function majCouleurBarre() {
   const c = S.onglet === 'bibliotheque' ? '#3a2313' : sombre() ? '#14120f' : '#f6f3ec';
@@ -91,7 +97,7 @@ function rendre() {
   document.body.classList.toggle('fond-biblio', S.onglet === 'bibliotheque');
   majCouleurBarre();
   racine.innerHTML = `<div class="app ${large ? 'large' : ''} ${S.onglet === 'bibliotheque' ? 'page-biblio' : ''}">
-      <div class="top" style="justify-content:flex-end;margin-bottom:0;gap:2px"><button class="icone" data-a="theme" aria-label="${sombre() ? 'Passer en mode clair' : 'Passer en mode sombre'}" title="${sombre() ? 'Mode clair' : 'Mode sombre'}">${sombre() ? '☀' : '☾'}</button><button class="icone" data-a="reglages" aria-label="Réglages" title="Réglages">⚙</button></div>
+      <div class="top" style="justify-content:flex-end;margin-bottom:0;gap:2px"><button class="icone" data-a="theme" aria-label="${sombre() ? 'Passer en mode clair' : 'Passer en mode sombre'}" title="${sombre() ? 'Mode clair' : 'Mode sombre'}">${sombre() ? ICONES.soleil : ICONES.lune}</button><button class="icone" data-a="reglages" aria-label="Réglages" title="Réglages">${ICONES.reglages}</button></div>
       ${reseau}<div id="ecran"></div></div>
     <nav class="onglets">
       ${[['chrono', 'Chrono'], ['minuteur', 'Minuteur'], ['stats', 'Stats'], ['bibliotheque', 'Biblio']].map(([id, t]) => `<button data-a="onglet" data-id="${id}" class="${S.onglet === id ? 'actif' : ''}">${t}</button>`).join('')}
