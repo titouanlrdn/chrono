@@ -105,17 +105,14 @@ test('lignesJours : une ligne par jour, blocs placés sur l\'axe 4 h → 4 h', (
 });
 
 import { couleurCalendrier, PALIERS_CALENDRIER } from '../src/stats.js';
-test('calendrier : paliers de couleurs franches, vert à partir de 5 h', () => {
-  assert.equal(couleurCalendrier(0), null, 'noir géré par l\'affichage');
-  const c = (h) => couleurCalendrier(h * 60);
-  assert.equal(c(1), PALIERS_CALENDRIER[0].couleur);
-  assert.equal(PALIERS_CALENDRIER[0].nom, 'rouge');
-  assert.equal(c(2), PALIERS_CALENDRIER[1].couleur);
-  assert.equal(c(3.5), PALIERS_CALENDRIER[2].couleur);
-  assert.equal(c(4.99), PALIERS_CALENDRIER[2].couleur, 'encore jaune juste avant 5 h');
-  assert.equal(c(5), PALIERS_CALENDRIER[3].couleur);
-  assert.equal(PALIERS_CALENDRIER[3].nom, 'vert');
-  assert.equal(c(9), PALIERS_CALENDRIER[7].couleur);
-  assert.equal(c(14), PALIERS_CALENDRIER[7].couleur);
-  assert.deepEqual(PALIERS_CALENDRIER.map((p) => p.nom), ['rouge', 'orange', 'jaune', 'vert', 'bleu clair', 'bleu foncé', 'violet clair', 'violet foncé']);
+test('calendrier : dégradé du noir (0) au violet foncé (9 h), vert pile à 5 h', () => {
+  assert.equal(couleurCalendrier(0), null);
+  assert.deepEqual(PALIERS_CALENDRIER.map((p) => p.nom), ['noir', 'rouge', 'orange', 'jaune', 'vert', 'bleu clair', 'bleu foncé', 'violet clair', 'violet foncé']);
+  const vert = PALIERS_CALENDRIER.find((p) => p.nom === 'vert');
+  assert.equal(vert.min, 300);
+  assert.equal(couleurCalendrier(300), vert.couleur);
+  assert.equal(couleurCalendrier(540), PALIERS_CALENDRIER.at(-1).couleur);
+  assert.equal(couleurCalendrier(800), PALIERS_CALENDRIER.at(-1).couleur);
+  assert.notEqual(couleurCalendrier(270), couleurCalendrier(285), 'nuances intermédiaires');
+  assert.match(couleurCalendrier(5), /^rgb\(/);
 });

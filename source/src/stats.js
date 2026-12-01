@@ -133,18 +133,25 @@ export function lignesJours(segments, debut, fin) {
   return lignes;
 }
 
-/** Paliers du calendrier : couleur franche selon les minutes travaillées (0 = noir, géré à l'affichage). */
+/** Repères du dégradé du calendrier (minutes -> couleur). Entre deux repères, la couleur est interpolée. */
 export const PALIERS_CALENDRIER = [
-  { des: 0, nom: 'rouge', couleur: '#D93B30', label: 'moins de 2 h' },
-  { des: 120, nom: 'orange', couleur: '#F08A24', label: '2 h' },
-  { des: 210, nom: 'jaune', couleur: '#F2CB2E', label: '3 h 30' },
-  { des: 300, nom: 'vert', couleur: '#3FA34D', label: '5 h' },
-  { des: 360, nom: 'bleu clair', couleur: '#5BB8F0', label: '6 h' },
-  { des: 420, nom: 'bleu foncé', couleur: '#1F4FA8', label: '7 h' },
-  { des: 480, nom: 'violet clair', couleur: '#B48AE6', label: '8 h' },
-  { des: 540, nom: 'violet foncé', couleur: '#5B2A91', label: '9 h et +' },
+  { min: 0, nom: 'noir', couleur: 'rgb(17,17,17)', label: '0' },
+  { min: 60, nom: 'rouge', couleur: 'rgb(217,59,48)', label: '1 h' },
+  { min: 150, nom: 'orange', couleur: 'rgb(240,138,36)', label: '2 h 30' },
+  { min: 240, nom: 'jaune', couleur: 'rgb(242,203,46)', label: '4 h' },
+  { min: 300, nom: 'vert', couleur: 'rgb(63,163,77)', label: '5 h' },
+  { min: 360, nom: 'bleu clair', couleur: 'rgb(91,184,240)', label: '6 h' },
+  { min: 420, nom: 'bleu foncé', couleur: 'rgb(31,79,168)', label: '7 h' },
+  { min: 480, nom: 'violet clair', couleur: 'rgb(180,138,230)', label: '8 h' },
+  { min: 540, nom: 'violet foncé', couleur: 'rgb(91,42,145)', label: '9 h +' },
 ];
+const rgb = (c) => c.match(/\d+/g).map(Number);
 export function couleurCalendrier(min) {
   if (!(min > 0)) return null;
-  return [...PALIERS_CALENDRIER].reverse().find((p) => min >= p.des).couleur;
+  const P = PALIERS_CALENDRIER;
+  if (min >= P.at(-1).min) return P.at(-1).couleur;
+  const i = P.findIndex((p) => p.min > min);
+  const a = P[i - 1], b = P[i], t = (min - a.min) / (b.min - a.min);
+  const [x, y] = [rgb(a.couleur), rgb(b.couleur)];
+  return `rgb(${x.map((v, k) => Math.round(v + t * (y[k] - v))).join(',')})`;
 }
