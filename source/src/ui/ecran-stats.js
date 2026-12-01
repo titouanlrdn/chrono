@@ -58,7 +58,7 @@ export function rendreStats(el, ctx) {
   const mj = st.meilleurJour;
   const segsJour = ui.periode === 'jour' ? segs.filter((x) => x.jour === st.debut) : [];
   const chiffresJour = `<div class="chiffres">
-    <div class="cf"><div class="cf-l">Total</div><div class="cf-v">${formatDuree(st.totalMin)}</div><div class="cf-s">${st.comparaisonPct === null ? '&nbsp;' : `${st.comparaisonPct >= 0 ? '+' : '−'}${Math.abs(st.comparaisonPct)} % vs la veille`}</div></div>
+    <div class="cf"><div class="cf-l">Total</div><div class="cf-v">${formatDuree(st.totalMin)}</div><div class="cf-s">${st.comparaisonPct === null ? '&nbsp;' : `${st.comparaisonPct >= 0 ? '+' : '−'}${Math.abs(st.comparaisonPct)} % vs ${esc(nomJour(st.debut).split(' ')[0].toLowerCase())} dernier`}</div></div>
     <div class="cf"><div class="cf-l">Début</div><div class="cf-v">${segsJour.length ? formatHeure(segsJour[0].debut) : '—'}</div><div class="cf-s">première session</div></div>
     <div class="cf"><div class="cf-l">Fin</div><div class="cf-v">${segsJour.length ? formatHeure(Math.max(...segsJour.map((x) => x.fin))) : '—'}</div><div class="cf-s">dernière session</div></div>
     <div class="cf"><div class="cf-l">Matières</div><div class="cf-v">${new Set(segsJour.map((x) => x.matiereId)).size}</div><div class="cf-s">travaillées ce jour-là</div></div>

@@ -52,7 +52,7 @@ export function statsPeriode(segments, type, jour, aujourdHui) {
   const finEff = enCours ? aujourdHui : fin;
   const totalMin = somme(segments, debut, finEff);
   const jours = nbJours(debut, finEff);
-  const prec = periodePrecedente(type, jour);
+  const prec = type === 'jour' ? { debut: ajouterJours(jour, -7), fin: ajouterJours(jour, -7) } : periodePrecedente(type, jour);
   const finPrec = enCours ? ajouterJours(prec.debut, Math.min(jours, nbJours(prec.debut, prec.fin)) - 1) : prec.fin;
   const totalPrec = somme(segments, prec.debut, finPrec);
   let histogramme;

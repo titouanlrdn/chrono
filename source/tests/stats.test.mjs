@@ -144,7 +144,7 @@ test('statsPeriode : meilleure journée et jours travaillés', () => {
 test('période jour : bornes, veille, et une barre par heure de 4 h à 4 h', () => {
   assert.deepEqual(bornesPeriode('jour', '2026-11-25'), { debut: '2026-11-25', fin: '2026-11-25' });
   assert.deepEqual(periodePrecedente('jour', '2026-11-25'), { debut: '2026-11-24', fin: '2026-11-24' });
-  const s = [seg('2026-11-25', 'eco', 90, 10), seg('2026-11-24', 'eco', 60, 9)];
+  const s = [seg('2026-11-25', 'eco', 90, 10), seg('2026-11-24', 'eco', 200, 9), seg('2026-11-18', 'eco', 60, 9)];
   const r = statsPeriode(s, 'jour', '2026-11-25', '2026-11-26');
   assert.equal(r.histogramme.length, 24);
   assert.equal(r.histogramme[0].label, '4h');
@@ -153,7 +153,7 @@ test('période jour : bornes, veille, et une barre par heure de 4 h à 4 h', () 
   assert.deepEqual(r.histogramme[7].parMatiere, { eco: 30 });
   assert.equal(r.histogramme[6].min, 60);
   assert.equal(r.totalMin, 90);
-  assert.equal(r.comparaisonPct, 50);
+  assert.equal(r.comparaisonPct, 50, 'comparé au mercredi 18 (même jour la semaine d\'avant), pas à la veille');
 });
 
 test('période jour : changement d\'heure (25 h)', () => {
