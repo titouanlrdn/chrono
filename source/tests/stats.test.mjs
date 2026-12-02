@@ -105,11 +105,11 @@ test('lignesJours : une ligne par jour, blocs placés sur l\'axe 4 h → 4 h', (
 });
 
 import { couleurCalendrier, PALIERS_CALENDRIER } from '../src/stats.js';
-test('calendrier : dégradé du noir (0) au blanc (10 h), vert pile à 5 h', () => {
+test('calendrier : dégradé du noir (0) au blanc (12 h), vert pile à 5 h', () => {
   assert.equal(couleurCalendrier(0), null);
   assert.deepEqual(PALIERS_CALENDRIER.map((p) => p.nom), ['noir', 'rouge', 'orange', 'jaune', 'vert', 'bleu clair', 'bleu foncé', 'violet clair', 'violet foncé', 'rose foncé', 'rose clair', 'blanc']);
-  assert.equal(PALIERS_CALENDRIER.at(-1).min, 600);
-  assert.equal(couleurCalendrier(600), 'rgb(255,255,255)');
+  assert.equal(PALIERS_CALENDRIER.at(-1).min, 720);
+  assert.equal(couleurCalendrier(720), 'rgb(255,255,255)');
   assert.notEqual(couleurCalendrier(550), couleurCalendrier(540), 'au-delà de 9 h ça continue');
   const vert = PALIERS_CALENDRIER.find((p) => p.nom === 'vert');
   assert.equal(vert.min, 300);

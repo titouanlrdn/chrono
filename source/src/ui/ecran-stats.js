@@ -80,7 +80,7 @@ export function rendreStats(el, ctx) {
     <div class="row2" style="margin-bottom:8px"><span>Série actuelle : <strong>${serieActuelle(pj, auj)} j</strong></span><span class="h">Meilleure : ${meilleureSerie(pj)} j</span></div>
     <div class="cal-zone">
       <div class="cal">${cal.map((c) => `<i class="${c.avant ? 'av' : c.futur ? 'fu' : c.min > 0 ? '' : 'rien'}" style="${c.min > 0 ? 'background:' + couleurCalendrier(c.min) : ''}" title="${esc(nomJour(c.jour))} · ${formatDuree(c.min)}"></i>`).join('')}</div>
-      <div class="legende-cal" aria-label="Légende : du noir (0) au blanc (10 h et plus)">
+      <div class="legende-cal" aria-label="Légende : du noir (0) au blanc (12 h et plus)">
         <div class="degrade" style="background:linear-gradient(to top,${PALIERS_CALENDRIER.map((p, i, t) => `${p.couleur} ${(i / (t.length - 1)) * 100}%`).join(',')})"></div>
         <div class="graduations">${[...PALIERS_CALENDRIER].reverse().map((p) => `<span>${p.label}</span>`).join('')}</div>
       </div>
