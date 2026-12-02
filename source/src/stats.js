@@ -164,7 +164,10 @@ export const PALIERS_CALENDRIER = [
   { min: 360, nom: 'bleu clair', couleur: 'rgb(91,184,240)', label: '6 h' },
   { min: 420, nom: 'bleu foncé', couleur: 'rgb(31,79,168)', label: '7 h' },
   { min: 480, nom: 'violet clair', couleur: 'rgb(180,138,230)', label: '8 h' },
-  { min: 540, nom: 'violet foncé', couleur: 'rgb(91,42,145)', label: '9 h +' },
+  { min: 540, nom: 'violet foncé', couleur: 'rgb(91,42,145)', label: '9 h' },
+  { min: 560, nom: 'rose foncé', couleur: 'rgb(196,30,110)', label: '9 h 20' },
+  { min: 580, nom: 'rose clair', couleur: 'rgb(246,160,200)', label: '9 h 40' },
+  { min: 600, nom: 'blanc', couleur: 'rgb(255,255,255)', label: '10 h +' },
 ];
 const rgb = (c) => c.match(/\d+/g).map(Number);
 export function couleurCalendrier(min) {

@@ -255,3 +255,6 @@ body.fond-biblio .onglets button.actif{color:#fff}
 
 .perdu-liste-jour{margin-top:8px}
 .ajout-perdu{color:light-dark(#9b3b31,#f0a59c);border-color:light-dark(#f1c9c4,#4a2420)}
+
+.cal i{box-shadow:inset 0 0 0 .5px rgba(0,0,0,.12)}
+.legende-cal .degrade{box-shadow:inset 0 0 0 .5px rgba(0,0,0,.15)}
