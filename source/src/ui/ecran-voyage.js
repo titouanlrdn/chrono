@@ -4,35 +4,47 @@ import { segmentsParJour, formatDuree } from '../temps.js';
 import { decoder, couper, etatTrajet, minutesTravaillees, trajetActif, debutProchainTrajet, etapeMarche, mettreANiveauObligatoire, VOYAGE_OBLIGATOIRE } from '../voyage.js';
 import { construireVoyageObligatoire, routeAPied, chercherLieux, lieuProche } from '../routage.js';
 
-// Petit bonhomme rouge façon figurine : tête ronde, corps arrondi, membres animés pendant le travail.
+// Petit bonhomme rouge façon figurine, vu de trois quarts du dessus (lumière en haut à gauche).
 const DEFS = `<defs>
-  <radialGradient id="bh-tete" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#ff8a96"/><stop offset=".45" stop-color="#ea2a43"/><stop offset="1" stop-color="#a50d22"/></radialGradient>
-  <linearGradient id="bh-corps" x1="0" x2="1"><stop offset="0" stop-color="#ff6676"/><stop offset=".5" stop-color="#e3223b"/><stop offset="1" stop-color="#9e0b1f"/></linearGradient>
-  <linearGradient id="bh-coque" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6b7a"/><stop offset=".55" stop-color="#df1f38"/><stop offset="1" stop-color="#93091c"/></linearGradient></defs>`;
-const membre = (cls, x1, y1, x2, y2, w, c = '#d81b34') => `<g class="${cls}"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/><line x1="${x1 - w * 0.18}" y1="${y1}" x2="${x2 - w * 0.18}" y2="${y2 - 1}" stroke="#ff7d8b" stroke-width="${w * 0.28}" stroke-linecap="round" opacity=".55"/></g>`;
-const BONHOMME = (pose) => `<svg class="bh ${pose}" viewBox="0 0 40 60" width="32" height="48" aria-hidden="true">${DEFS}
-  <ellipse cx="20" cy="57" rx="10" ry="2.4" fill="#000" opacity=".25"/>
+  <radialGradient id="bh-tete" cx="38%" cy="28%" r="78%"><stop offset="0" stop-color="#ffb3bb"/><stop offset=".22" stop-color="#ff5b6d"/><stop offset=".62" stop-color="#df1d37"/><stop offset="1" stop-color="#8d0719"/></radialGradient>
+  <radialGradient id="bh-corps" cx="35%" cy="22%" r="85%"><stop offset="0" stop-color="#ff7a88"/><stop offset=".5" stop-color="#e0213a"/><stop offset="1" stop-color="#8a0618"/></radialGradient>
+  <radialGradient id="bh-epaules" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#ff8f9b"/><stop offset="1" stop-color="#e0263e"/></radialGradient>
+  <linearGradient id="bh-membre" x1="0" x2="1"><stop offset="0" stop-color="#ff5d6e"/><stop offset=".55" stop-color="#d51b34"/><stop offset="1" stop-color="#8f0a1d"/></linearGradient>
+  <linearGradient id="bh-coque" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5d6e"/><stop offset=".6" stop-color="#d41a33"/><stop offset="1" stop-color="#7d0616"/></linearGradient>
+  <linearGradient id="bh-pont" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6e3c4"/><stop offset="1" stop-color="#d9b98a"/></linearGradient>
+  <radialGradient id="bh-ombre"><stop offset="0" stop-color="#000" stop-opacity=".45"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs>`;
+const jambe = (cls, hx, hy, fx, fy, fond) => `<g class="${cls}">
+  <path d="M${hx} ${hy} L${fx} ${fy}" stroke="${fond ? '#9c0c20' : 'url(#bh-membre)'}" stroke-width="5.2" stroke-linecap="round"/>
+  <ellipse cx="${fx + 1.6}" cy="${fy + 0.6}" rx="3.6" ry="2.2" fill="${fond ? '#8a0a1c' : '#c4142d'}"/></g>`;
+const bras = (cls, sx, sy, mx, my, fond) => `<g class="${cls}">
+  <path d="M${sx} ${sy} L${mx} ${my}" stroke="${fond ? '#a10e23' : 'url(#bh-membre)'}" stroke-width="4.2" stroke-linecap="round"/>
+  <circle cx="${mx}" cy="${my}" r="2.4" fill="${fond ? '#930b1f' : '#d81d36'}"/></g>`;
+const BONHOMME = (pose) => `<svg class="bh ${pose}" viewBox="0 0 48 58" width="40" height="48" aria-hidden="true">${DEFS}
+  <ellipse cx="24" cy="50" rx="14" ry="5.5" fill="url(#bh-ombre)"/>
   <g class="corps-bh">
-    ${membre('bras bd', 25.5, 22, 28.5, 34, 4.6, '#b8112a')}
-    ${membre('jambe jd', 23, 37, 23.5, 52, 5.6, '#b8112a')}
-    <ellipse class="pied-d" cx="25" cy="53.6" rx="4" ry="2" fill="#a80e25"/>
-    ${membre('jambe jg', 17, 37, 16.5, 52, 5.6)}
-    <ellipse class="pied-g" cx="15.2" cy="53.6" rx="4" ry="2" fill="#d01a33"/>
-    <rect x="13" y="18" width="14" height="21" rx="6.5" fill="url(#bh-corps)"/>
-    ${pose === 'accueil' ? membre('bras bg', 14.5, 22, 7, 30, 4.6) : membre('bras bg', 14.5, 22, 11.5, 34, 4.6)}
-    <circle cx="20" cy="10" r="8" fill="url(#bh-tete)"/>
-    <ellipse cx="17" cy="6.8" rx="2.6" ry="1.6" fill="#fff" opacity=".45"/>
+    ${bras('bras bd', 30.5, 27, 34, 37, true)}
+    ${jambe('jambe jd', 27, 38, 28.5, 47, true)}
+    ${jambe('jambe jg', 21, 38, 19.5, 47.5, false)}
+    <path d="M15.5 27 Q15 41 24 41.5 Q33 41 32.5 27 Z" fill="url(#bh-corps)"/>
+    <ellipse cx="24" cy="26.5" rx="9.2" ry="4.6" fill="url(#bh-epaules)"/>
+    ${pose === 'accueil' ? bras('bras bg', 17, 27, 9, 30, false) : bras('bras bg', 17, 27, 14, 37.5, false)}
+    <ellipse cx="24" cy="24.6" rx="5" ry="2.3" fill="#7d0616" opacity=".35"/>
+    <circle cx="24" cy="15" r="10" fill="url(#bh-tete)"/>
+    <ellipse cx="20.5" cy="10" rx="3.6" ry="2.2" fill="#fff" opacity=".55" transform="rotate(-25 20.5 10)"/>
   </g></svg>`;
-const BATEAU = `<svg class="bh bateau-bh" viewBox="0 0 60 52" width="50" height="44" aria-hidden="true">${DEFS}
+const BATEAU = `<svg class="bh bateau-bh" viewBox="0 0 64 58" width="54" height="49" aria-hidden="true">${DEFS}
+  <ellipse cx="32" cy="47" rx="27" ry="7" fill="url(#bh-ombre)"/>
+  <path class="vagues-bh" d="M2 50c4 0 4-2 8-2s4 2 8 2 4-2 8-2 4 2 8 2 4-2 8-2 4 2 8 2 4-2 8-2 4 2 8 2" fill="none" stroke="#e8f4fd" stroke-width="1.8" stroke-linecap="round" opacity=".9"/>
   <g class="houle-bh">
-    <line x1="30" y1="6" x2="30" y2="34" stroke="#8a5a2b" stroke-width="2" stroke-linecap="round"/>
-    <path d="M31 7 Q44 18 43 31 L31 31 Z" fill="#fbf9f4" stroke="#d9d2c4" stroke-width=".8"/>
-    <path d="M29 10 Q20 20 21 31 L29 31 Z" fill="#f3e9da"/>
-    <circle cx="38" cy="25" r="4.2" fill="url(#bh-tete)"/><ellipse cx="36.8" cy="23.6" rx="1.3" ry=".8" fill="#fff" opacity=".5"/>
-    <path d="M6 32 H54 Q50 44 40 45 H18 Q9 44 6 32 Z" fill="url(#bh-coque)"/>
-    <path d="M9 34 H51" stroke="#ff9aa6" stroke-width="1.4" stroke-linecap="round" opacity=".7"/>
-  </g>
-  <path class="vagues-bh" d="M2 47c4 0 4-2 8-2s4 2 8 2 4-2 8-2 4 2 8 2 4-2 8-2 4 2 8 2 4-2 8-2" fill="none" stroke="#5bb8f0" stroke-width="1.8" stroke-linecap="round"/></svg>`;
+    <path d="M5 33 Q8 47 32 47 Q54 47 60 31 Z" fill="url(#bh-coque)"/>
+    <path d="M5 33 Q30 20 60 31 Q56 41 32 41 Q10 41 5 33 Z" fill="url(#bh-pont)"/>
+    <path d="M5 33 Q30 20 60 31" fill="none" stroke="#ff8f9b" stroke-width="1.6" stroke-linecap="round"/>
+    <ellipse cx="32" cy="36" rx="3" ry="1.4" fill="#5a3a1a" opacity=".5"/>
+    <path d="M32 36 L33 5" stroke="#7a4f24" stroke-width="2" stroke-linecap="round"/>
+    <path d="M34 7 Q49 18 50 31 L34 34 Z" fill="#fffdf8"/><path d="M34 7 Q49 18 50 31" fill="none" stroke="#e2dccf" stroke-width="1"/>
+    <path d="M31 9 Q20 20 20 33 L31 35 Z" fill="#efe6d6"/>
+    <circle cx="44" cy="35" r="5.2" fill="url(#bh-tete)"/><ellipse cx="42.4" cy="32.6" rx="1.8" ry="1.1" fill="#fff" opacity=".55"/>
+  </g></svg>`;
 
 const V = {
   carte: null, el: null, signature: null, route: null, fait: null, perso: null, etapes: [],
@@ -87,12 +99,17 @@ function placerPerso(t, et, ctx) {
   const pz = ctx.programme?.pauses?.at(-1);
   const travaille = !!ctx.enCours || (!!ctx.programme && !(pz && pz.a == null));
   const bouge = travaille && !et.arrive && !et.immobile;
+  // il regarde dans le sens de la marche (vers l'est par défaut)
+  const pts = V.etapes[et.etape], cour = traces.at(-1) || pts;
+  const devant = couper(pts, Math.min(t.etapes[et.etape].km, et.fractionEtape * t.etapes[et.etape].km + 2))[0].at(-1);
+  const derriere = cour.at(-2) || cour[0];
+  const gauche = (devant[1] - derriere[1]) < -1e-6;
   const icon = et.enMer
-    ? L.divIcon({ className: `perso mer ${bouge ? 'avance' : ''}`, html, iconSize: [50, 44], iconAnchor: [25, 38] })
-    : L.divIcon({ className: `perso ${bouge ? 'avance' : ''}`, html, iconSize: [32, 48], iconAnchor: [16, 46] });
+    ? L.divIcon({ className: `perso mer ${bouge ? 'avance' : ''} ${gauche ? 'gauche' : ''}`, html, iconSize: [54, 49], iconAnchor: [27, 41] })
+    : L.divIcon({ className: `perso ${bouge ? 'avance' : ''} ${gauche ? 'gauche' : ''}`, html, iconSize: [40, 48], iconAnchor: [20, 41] });
   if (!V.perso) V.perso = L.marker(et.pos, { icon, zIndexOffset: 1000, keyboard: false }).addTo(V.carte);
-  else { V.perso.setLatLng(et.pos); if (V.perso._html !== html + bouge) V.perso.setIcon(icon); }
-  V.perso._html = html + bouge;
+  else { V.perso.setLatLng(et.pos); if (V.perso._html !== html + bouge + gauche) V.perso.setIcon(icon); }
+  V.perso._html = html + bouge + gauche;
   V.perso.bindTooltip(nomPerso(ctx));
   if (!V.cadre) { V.cadre = true; V.carte.fitBounds(L.latLngBounds(V.etapes.flat()), { padding: [24, 24] }); }
   else if (V.suivre) V.carte.panTo(et.pos, { animate: true });

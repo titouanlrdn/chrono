@@ -268,23 +268,24 @@ body.fond-biblio .onglets button.actif{color:#fff}
 .leaflet-container{font:inherit}
 .perso{background:none;border:0}
 .perso svg{display:block;overflow:visible;filter:drop-shadow(0 2px 2px rgba(0,0,0,.3))}
-.bh .jambe,.bh .bras,.bh .corps-bh,.bh .houle-bh,.bh .vagues-bh,.bh [class^=pied]{transform-box:view-box}
-.bh .jg{transform-origin:17px 37px}.bh .jd{transform-origin:23px 37px}
-.bh .bg{transform-origin:14.5px 22px}.bh .bd{transform-origin:25.5px 22px}
-.bh .pied-g{transform-origin:17px 37px}.bh .pied-d{transform-origin:23px 37px}
-.perso.avance .bh .jg,.perso.avance .bh .pied-g,.perso.avance .bh .bd{animation:balance-a .8s ease-in-out infinite alternate}
-.perso.avance .bh .jd,.perso.avance .bh .pied-d,.perso.avance .bh .bg{animation:balance-b .8s ease-in-out infinite alternate}
-.perso.avance .bh .corps-bh{animation:rebond .4s ease-in-out infinite alternate}
-@keyframes balance-a{from{transform:rotate(24deg)}to{transform:rotate(-24deg)}}
-@keyframes balance-b{from{transform:rotate(-24deg)}to{transform:rotate(24deg)}}
-@keyframes rebond{from{transform:translateY(0)}to{transform:translateY(-1.6px)}}
-.bh.accueil .bg{transform-origin:14.5px 22px;animation:salut 1.6s ease-in-out infinite alternate}
+.bh .jambe,.bh .bras,.bh .corps-bh,.bh .houle-bh,.bh .vagues-bh{transform-box:view-box}
+.perso.gauche svg{transform:scaleX(-1)}
+.bh .jg{transform-origin:21px 38px}.bh .jd{transform-origin:27px 38px}
+.bh .bg{transform-origin:17px 27px}.bh .bd{transform-origin:30.5px 27px}
+.bh .corps-bh{transform-origin:24px 48px}
+.perso.avance .bh .jg,.perso.avance .bh .bd{animation:balance-a .7s ease-in-out infinite alternate}
+.perso.avance .bh .jd,.perso.avance .bh .bg{animation:balance-b .7s ease-in-out infinite alternate}
+.perso.avance .bh .corps-bh{animation:rebond .35s ease-in-out infinite alternate}
+@keyframes balance-a{from{transform:rotate(-28deg)}to{transform:rotate(28deg)}}
+@keyframes balance-b{from{transform:rotate(28deg)}to{transform:rotate(-28deg)}}
+@keyframes rebond{from{transform:translateY(0) rotate(-2deg)}to{transform:translateY(-1.8px) rotate(2deg)}}
+.bh.accueil .bg{animation:salut 1.6s ease-in-out infinite alternate}
 @keyframes salut{from{transform:rotate(0)}to{transform:rotate(14deg)}}
-.bateau-bh .houle-bh{transform-origin:30px 44px}
+.bateau-bh .houle-bh{transform-origin:32px 46px}
 .perso.mer .bateau-bh .houle-bh{animation:houle 2.4s ease-in-out infinite alternate}
 .perso.mer.avance .bateau-bh .houle-bh{animation-duration:1.3s}
 .perso.mer.avance .bateau-bh .vagues-bh{animation:vagues 1s linear infinite}
-@keyframes houle{from{transform:rotate(-5deg)}to{transform:rotate(5deg)}}
+@keyframes houle{from{transform:rotate(-4deg) translateY(0)}to{transform:rotate(4deg) translateY(-1px)}}
 @keyframes vagues{from{transform:translateX(0)}to{transform:translateX(-8px)}}
 .barre-v .vb.sejour i{background:#3fa34d}
 .etapes-v .pt.sejour{border-color:#3fa34d}
