@@ -8,6 +8,7 @@ import { REGLAGES_DEFAUT, esc } from '../defauts.js';
 import { rendreChrono, majChrono } from './ecran-chrono.js';
 import { rendreStats } from './ecran-stats.js';
 import { rendreBiblio } from './ecran-biblio.js';
+import { rendreVoyage, majVoyage } from './ecran-voyage.js';
 import { rendreReglages } from './reglages.js';
 import { dialogueBloc, dialogueGardeFou, dialogueOuvert, dialoguePerdu } from './dialogues.js';
 import { rendreMinuteur, majMinuteur } from './ecran-minuteur.js';
@@ -20,7 +21,7 @@ const S = {
   recu: false, onglet: 'chrono', jourVu: null, store: null, gardeFouVu: new Set(), defautsEcrits: false, ui: {},
 };
 
-const lireOnglet = () => { const h = location.hash.slice(1); return ['chrono', 'minuteur', 'stats', 'bibliotheque', 'reglages'].includes(h) ? h : 'chrono'; };
+const lireOnglet = () => { const h = location.hash.slice(1); return ['chrono', 'minuteur', 'stats', 'bibliotheque', 'voyage', 'reglages'].includes(h) ? h : 'chrono'; };
 
 function ctx() {
   const maintenant = Date.now();
@@ -34,6 +35,7 @@ function ctx() {
     nom: (id) => parId.get(id)?.nom || 'Matière supprimée',
     couleur: (id) => parId.get(id)?.couleur || '#888780',
     duree: (ms) => formatDuree(ms / 60e3),
+    voyages: S.donnees.voyages || null, confirme: !!S.donnees.confirme,
     nouvelId, appliquer: (w) => S.store.appliquer(w), ui: S.ui, rafraichir: rendre, deconnecter: () => S.deconnecter?.(),
   };
 }
@@ -108,13 +110,14 @@ function rendre() {
       <div class="top" style="justify-content:flex-end;margin-bottom:0;gap:2px"><button class="icone" data-a="theme" aria-label="${sombre() ? 'Passer en mode clair' : 'Passer en mode sombre'}" title="${sombre() ? 'Mode clair' : 'Mode sombre'}">${sombre() ? ICONES.soleil : ICONES.lune}</button><button class="icone" data-a="reglages" aria-label="Réglages" title="Réglages">${ICONES.reglages}</button></div>
       ${reseau}<div id="ecran"></div></div>
     <nav class="onglets">
-      ${[['chrono', 'Chrono'], ['minuteur', 'Minuteur'], ['stats', 'Stats'], ['bibliotheque', 'Biblio']].map(([id, t]) => `<button data-a="onglet" data-id="${id}" class="${S.onglet === id ? 'actif' : ''}">${t}</button>`).join('')}
+      ${[['chrono', 'Chrono'], ['minuteur', 'Minuteur'], ['stats', 'Stats'], ['bibliotheque', 'Biblio'], ['voyage', 'Voyage']].map(([id, t]) => `<button data-a="onglet" data-id="${id}" class="${S.onglet === id ? 'actif' : ''}">${t}</button>`).join('')}
     </nav>`;
   const ecran = racine.querySelector('#ecran');
   if (S.onglet === 'chrono') rendreChrono(ecran, c);
   else if (S.onglet === 'stats') rendreStats(ecran, c);
   else if (S.onglet === 'bibliotheque') rendreBiblio(ecran, c);
   else if (S.onglet === 'minuteur') rendreMinuteur(ecran, c, lancerProg);
+  else if (S.onglet === 'voyage') rendreVoyage(ecran, c);
   else rendreReglages(ecran, c);
   verifierGardeFou(c);
 }
@@ -167,6 +170,7 @@ function tic(t) {
     if (S.recu && S.donnees.etat.programme && S.onglet === 'minuteur') { const z = racine.querySelector('#ecran'); if (z && !majMinuteur(z, ctx())) rendre(); }
     if (S.recu && (S.donnees.etat.enCours || S.donnees.etat.programme || S.donnees.etat.perdu) && S.onglet === 'chrono') { const z = racine.querySelector('#ecran'); if (z && !majChrono(z, ctx())) rendre(); verifierGardeFou(ctx()); }
     else if (S.recu && S.onglet === 'chrono' && jourMetier(Date.now()) !== S.dernierJour) rendre();
+    if (S.recu && S.onglet === 'voyage' && (S.donnees.etat.enCours || S.donnees.etat.programme) && !dialogueOuvert()) { const z = racine.querySelector('#ecran'); if (z && !majVoyage(z, ctx())) rendre(); }
     S.dernierJour = jourMetier(Date.now());
   }
   requestAnimationFrame(tic);

@@ -47,7 +47,7 @@ input,select{min-height:44px;border-radius:10px;border:1px solid var(--line);bac
 .ligne .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ligne .d{font-variant-numeric:tabular-nums;white-space:nowrap}
 .lien{border:0;background:transparent;color:var(--muted);text-decoration:underline;padding:0 4px}
-.onglets{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+.onglets{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom);z-index:5}
 .onglets button{border:0;border-radius:0;background:transparent;min-height:58px;font-size:14px;color:var(--muted)}
 .onglets button.actif{color:var(--ink);font-weight:600}
 .voile{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:10}
@@ -258,3 +258,43 @@ body.fond-biblio .onglets button.actif{color:#fff}
 
 .cal i{box-shadow:inset 0 0 0 .5px rgba(0,0,0,.12)}
 .legende-cal .degrade{box-shadow:inset 0 0 0 .5px rgba(0,0,0,.15)}
+
+/* Voyage */
+.voyage{display:grid;gap:12px}
+.carte-voyage{position:relative;z-index:0;height:min(58vh,520px);border-radius:16px;border:1px solid var(--line);overflow:hidden;background:#aad3df}
+.app.large .carte-voyage{height:min(66vh,640px)}
+:root[data-theme=dark] .carte-voyage .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .carte-voyage .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9)}}
+.leaflet-container{font:inherit}
+.perso{background:none;border:0}
+.perso svg{display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
+.perso.avance svg{animation:pas .7s ease-in-out infinite alternate}
+.perso.avance.mer svg{animation:houle 1.6s ease-in-out infinite alternate}
+@keyframes pas{from{transform:translateY(0)}to{transform:translateY(-3px)}}
+@keyframes houle{from{transform:rotate(-6deg)}to{transform:rotate(6deg)}}
+@media (prefers-reduced-motion:reduce){.perso svg{animation:none!important}}
+.lieu-v{font-family:Literata,Georgia,serif;font-size:24px;line-height:1.2;margin:2px 0 4px}
+.barre-v{display:flex;gap:3px;margin:12px 0 8px;height:10px}
+.barre-v .vb{position:relative;background:var(--soft);border-radius:5px;overflow:hidden}
+.barre-v .vb i{position:absolute;inset:0 auto 0 0;background:var(--ink);border-radius:5px}
+.barre-v .vb.bateau i{background:#1f4fa8}
+.ligne-v{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+.ligne-v b{color:var(--ink)}
+.outils-v{display:flex;gap:8px}
+.outils-v button{flex:1;font-size:14px}
+.outils-v button.actif{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.etapes-v{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.etapes-v li{display:grid;grid-template-columns:14px 1fr auto;gap:10px;align-items:center;padding:8px 2px;border-bottom:1px solid var(--line);font-size:14px}
+.etapes-v .pt{width:12px;height:12px;border-radius:50%;border:2px solid var(--muted)}
+.etapes-v .pt.bateau{border-color:#1f4fa8}
+.etapes-v li.fait .pt{background:var(--ink);border-color:var(--ink)}
+.etapes-v li.fait .pt.bateau{background:#1f4fa8;border-color:#1f4fa8}
+.etapes-v li.cours{font-weight:600}
+.etapes-v li.cours .pt{box-shadow:0 0 0 3px var(--soft)}
+.etapes-v .h{font-size:13px;font-weight:400;white-space:nowrap}
+.passes-v{margin:0;padding-left:18px;color:var(--muted);font-size:14px}
+.carte-nom{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+#v-res{display:grid;gap:6px;margin-top:8px}
+#v-res .res{display:grid;text-align:left;padding:8px 12px;gap:2px}
+#v-res .res .h{font-size:12px}
+.arrive-v{border-color:#3fa34d}

@@ -1,0 +1,159 @@
+// Voyage : un personnage avance à 5 km/h pendant le temps de travail.
+export const VITESSE_KMH = 5;
+
+/** Polyline encodée (format Google, 5 décimales). */
+export function encoder(points) {
+  let out = '', pLat = 0, pLng = 0;
+  const enc = (v) => {
+    v = v < 0 ? ~(v << 1) : v << 1;
+    let s = '';
+    while (v >= 0x20) { s += String.fromCharCode((0x20 | (v & 0x1f)) + 63); v >>= 5; }
+    return s + String.fromCharCode(v + 63);
+  };
+  for (const [la, ln] of points) {
+    const a = Math.round(la * 1e5), b = Math.round(ln * 1e5);
+    out += enc(a - pLat) + enc(b - pLng);
+    pLat = a; pLng = b;
+  }
+  return out;
+}
+export function decoder(s, precision = 5) {
+  const pts = [], f = 10 ** precision;
+  let i = 0, la = 0, ln = 0;
+  const lire = () => {
+    let r = 0, sh = 0, b;
+    do { b = s.charCodeAt(i++) - 63; r |= (b & 0x1f) << sh; sh += 5; } while (b >= 0x20);
+    return r & 1 ? ~(r >> 1) : r >> 1;
+  };
+  while (i < s.length) { la += lire(); ln += lire(); pts.push([la / f, ln / f]); }
+  return pts;
+}
+
+export function distanceKm([a1, o1], [a2, o2]) {
+  const r = Math.PI / 180, dA = (a2 - a1) * r, dO = (o2 - o1) * r;
+  const h = Math.sin(dA / 2) ** 2 + Math.cos(a1 * r) * Math.cos(a2 * r) * Math.sin(dO / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+export function longueurKm(pts) {
+  let d = 0;
+  for (let i = 1; i < pts.length; i++) d += distanceKm(pts[i - 1], pts[i]);
+  return d;
+}
+
+/** Douglas-Peucker, tolérance en km (projection locale équirectangulaire). */
+export function simplifier(pts, tolKm = 0.05) {
+  if (pts.length < 3) return pts.slice();
+  const kx = 111.32 * Math.cos((pts[0][0] * Math.PI) / 180), ky = 110.57;
+  const P = pts.map(([a, o]) => [o * kx, a * ky]);
+  const garde = new Uint8Array(pts.length);
+  garde[0] = garde[pts.length - 1] = 1;
+  const pile = [[0, pts.length - 1]];
+  while (pile.length) {
+    const [i, j] = pile.pop();
+    const [x1, y1] = P[i], [x2, y2] = P[j], dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1e-12;
+    let max = -1, k = -1;
+    for (let m = i + 1; m < j; m++) {
+      const d = Math.abs(dy * P[m][0] - dx * P[m][1] + x2 * y1 - y2 * x1) / L;
+      if (d > max) { max = d; k = m; }
+    }
+    if (max > tolKm) { garde[k] = 1; pile.push([i, k], [k, j]); }
+  }
+  return pts.filter((_, i) => garde[i]);
+}
+
+export function etapeMarche(de, a, points) {
+  const km = longueurKm(points);
+  return { type: 'marche', de, a, poly: encoder(points), km, dureeMin: (km / VITESSE_KMH) * 60 };
+}
+export function etapeBateau(de, a, points, dureeMin) {
+  return { type: 'bateau', de, a, poly: encoder(points), km: longueurKm(points), dureeMin };
+}
+
+function pointA(points, km) {
+  if (km <= 0) return points[0];
+  let d = 0;
+  for (let i = 1; i < points.length; i++) {
+    const s = distanceKm(points[i - 1], points[i]);
+    if (d + s >= km) {
+      const t = s ? (km - d) / s : 0, [a, b] = [points[i - 1], points[i]];
+      return [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];
+    }
+    d += s;
+  }
+  return points.at(-1);
+}
+
+/** Où en est le personnage sur ce trajet après `minutes` de travail cumulées depuis le tout début. */
+export function etatTrajet(trajet, minutes) {
+  const total = trajet.etapes.reduce((s, e) => s + e.dureeMin, 0);
+  const kmTotal = trajet.etapes.reduce((s, e) => s + e.km, 0);
+  let reste = Math.max(0, Math.min(total, minutes - trajet.debutMin));
+  const minFaites = reste;
+  let kmFaits = 0;
+  for (let i = 0; i < trajet.etapes.length; i++) {
+    const e = trajet.etapes[i];
+    const pts = decoder(e.poly);
+    const dernier = i === trajet.etapes.length - 1;
+    if (reste < e.dureeMin || dernier) {
+      const f = e.dureeMin ? Math.min(1, reste / e.dureeMin) : 1;
+      kmFaits += f * e.km;
+      const arrive = dernier && minFaites >= total;
+      return {
+        etape: i, fractionEtape: f, pos: pointA(pts, f * e.km), enMer: e.type === 'bateau' && !arrive,
+        kmFaits, kmTotal, minFaites, minTotal: total, minRestantes: total - minFaites,
+        pct: total ? (minFaites / total) * 100 : 100, arrive,
+      };
+    }
+    reste -= e.dureeMin;
+    kmFaits += e.km;
+  }
+}
+
+export function minutesTravaillees(segments) {
+  return segments.reduce((s, x) => s + (x.fin - x.debut) / 60e3, 0);
+}
+
+export const trajetActif = (voyages) => voyages?.trajets?.at(-1) || null;
+export function debutProchainTrajet(voyages) {
+  const t = trajetActif(voyages);
+  return t ? t.debutMin + t.etapes.reduce((s, e) => s + e.dureeMin, 0) : 0;
+}
+
+/** Le premier trajet, obligatoire. Les tracés à pied sont calculés à la première ouverture. */
+const AJACCIO = [41.9232, 8.7398];
+export const VOYAGE_OBLIGATOIRE = {
+  id: 'cargese-marseille-v1',
+  nom: 'Paris → Cargèse → Marseille',
+  depart: { nom: 'ENC Blomet', adresse: '4 rue Barthélémy, 75015 Paris', pos: [48.8452, 2.3093] },
+  toulon: { nom: 'Port de Toulon', pos: [43.1192, 5.9337] },
+  ajaccio: { nom: 'Port d\'Ajaccio', pos: AJACCIO },
+  cargese: { nom: 'Cargèse, route du Port', adresse: 'Route du Port, 20130 Cargèse', pos: [42.1322, 8.5963] },
+  marseille: { nom: 'Port de Marseille (La Joliette)', pos: [43.3075, 5.3645] },
+  arrivee: { nom: 'Place d\'Estienne-d\'Orves, Marseille', adresse: 'Place d\'Estienne-d\'Orves, 13001 Marseille', pos: [43.2929, 5.3726] },
+  etapes: [
+    { type: 'marche', de: 'ENC Blomet', a: 'Toulon' },
+    // Ferry de nuit Toulon → Ajaccio : 10 h 11 en moyenne (sortie de la rade, large, golfe d'Ajaccio)
+    { type: 'bateau', de: 'Toulon', a: 'Ajaccio', dureeMin: 611,
+      points: [[43.1192, 5.9337], [43.1075, 5.9330], [43.0930, 5.9480], [43.0700, 5.9950], [42.7000, 6.9000], [42.2000, 8.0000], [41.8800, 8.5600], [41.8550, 8.6200], [41.8900, 8.7000], AJACCIO] },
+    { type: 'marche', de: 'Ajaccio', a: 'Cargèse' },
+    { type: 'marche', de: 'Cargèse', a: 'Ajaccio' },
+    // Ferry de nuit Ajaccio → Marseille : environ 13 h
+    { type: 'bateau', de: 'Ajaccio', a: 'Marseille', dureeMin: 780,
+      points: [AJACCIO, [41.8900, 8.7000], [41.8550, 8.6200], [41.8800, 8.5600], [42.6000, 7.2000], [43.0500, 5.4500], [43.2000, 5.3000], [43.2900, 5.3350], [43.3050, 5.3550], [43.3075, 5.3645]] },
+    { type: 'marche', de: 'Marseille', a: 'Place d\'Estienne-d\'Orves' },
+  ],
+};
+
+/** Coupe un tracé à `km` du départ : [partie faite, partie restante]. */
+export function couper(points, km) {
+  let d = 0;
+  for (let i = 1; i < points.length; i++) {
+    const s = distanceKm(points[i - 1], points[i]);
+    if (d + s >= km) {
+      const p = pointA(points, km);
+      return [[...points.slice(0, i), p], [p, ...points.slice(i)]];
+    }
+    d += s;
+  }
+  return [points.slice(), [points.at(-1)]];
+}

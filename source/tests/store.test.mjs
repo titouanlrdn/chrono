@@ -126,3 +126,13 @@ test('vue confirmée seulement après un snapshot du serveur', async () => {
   assert.equal(recus.at(-1).confirme, true);
 });
 
+
+test('la vue expose le document des voyages', async () => {
+  const db = fausseDb(); const st = creerStore({ db, uid: 'u', stockage: stockage(), reessai: false });
+  let vu = null; st.ecouter((d) => { vu = d; });
+  await attendre();
+  assert.equal(vu.voyages, null);
+  await st.appliquer([{ op: 'set', cle: 'voyages', valeur: { trajets: [{ id: 'x' }] } }]);
+  await attendre();
+  assert.equal(vu.voyages.trajets[0].id, 'x');
+});

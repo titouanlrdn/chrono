@@ -24,6 +24,8 @@ export function rendreReglages(el, ctx) {
     <div class="liste">${actives.map(([m, i]) => ligne(m, i)).join('')}</div>
     <div class="deux" style="margin-top:8px"><input id="r-nouv" placeholder="Nouvelle matière" maxlength="40"><button id="r-ajout">Ajouter</button></div>
     ${archivees.length ? `<div class="sous">Matières archivées</div><div class="liste">${archivees.map(([m, i]) => ligne(m, i)).join('')}</div>` : ''}
+    <div class="sous">Voyage</div>
+    <label class="champ">Nom du personnage<input id="r-perso" value="${esc(r.nomPersonnage || '')}" placeholder="Donne-lui un nom" maxlength="30"></label>
     <div class="sous">Garde-fou</div>
     <label class="champ">Te demander si tu travailles toujours après
       <select id="r-seuil">${[1, 2, 3, 4, 5, 6, 8].map((h) => `<option value="${h * 60}" ${h * 60 === (r.seuilGardeFouMin ?? 180) ? 'selected' : ''}>${h} h sur la même matière</option>`).join('')}</select></label>
@@ -68,6 +70,7 @@ export function rendreReglages(el, ctx) {
     const couleur = PALETTE.find((c) => !utilisees.has(c.toUpperCase())) || PALETTE[r.matieres.length % PALETTE.length];
     sauver((n) => n.matieres.push({ id: 'm-' + ctx.nouvelId().slice(0, 8), nom, couleur, archivee: false, objectifMin: null }));
   };
+  el.querySelector('#r-perso').onchange = (e) => { const v = e.target.value.trim(); if (v) sauver((n) => { n.nomPersonnage = v; }); else e.target.value = r.nomPersonnage || ''; };
   el.querySelector('#r-seuil').onchange = (e) => sauver((n) => { n.seuilGardeFouMin = +e.target.value; });
   const exporter = () => JSON.stringify({ exporte: new Date().toISOString(), blocs: ctx.blocs, etat: { enCours: ctx.enCours }, reglages: r }, null, 1);
   el.querySelector('#r-export').onclick = () => {
@@ -85,7 +88,7 @@ export function rendreReglages(el, ctx) {
     const blocs = Array.isArray(d?.blocs) ? d.blocs.filter((b) => b && typeof b.id === 'string' && typeof b.matiereId === 'string' && Number.isFinite(b.debut) && Number.isFinite(b.fin) && b.fin > b.debut) : null;
     if (!blocs) { msg.textContent = 'Aucun bloc trouvé dans ce texte.'; return; }
     const ecritures = blocs.map((b) => ({ op: 'set', cle: 'b_' + b.id, valeur: { kind: 'bloc', id: b.id, matiereId: b.matiereId, debut: b.debut, fin: b.fin } }));
-    if (el.querySelector('#r-imp-reg').checked && Array.isArray(d.reglages?.matieres)) ecritures.push({ op: 'set', cle: 'reglages', valeur: { matieres: d.reglages.matieres, seuilGardeFouMin: d.reglages.seuilGardeFouMin ?? 180 } });
+    if (el.querySelector('#r-imp-reg').checked && Array.isArray(d.reglages?.matieres)) ecritures.push({ op: 'set', cle: 'reglages', valeur: { ...r, matieres: d.reglages.matieres, seuilGardeFouMin: d.reglages.seuilGardeFouMin ?? 180 } });
     ctx.appliquer(ecritures);
     msg.style.color = 'var(--ink)';
     msg.textContent = `${blocs.length} bloc${blocs.length > 1 ? 's' : ''} importé${blocs.length > 1 ? 's' : ''}.`;

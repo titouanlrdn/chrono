@@ -39,7 +39,7 @@ export function creerStore({ db, uid, stockage, reessai = true, delaiEcriture = 
       else if (k.startsWith('p_') && v && v.kind === 'perdu') perdus.push(v);
     }
     blocs.sort((a, b) => a.debut - b.debut);
-    return { blocs, perdus, etat: docs.get('etat') || { enCours: null }, reglages: docs.get('reglages') || null, confirme };
+    return { blocs, perdus, etat: docs.get('etat') || { enCours: null }, reglages: docs.get('reglages') || null, voyages: docs.get('voyages') || null, confirme };
   }
   const publier = () => { if (ecouteur) ecouteur(vue()); };
 
