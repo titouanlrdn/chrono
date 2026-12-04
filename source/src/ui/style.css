@@ -267,12 +267,29 @@ body.fond-biblio .onglets button.actif{color:#fff}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .carte-voyage .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9)}}
 .leaflet-container{font:inherit}
 .perso{background:none;border:0}
-.perso svg{display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
-.perso.avance svg{animation:pas .7s ease-in-out infinite alternate}
-.perso.avance.mer svg{animation:houle 1.6s ease-in-out infinite alternate}
-@keyframes pas{from{transform:translateY(0)}to{transform:translateY(-3px)}}
-@keyframes houle{from{transform:rotate(-6deg)}to{transform:rotate(6deg)}}
-@media (prefers-reduced-motion:reduce){.perso svg{animation:none!important}}
+.perso svg{display:block;overflow:visible;filter:drop-shadow(0 2px 2px rgba(0,0,0,.3))}
+.bh .jambe,.bh .bras,.bh .corps-bh,.bh .houle-bh,.bh .vagues-bh,.bh [class^=pied]{transform-box:view-box}
+.bh .jg{transform-origin:17px 37px}.bh .jd{transform-origin:23px 37px}
+.bh .bg{transform-origin:14.5px 22px}.bh .bd{transform-origin:25.5px 22px}
+.bh .pied-g{transform-origin:17px 37px}.bh .pied-d{transform-origin:23px 37px}
+.perso.avance .bh .jg,.perso.avance .bh .pied-g,.perso.avance .bh .bd{animation:balance-a .8s ease-in-out infinite alternate}
+.perso.avance .bh .jd,.perso.avance .bh .pied-d,.perso.avance .bh .bg{animation:balance-b .8s ease-in-out infinite alternate}
+.perso.avance .bh .corps-bh{animation:rebond .4s ease-in-out infinite alternate}
+@keyframes balance-a{from{transform:rotate(24deg)}to{transform:rotate(-24deg)}}
+@keyframes balance-b{from{transform:rotate(-24deg)}to{transform:rotate(24deg)}}
+@keyframes rebond{from{transform:translateY(0)}to{transform:translateY(-1.6px)}}
+.bh.accueil .bg{transform-origin:14.5px 22px;animation:salut 1.6s ease-in-out infinite alternate}
+@keyframes salut{from{transform:rotate(0)}to{transform:rotate(14deg)}}
+.bateau-bh .houle-bh{transform-origin:30px 44px}
+.perso.mer .bateau-bh .houle-bh{animation:houle 2.4s ease-in-out infinite alternate}
+.perso.mer.avance .bateau-bh .houle-bh{animation-duration:1.3s}
+.perso.mer.avance .bateau-bh .vagues-bh{animation:vagues 1s linear infinite}
+@keyframes houle{from{transform:rotate(-5deg)}to{transform:rotate(5deg)}}
+@keyframes vagues{from{transform:translateX(0)}to{transform:translateX(-8px)}}
+.barre-v .vb.sejour i{background:#3fa34d}
+.etapes-v .pt.sejour{border-color:#3fa34d}
+.etapes-v li.fait .pt.sejour{background:#3fa34d;border-color:#3fa34d}
+@media (prefers-reduced-motion:reduce){.bh *{animation:none!important}}
 .lieu-v{font-family:Literata,Georgia,serif;font-size:24px;line-height:1.2;margin:2px 0 4px}
 .barre-v{display:flex;gap:3px;margin:12px 0 8px;height:10px}
 .barre-v .vb{position:relative;background:var(--soft);border-radius:5px;overflow:hidden}

@@ -78,9 +78,8 @@ test('voyage obligatoire : Blomet → Toulon, ferry, Cargèse, retour Ajaccio, f
   const v = VOYAGE_OBLIGATOIRE;
   assert.match(v.depart.adresse, /4 rue Barthélémy/);
   assert.match(v.cargese.adresse, /Route du Port, 20130 Cargèse/);
-  assert.deepEqual(v.etapes.map((e) => e.type), ['marche', 'bateau', 'marche', 'marche', 'bateau', 'marche']);
   assert.equal(v.etapes[1].dureeMin, 611);
-  assert.equal(v.etapes[4].dureeMin, 780);
+  assert.equal(v.etapes[5].dureeMin, 780);
   assert.match(v.arrivee.nom, /Estienne-d'Orves/);
 });
 
@@ -92,4 +91,31 @@ test('couper un tracé à une distance donnée', () => {
   assert.ok(Math.abs(fait[1][0] - 45.5) < 1e-6);
   assert.deepEqual(reste[0], fait.at(-1));
   assert.deepEqual(reste.at(-1), [47, 2]);
+});
+
+import { etapeSejour, mettreANiveauObligatoire } from '../src/voyage.js';
+test('séjour de 5 h à Cargèse : le personnage reste sur place', () => {
+  assert.deepEqual(VOYAGE_OBLIGATOIRE.etapes.map((e) => e.type), ['marche', 'bateau', 'marche', 'sejour', 'marche', 'bateau', 'marche']);
+  assert.equal(VOYAGE_OBLIGATOIRE.etapes[3].dureeMin, 300);
+  const s = etapeSejour('Cargèse', [42.1322, 8.5963], 300);
+  assert.equal(s.km, 0);
+  const t = { id: 't', debutMin: 0, etapes: [etapeMarche('A', 'Cargèse', [[42, 8.6], [42.1322, 8.5963]]), s, etapeMarche('Cargèse', 'B', [[42.1322, 8.5963], [42, 8.6]])] };
+  const m = t.etapes[0].dureeMin;
+  const pendant = etatTrajet(t, m + 150);
+  assert.equal(pendant.etape, 1);
+  assert.equal(pendant.immobile, true);
+  assert.deepEqual(pendant.pos, [42.1322, 8.5963]);
+  assert.equal(etatTrajet(t, m + 301).etape, 2);
+});
+
+test('mise à niveau du trajet déjà enregistré : on insère le séjour sans recalculer', () => {
+  const pts = [[48.8, 2.3], [43.1, 5.9]];
+  const ancien = { id: 'cargese-marseille-v1', debutMin: 0, approx: false, etapes: [
+    etapeMarche('ENC Blomet', 'Toulon', pts), etapeBateau('Toulon', 'Ajaccio', pts, 611), etapeMarche('Ajaccio', 'Cargèse', pts),
+    etapeMarche('Cargèse', 'Ajaccio', pts), etapeBateau('Ajaccio', 'Marseille', pts, 780), etapeMarche('Marseille', 'X', pts)] };
+  const n = mettreANiveauObligatoire(ancien);
+  assert.equal(n.id, VOYAGE_OBLIGATOIRE.id);
+  assert.deepEqual(n.etapes.map((e) => e.type), ['marche', 'bateau', 'marche', 'sejour', 'marche', 'bateau', 'marche']);
+  assert.equal(n.etapes[2].poly, ancien.etapes[2].poly);
+  assert.equal(mettreANiveauObligatoire(n), n);
 });

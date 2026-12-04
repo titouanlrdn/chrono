@@ -65,6 +65,9 @@ export function etapeMarche(de, a, points) {
   const km = longueurKm(points);
   return { type: 'marche', de, a, poly: encoder(points), km, dureeMin: (km / VITESSE_KMH) * 60 };
 }
+export function etapeSejour(lieu, pos, dureeMin) {
+  return { type: 'sejour', de: lieu, a: lieu, poly: encoder([pos]), km: 0, dureeMin };
+}
 export function etapeBateau(de, a, points, dureeMin) {
   return { type: 'bateau', de, a, poly: encoder(points), km: longueurKm(points), dureeMin };
 }
@@ -99,7 +102,7 @@ export function etatTrajet(trajet, minutes) {
       kmFaits += f * e.km;
       const arrive = dernier && minFaites >= total;
       return {
-        etape: i, fractionEtape: f, pos: pointA(pts, f * e.km), enMer: e.type === 'bateau' && !arrive,
+        etape: i, fractionEtape: f, pos: pointA(pts, f * e.km), enMer: e.type === 'bateau' && !arrive, immobile: e.type === 'sejour' && !arrive,
         kmFaits, kmTotal, minFaites, minTotal: total, minRestantes: total - minFaites,
         pct: total ? (minFaites / total) * 100 : 100, arrive,
       };
@@ -122,7 +125,7 @@ export function debutProchainTrajet(voyages) {
 /** Le premier trajet, obligatoire. Les tracés à pied sont calculés à la première ouverture. */
 const AJACCIO = [41.9232, 8.7398];
 export const VOYAGE_OBLIGATOIRE = {
-  id: 'cargese-marseille-v1',
+  id: 'cargese-marseille-v2',
   nom: 'Paris → Cargèse → Marseille',
   depart: { nom: 'ENC Blomet', adresse: '4 rue Barthélémy, 75015 Paris', pos: [48.8452, 2.3093] },
   toulon: { nom: 'Port de Toulon', pos: [43.1192, 5.9337] },
@@ -136,6 +139,7 @@ export const VOYAGE_OBLIGATOIRE = {
     { type: 'bateau', de: 'Toulon', a: 'Ajaccio', dureeMin: 611,
       points: [[43.1192, 5.9337], [43.1075, 5.9330], [43.0930, 5.9480], [43.0700, 5.9950], [42.7000, 6.9000], [42.2000, 8.0000], [41.8800, 8.5600], [41.8550, 8.6200], [41.8900, 8.7000], AJACCIO] },
     { type: 'marche', de: 'Ajaccio', a: 'Cargèse' },
+    { type: 'sejour', de: 'Cargèse', a: 'Cargèse', dureeMin: 300 },
     { type: 'marche', de: 'Cargèse', a: 'Ajaccio' },
     // Ferry de nuit Ajaccio → Marseille : environ 13 h
     { type: 'bateau', de: 'Ajaccio', a: 'Marseille', dureeMin: 780,
@@ -156,4 +160,12 @@ export function couper(points, km) {
     d += s;
   }
   return [points.slice(), [points.at(-1)]];
+}
+
+/** Ancienne version du trajet obligatoire (sans séjour) : on insère le séjour en gardant les tracés. */
+export function mettreANiveauObligatoire(t) {
+  if (t.id === VOYAGE_OBLIGATOIRE.id) return t;
+  const e = t.etapes.filter((x) => x.type !== 'sejour');
+  const V = VOYAGE_OBLIGATOIRE;
+  return { ...t, id: V.id, nom: V.nom, etapes: [...e.slice(0, 3), etapeSejour('Cargèse', V.cargese.pos, V.etapes[3].dureeMin), ...e.slice(3)] };
 }

@@ -1,5 +1,5 @@
 // Calcul des itinéraires (OSRM d'OpenStreetMap) et des noms de lieux (Nominatim), côté navigateur.
-import { decoder, simplifier, etapeMarche, etapeBateau, VOYAGE_OBLIGATOIRE } from './voyage.js';
+import { decoder, simplifier, etapeMarche, etapeBateau, etapeSejour, VOYAGE_OBLIGATOIRE } from './voyage.js';
 
 const SERVEURS = ['https://routing.openstreetmap.de/routed-foot/route/v1/foot/', 'https://routing.openstreetmap.de/routed-car/route/v1/driving/'];
 const NOMINATIM = 'https://nominatim.openstreetmap.org/';
@@ -32,13 +32,14 @@ export async function construireVoyageObligatoire(f = fetch) {
   const [r1, r3, r6] = await Promise.all([
     routeAPied(V.depart.pos, V.toulon.pos, f), routeAPied(V.ajaccio.pos, V.cargese.pos, f), routeAPied(V.marseille.pos, V.arrivee.pos, f),
   ]);
-  const [b1, b2] = [V.etapes[1], V.etapes[4]];
+  const [b1, b2] = [V.etapes[1], V.etapes[5]];
   return {
     id: V.id, nom: V.nom, debutMin: 0, depart: V.depart, arrivee: V.arrivee, approx: r1.approx || r3.approx || r6.approx,
     etapes: [
       etapeMarche('ENC Blomet', 'Toulon', r1.points),
       etapeBateau('Toulon', 'Ajaccio', b1.points, b1.dureeMin),
       etapeMarche('Ajaccio', 'Cargèse', r3.points),
+      etapeSejour('Cargèse', V.cargese.pos, V.etapes[3].dureeMin),
       etapeMarche('Cargèse', 'Ajaccio', r3.points.slice().reverse()),
       etapeBateau('Ajaccio', 'Marseille', b2.points, b2.dureeMin),
       etapeMarche('Marseille', 'Place d\'Estienne-d\'Orves', r6.points),

@@ -32,11 +32,11 @@ test('voyage obligatoire construit : 6 étapes, retour Cargèse → Ajaccio par 
     : [[43.3075, 5.3645], [43.3, 5.37], [43.2929, 5.3726]]);
   const t = await construireVoyageObligatoire(f);
   assert.equal(t.debutMin, 0);
-  assert.deepEqual(t.etapes.map((e) => e.type), ['marche', 'bateau', 'marche', 'marche', 'bateau', 'marche']);
+  assert.deepEqual(t.etapes.map((e) => e.type), ['marche', 'bateau', 'marche', 'sejour', 'marche', 'bateau', 'marche']);
   assert.ok(t.etapes[0].km > 650);
   assert.deepEqual(decoder(t.etapes[2].poly).at(-1), [42.1322, 8.5963]);
-  assert.deepEqual(decoder(t.etapes[3].poly), decoder(t.etapes[2].poly).reverse());
-  assert.deepEqual(decoder(t.etapes[5].poly).at(-1), [43.2929, 5.3726]);
+  assert.deepEqual(decoder(t.etapes[4].poly), decoder(t.etapes[2].poly).reverse());
+  assert.deepEqual(decoder(t.etapes[6].poly).at(-1), [43.2929, 5.3726]);
   assert.equal(t.approx, false);
 });
 

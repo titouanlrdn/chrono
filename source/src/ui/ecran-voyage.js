@@ -1,17 +1,38 @@
 import L from 'leaflet';
 import { esc } from '../defauts.js';
 import { segmentsParJour, formatDuree } from '../temps.js';
-import { decoder, couper, etatTrajet, minutesTravaillees, trajetActif, debutProchainTrajet, etapeMarche, VOYAGE_OBLIGATOIRE } from '../voyage.js';
+import { decoder, couper, etatTrajet, minutesTravaillees, trajetActif, debutProchainTrajet, etapeMarche, mettreANiveauObligatoire, VOYAGE_OBLIGATOIRE } from '../voyage.js';
 import { construireVoyageObligatoire, routeAPied, chercherLieux, lieuProche } from '../routage.js';
 
-const ICONE_MARCHE = `<svg viewBox="0 0 32 32" width="34" height="34" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#fbf9f4" stroke="#1c1917" stroke-width="2"/>
-  <g fill="none" stroke="#1c1917" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="17" cy="8.5" r="2.2" fill="#1c1917" stroke="none"/>
-  <path d="M16.5 12l-1.5 6 3 3 1 5M15 18l-3 6M16.5 12l3.5 3 3 .5M16.5 12l-3.5 2.5-1.5 3"/></g></svg>`;
-const ICONE_BATEAU = `<svg viewBox="0 0 32 32" width="36" height="36" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#e8f1fb" stroke="#1f4fa8" stroke-width="2"/>
-  <path d="M7 19h18l-3 5H10z" fill="#1f4fa8"/><path d="M16 6v12M16 7l7 9h-7z" fill="#fbf9f4" stroke="#1f4fa8" stroke-width="1.6" stroke-linejoin="round"/>
-  <path d="M6 26.5c2 0 2-1 4-1s2 1 4 1 2-1 4-1 2 1 4 1 2-1 4-1" fill="none" stroke="#5bb8f0" stroke-width="1.4" stroke-linecap="round"/></svg>`;
-const ICONE_ARRIVE = `<svg viewBox="0 0 32 32" width="34" height="34" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#fbf9f4" stroke="#1c1917" stroke-width="2"/>
-  <path d="M11 25V7" stroke="#1c1917" stroke-width="2.2" stroke-linecap="round"/><path d="M11 8h11l-2.5 3.5L22 15H11z" fill="#3fa34d"/></svg>`;
+// Petit bonhomme rouge façon figurine : tête ronde, corps arrondi, membres animés pendant le travail.
+const DEFS = `<defs>
+  <radialGradient id="bh-tete" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#ff8a96"/><stop offset=".45" stop-color="#ea2a43"/><stop offset="1" stop-color="#a50d22"/></radialGradient>
+  <linearGradient id="bh-corps" x1="0" x2="1"><stop offset="0" stop-color="#ff6676"/><stop offset=".5" stop-color="#e3223b"/><stop offset="1" stop-color="#9e0b1f"/></linearGradient>
+  <linearGradient id="bh-coque" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6b7a"/><stop offset=".55" stop-color="#df1f38"/><stop offset="1" stop-color="#93091c"/></linearGradient></defs>`;
+const membre = (cls, x1, y1, x2, y2, w, c = '#d81b34') => `<g class="${cls}"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/><line x1="${x1 - w * 0.18}" y1="${y1}" x2="${x2 - w * 0.18}" y2="${y2 - 1}" stroke="#ff7d8b" stroke-width="${w * 0.28}" stroke-linecap="round" opacity=".55"/></g>`;
+const BONHOMME = (pose) => `<svg class="bh ${pose}" viewBox="0 0 40 60" width="32" height="48" aria-hidden="true">${DEFS}
+  <ellipse cx="20" cy="57" rx="10" ry="2.4" fill="#000" opacity=".25"/>
+  <g class="corps-bh">
+    ${membre('bras bd', 25.5, 22, 28.5, 34, 4.6, '#b8112a')}
+    ${membre('jambe jd', 23, 37, 23.5, 52, 5.6, '#b8112a')}
+    <ellipse class="pied-d" cx="25" cy="53.6" rx="4" ry="2" fill="#a80e25"/>
+    ${membre('jambe jg', 17, 37, 16.5, 52, 5.6)}
+    <ellipse class="pied-g" cx="15.2" cy="53.6" rx="4" ry="2" fill="#d01a33"/>
+    <rect x="13" y="18" width="14" height="21" rx="6.5" fill="url(#bh-corps)"/>
+    ${pose === 'accueil' ? membre('bras bg', 14.5, 22, 7, 30, 4.6) : membre('bras bg', 14.5, 22, 11.5, 34, 4.6)}
+    <circle cx="20" cy="10" r="8" fill="url(#bh-tete)"/>
+    <ellipse cx="17" cy="6.8" rx="2.6" ry="1.6" fill="#fff" opacity=".45"/>
+  </g></svg>`;
+const BATEAU = `<svg class="bh bateau-bh" viewBox="0 0 60 52" width="50" height="44" aria-hidden="true">${DEFS}
+  <g class="houle-bh">
+    <line x1="30" y1="6" x2="30" y2="34" stroke="#8a5a2b" stroke-width="2" stroke-linecap="round"/>
+    <path d="M31 7 Q44 18 43 31 L31 31 Z" fill="#fbf9f4" stroke="#d9d2c4" stroke-width=".8"/>
+    <path d="M29 10 Q20 20 21 31 L29 31 Z" fill="#f3e9da"/>
+    <circle cx="38" cy="25" r="4.2" fill="url(#bh-tete)"/><ellipse cx="36.8" cy="23.6" rx="1.3" ry=".8" fill="#fff" opacity=".5"/>
+    <path d="M6 32 H54 Q50 44 40 45 H18 Q9 44 6 32 Z" fill="url(#bh-coque)"/>
+    <path d="M9 34 H51" stroke="#ff9aa6" stroke-width="1.4" stroke-linecap="round" opacity=".7"/>
+  </g>
+  <path class="vagues-bh" d="M2 47c4 0 4-2 8-2s4 2 8 2 4-2 8-2 4 2 8 2 4-2 8-2 4 2 8 2 4-2 8-2" fill="none" stroke="#5bb8f0" stroke-width="1.8" stroke-linecap="round"/></svg>`;
 
 const V = {
   carte: null, el: null, signature: null, route: null, fait: null, perso: null, etapes: [],
@@ -20,7 +41,7 @@ const V = {
 
 const nomPerso = (ctx) => ctx.reglages.nomPersonnage || 'Le voyageur';
 const minutesTotal = (ctx) => minutesTravaillees(segmentsParJour(ctx.blocs, ctx.enCours, ctx.maintenant));
-const libelleEtape = (e) => (e.type === 'bateau' ? `Ferry de nuit : ${e.de} → ${e.a}` : `À pied : ${e.de} → ${e.a}`);
+const libelleEtape = (e) => (e.type === 'bateau' ? `Ferry de nuit : ${e.de} → ${e.a}` : e.type === 'sejour' ? `Séjour à ${e.de}` : `À pied : ${e.de} → ${e.a}`);
 const km = (x) => `${Math.round(x).toLocaleString('fr-FR')} km`;
 const cleLieu = (p) => `${p[0].toFixed(2)},${p[1].toFixed(2)}`;
 
@@ -62,13 +83,16 @@ function placerPerso(t, et, ctx) {
   const traces = V.etapes.map((pts, i) => (i < et.etape ? pts : i === et.etape ? couper(pts, et.fractionEtape * t.etapes[i].km)[0] : null)).filter(Boolean);
   V.fait?.remove();
   V.fait = L.layerGroup(traces.map((pts, i) => L.polyline(pts, { color: t.etapes[i].type === 'bateau' ? '#1f4fa8' : '#1c1917', weight: 4.5, opacity: 0.9 }))).addTo(V.carte);
-  const html = et.arrive ? ICONE_ARRIVE : et.enMer ? ICONE_BATEAU : ICONE_MARCHE;
+  const html = et.enMer ? BATEAU : BONHOMME(et.arrive || et.immobile ? 'accueil' : 'marche');
   const pz = ctx.programme?.pauses?.at(-1);
   const travaille = !!ctx.enCours || (!!ctx.programme && !(pz && pz.a == null));
-  const icon = L.divIcon({ className: `perso ${travaille && !et.arrive ? 'avance' : ''} ${et.enMer ? 'mer' : ''}`, html, iconSize: [36, 36], iconAnchor: [18, 18] });
+  const bouge = travaille && !et.arrive && !et.immobile;
+  const icon = et.enMer
+    ? L.divIcon({ className: `perso mer ${bouge ? 'avance' : ''}`, html, iconSize: [50, 44], iconAnchor: [25, 38] })
+    : L.divIcon({ className: `perso ${bouge ? 'avance' : ''}`, html, iconSize: [32, 48], iconAnchor: [16, 46] });
   if (!V.perso) V.perso = L.marker(et.pos, { icon, zIndexOffset: 1000, keyboard: false }).addTo(V.carte);
-  else { V.perso.setLatLng(et.pos); if (V.perso._html !== html + travaille) V.perso.setIcon(icon); }
-  V.perso._html = html + travaille;
+  else { V.perso.setLatLng(et.pos); if (V.perso._html !== html + bouge) V.perso.setIcon(icon); }
+  V.perso._html = html + bouge;
   V.perso.bindTooltip(nomPerso(ctx));
   if (!V.cadre) { V.cadre = true; V.carte.fitBounds(L.latLngBounds(V.etapes.flat()), { padding: [24, 24] }); }
   else if (V.suivre) V.carte.panTo(et.pos, { animate: true });
@@ -78,6 +102,7 @@ function texteLieu(t, et) {
   const e = t.etapes[et.etape];
   if (et.arrive) return `Arrivé : ${t.arrivee?.nom || e.a}`;
   if (et.enMer) return `En mer, entre ${e.de} et ${e.a}`;
+  if (et.immobile) return `En séjour à ${e.de}`;
   if (et.minFaites === 0) return `Au départ : ${t.depart?.nom || e.de}`;
   const k = cleLieu(et.pos);
   if (V.lieux.has(k)) return V.lieux.get(k) ? `Près de ${V.lieux.get(k)}` : `Entre ${e.de} et ${e.a}`;
@@ -132,7 +157,9 @@ export function rendreVoyage(zone, ctx) {
   if (!V.carte) creerCarte();
   const voyages = ctx.voyages;
   const t = trajetActif(voyages);
-  const obligatoire = voyages?.trajets?.find((x) => x.id === VOYAGE_OBLIGATOIRE.id);
+  const ancien = voyages?.trajets?.find((x) => x.id.startsWith('cargese-marseille') && x.id !== VOYAGE_OBLIGATOIRE.id);
+  if (ancien) { ctx.appliquer([{ op: 'set', cle: 'voyages', valeur: { ...voyages, trajets: voyages.trajets.map((x) => (x === ancien ? mettreANiveauObligatoire(x) : x)) } }]); }
+  const obligatoire = voyages?.trajets?.find((x) => x.id === VOYAGE_OBLIGATOIRE.id || x === ancien);
   if (ctx.confirme && !obligatoire && !V.calcul && !V.erreur) calculerObligatoire(ctx);
   // tracé enregistré en ligne droite faute de réseau : on retente une fois par ouverture
   if (obligatoire?.approx && !V.retente && location.protocol !== 'file:') {
@@ -165,7 +192,7 @@ export function rendreVoyage(zone, ctx) {
   const ch = chiffres(t, et);
   const etapesHtml = t.etapes.map((e, i) => {
     const etat = et.arrive || i < et.etape ? 'fait' : i === et.etape ? 'cours' : '';
-    return `<li class="${etat}"><span class="pt ${e.type}"></span><span class="lib">${esc(libelleEtape(e))}</span><span class="h">${e.type === 'bateau' ? formatDuree(e.dureeMin) + ' en mer' : km(e.km) + ' · ' + formatDuree(e.dureeMin)}</span></li>`;
+    return `<li class="${etat}"><span class="pt ${e.type}"></span><span class="lib">${esc(libelleEtape(e))}</span><span class="h">${e.type === 'bateau' ? formatDuree(e.dureeMin) + ' en mer' : e.type === 'sejour' ? formatDuree(e.dureeMin) + ' sur place' : km(e.km) + ' · ' + formatDuree(e.dureeMin)}</span></li>`;
   }).join('');
   const passes = (voyages.trajets || []).slice(0, -1);
   const suite = et.arrive ? `<div class="cf arrive-v">
@@ -192,7 +219,7 @@ export function rendreVoyage(zone, ctx) {
     ${suite}
     <div class="sous">Étapes</div><ol class="etapes-v">${etapesHtml}</ol>
     ${passes.length ? `<div class="sous">Trajets terminés</div><ul class="passes-v">${passes.map((p) => `<li>${esc(p.nom)}</li>`).join('')}</ul>` : ''}
-    <p class="h" style="font-size:12px">Une heure de travail = 5 km à pied. Les ferries de nuit avancent avec ton travail : 10 h 11 pour Toulon → Ajaccio, 13 h pour Ajaccio → Marseille.</p>
+    <p class="h" style="font-size:12px">Une heure de travail = 5 km à pied. Les ferries de nuit avancent avec ton travail : 10 h 11 pour Toulon → Ajaccio, 13 h pour Ajaccio → Marseille. À Cargèse, il reste 5 h sur place.</p>
   </div>`;
   zone.querySelector('#v-place').replaceWith(V.el);
   V.carte.invalidateSize();
