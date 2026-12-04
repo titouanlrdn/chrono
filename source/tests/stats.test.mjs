@@ -27,8 +27,30 @@ test('comparaison nulle si la période précédente vaut 0', () => {
 });
 
 test('période passée complète : moyenne sur tous ses jours', () => {
-  const r = statsPeriode([seg('2026-10-05', 'eco', 310)], 'mois', '2026-10-15', '2026-11-28');
+  const r = statsPeriode([seg('2026-10-01', 'eco', 310)], 'mois', '2026-10-15', '2026-11-28');
   assert.equal(r.moyenneJourMin, 10);
+});
+
+test('moyenne et jours travaillés comptés à partir du premier jour travaillé du compte', () => {
+  // premier jour travaillé : mercredi 2 décembre ; jeudi 3 sans travail ; vendredi 4 = aujourd'hui
+  const s = [seg('2026-12-02', 'eco', 180), seg('2026-12-04', 'maths', 240)];
+  const sem = statsPeriode(s, 'semaine', '2026-12-04', '2026-12-04');
+  assert.equal(sem.moyenneJourMin, 140, '7 h sur mer, jeu, ven');
+  assert.deepEqual(sem.joursTravailles, { n: 2, sur: 3 });
+  const mois = statsPeriode(s, 'mois', '2026-12-04', '2026-12-04');
+  assert.equal(mois.moyenneJourMin, 140);
+  // la semaine suivante n'est pas concernée : tous ses jours comptent
+  const s2 = [...s, seg('2026-12-08', 'eco', 60)];
+  const sem2 = statsPeriode(s2, 'semaine', '2026-12-08', '2026-12-08');
+  assert.equal(sem2.moyenneJourMin, 30, 'lundi 7 à 0, mardi 8 à 1 h');
+  // une autre personne qui commence un autre jour a son propre point de départ
+  const autre = statsPeriode([seg('2026-12-03', 'eco', 60)], 'semaine', '2026-12-04', '2026-12-04');
+  assert.equal(autre.moyenneJourMin, 30);
+  assert.deepEqual(autre.joursTravailles, { n: 1, sur: 2 });
+  // période entièrement avant le premier jour
+  const avant = statsPeriode(s, 'semaine', '2026-11-25', '2026-12-04');
+  assert.equal(avant.moyenneJourMin, 0);
+  assert.deepEqual(avant.joursTravailles, { n: 0, sur: 0 });
 });
 
 test('année : histogramme par mois de septembre à août', () => {

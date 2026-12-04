@@ -39,11 +39,11 @@ function histoMois(segments, debut, fin, avecAnnee) {
   return out;
 }
 
-function extras(segments, debut, fin) {
+function extras(segments, debut, fin, debutCompte = debut) {
   const pj = minutesParJour(segments.filter((x) => x.jour >= debut && x.jour <= fin));
   let meilleurJour = null;
   for (const [j, m] of pj) if (!meilleurJour || m > meilleurJour.min) meilleurJour = { jour: j, min: m };
-  return { meilleurJour, joursTravailles: { n: [...pj.values()].filter((m) => m >= 30).length, sur: nbJours(debut, fin) } };
+  return { meilleurJour, joursTravailles: { n: [...pj.values()].filter((m) => m >= 30).length, sur: debutCompte > fin ? 0 : nbJours(debutCompte, fin) } };
 }
 
 export function statsPeriode(segments, type, jour, aujourdHui) {
@@ -52,6 +52,10 @@ export function statsPeriode(segments, type, jour, aujourdHui) {
   const finEff = enCours ? aujourdHui : fin;
   const totalMin = somme(segments, debut, finEff);
   const jours = nbJours(debut, finEff);
+  // les moyennes ne commencent qu'au premier jour travaillé du compte
+  const premier = segments.reduce((a, x) => (a === null || x.jour < a ? x.jour : a), null);
+  const debutCompte = premier && premier > debut ? premier : debut;
+  const joursCompte = debutCompte > finEff ? 0 : nbJours(debutCompte, finEff);
   const prec = type === 'jour' ? { debut: ajouterJours(jour, -7), fin: ajouterJours(jour, -7) } : periodePrecedente(type, jour);
   const finPrec = enCours ? ajouterJours(prec.debut, Math.min(jours, nbJours(prec.debut, prec.fin)) - 1) : prec.fin;
   const totalPrec = somme(segments, prec.debut, finPrec);
@@ -77,8 +81,8 @@ export function statsPeriode(segments, type, jour, aujourdHui) {
     });
   }
   return {
-    ...extras(segments, debut, finEff),
-    debut, fin, totalMin, moyenneJourMin: totalMin / jours,
+    ...extras(segments, debut, finEff, debutCompte),
+    debut, fin, totalMin, moyenneJourMin: joursCompte ? totalMin / joursCompte : 0,
     parMatiere: repartition(segments, debut, finEff), histogramme,
     comparaisonPct: totalPrec > 0 ? Math.round(((totalMin - totalPrec) / totalPrec) * 100) : null,
   };
