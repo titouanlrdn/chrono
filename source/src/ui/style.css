@@ -317,3 +317,12 @@ body.fond-biblio .onglets button.actif{color:#fff}
 #v-res .res .h{font-size:12px}
 .arrive-v{border-color:#3fa34d}
 .rouge-v{display:inline-block;width:18px;height:5px;border-radius:3px;background:#e0213a;align-self:center}
+.interrupteur{display:flex;align-items:center;gap:10px;margin:6px 0 10px;font-size:15px}
+.interrupteur input{width:20px;height:20px;accent-color:var(--ink)}
+.perso.autre svg{opacity:.92}
+.leaflet-tooltip.nom-autre{background:rgba(31,79,168,.9);color:#fff;border:0;border-radius:8px;padding:1px 7px;font-size:12px;font-weight:600;box-shadow:none}
+.leaflet-tooltip.nom-autre::before{display:none}
+.autres-v{margin:0;padding-left:20px;display:grid;gap:4px}
+.autres-v li{display:grid;grid-template-columns:1fr auto;column-gap:10px;font-size:14px;padding:6px 0;border-bottom:1px solid var(--line)}
+.autres-v li .h{grid-column:1;font-size:12px}
+.autres-v li .num{grid-column:2;grid-row:1 / span 2;align-self:center;color:var(--muted);font-variant-numeric:tabular-nums;font-size:13px}

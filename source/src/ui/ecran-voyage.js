@@ -46,9 +46,13 @@ const BATEAU = `<svg class="bh bateau-bh" viewBox="0 0 64 58" width="54" height=
     <circle cx="44" cy="35" r="5.2" fill="url(#bh-tete)"/><ellipse cx="42.4" cy="32.6" rx="1.8" ry="1.1" fill="#fff" opacity=".55"/>
   </g></svg>`;
 
+const ROUGES = ['7d0616', '8a0618', '8a0a1c', '8d0719', '8f0a1d', '930b1f', '9c0c20', 'a10e23', 'c4142d', 'd41a33', 'd51b34', 'd81d36', 'df1d37', 'e0213a', 'e0263e', 'ff5b6d', 'ff5d6e', 'ff7a88', 'ff8f9b', 'ffb3bb'];
+/** Même figurine en bleu, pour les autres voyageurs (identifiants de dégradés distincts). */
+const bleuir = (svg) => svg.replace(/bh-/g, 'bb-').replace(new RegExp(`#(${ROUGES.join('|')})`, 'g'), (_, h) => `#${h.slice(4)}${h.slice(2, 4)}${h.slice(0, 2)}`);
+
 const V = {
   carte: null, el: null, signature: null, route: null, fait: null, perso: null, etapes: [],
-  cadre: false, suivre: false, calcul: false, erreur: '', lieux: new Map(), lieuDemande: null, resultats: null, recherche: '',
+  cadre: false, suivre: false, autres: [], autresT: 0, autresCouche: null, calcul: false, erreur: '', lieux: new Map(), lieuDemande: null, resultats: null, recherche: '',
 };
 
 const nomPerso = (ctx) => ctx.reglages.nomPersonnage || 'Le voyageur';
@@ -185,6 +189,33 @@ async function calculerObligatoire(ctx) {
   ctx.rafraichir();
 }
 
+/** Ce qui est montré aux autres : nom, position, avancée. */
+export function infosPartage(ctx) {
+  const t = trajetActif(ctx.voyages);
+  if (!t) return null;
+  const et = etatTrajet(t, minutesTotal(ctx));
+  const r = recentes(ctx);
+  return { nom: nomPerso(ctx), trajet: t.nom, pos: et.pos, pct: et.pct, km24: et.kmFaits - etatTrajet(t, et.minFaites + t.debutMin - r).kmFaits,
+    etape: et.arrive ? `Arrivé : ${t.arrivee?.nom || ''}` : libelleEtape(t.etapes[et.etape]) };
+}
+
+function chargerAutres(ctx) {
+  if (!ctx.partage || Date.now() - V.autresT < 60e3) return;
+  V.autresT = Date.now();
+  ctx.partage.lire().then((l) => { V.autres = l; dessinerAutres(); const z = document.querySelector('#v-autres'); if (z) z.innerHTML = listeAutres(); }).catch(() => {});
+}
+function dessinerAutres() {
+  if (!V.carte) return;
+  V.autresCouche?.remove();
+  V.autresCouche = L.layerGroup(V.autres.filter((a) => Array.isArray(a.pos)).map((a) => L.marker(a.pos, {
+    icon: L.divIcon({ className: 'perso autre', html: bleuir(BONHOMME('marche')), iconSize: [40, 48], iconAnchor: [20, 41] }), zIndexOffset: 500, keyboard: false,
+  }).bindTooltip(esc(a.nom), { permanent: true, direction: 'top', offset: [0, -40], className: 'nom-autre' }))).addTo(V.carte);
+}
+function listeAutres() {
+  if (!V.autres.length) return '<p class="h" style="font-size:13px">Personne d\'autre en route pour l\'instant.</p>';
+  return `<ol class="autres-v">${[...V.autres].sort((a, b) => (b.pct || 0) - (a.pct || 0)).map((a) => `<li><b>${esc(a.nom)}</b><span class="h">${esc(a.etape || a.trajet || '')}</span><span class="num">${(a.pct || 0).toFixed(1).replace('.', ',')} %${a.km_24h ? ` · ${Math.round(a.km_24h)} km en 24 h` : ''}</span></li>`).join('')}</ol>`;
+}
+
 export function rendreVoyage(zone, ctx) {
   if (!V.carte) creerCarte();
   const voyages = ctx.voyages;
@@ -251,6 +282,7 @@ export function rendreVoyage(zone, ctx) {
     <div id="v-place"></div>
     ${suite}
     <div class="sous">Étapes</div><ol class="etapes-v">${etapesHtml}</ol>
+    ${ctx.partage ? `<div class="sous">Les autres voyageurs</div><div id="v-autres">${listeAutres()}</div>${ctx.partageErreur ? `<p class="h" style="font-size:12px">${esc(ctx.partageErreur)}</p>` : ''}${ctx.reglages.voyagePublic === false ? '<p class="h" style="font-size:12px">Tu es invisible pour les autres (réglages).</p>' : ''}` : ''}
     ${passes.length ? `<div class="sous">Trajets terminés</div><ul class="passes-v">${passes.map((p) => `<li>${esc(p.nom)}</li>`).join('')}</ul>` : ''}
     <p class="h" style="font-size:12px">Une heure de travail = 5 km à pied. Les ferries de nuit avancent avec ton travail : 10 h 11 pour Toulon → Ajaccio, 13 h pour Ajaccio → Marseille. À Cargèse, il reste 5 h sur place.</p>
   </div>`;
@@ -258,6 +290,8 @@ export function rendreVoyage(zone, ctx) {
   V.carte.invalidateSize();
   dessinerTrajet(t);
   placerPerso(t, et, ctx);
+  if (!V.autresCouche && V.autres.length) dessinerAutres();
+  chargerAutres(ctx);
   requestAnimationFrame(() => V.carte.invalidateSize());
 
   zone.querySelector('#v-suivre').onclick = (e) => { V.suivre = !V.suivre; e.currentTarget.classList.toggle('actif', V.suivre); if (V.suivre) V.carte.setView(et.pos, Math.max(V.carte.getZoom(), 11)); };

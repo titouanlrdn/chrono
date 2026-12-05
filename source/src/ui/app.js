@@ -8,7 +8,8 @@ import { REGLAGES_DEFAUT, esc } from '../defauts.js';
 import { rendreChrono, majChrono } from './ecran-chrono.js';
 import { rendreStats } from './ecran-stats.js';
 import { rendreBiblio } from './ecran-biblio.js';
-import { rendreVoyage, majVoyage } from './ecran-voyage.js';
+import { rendreVoyage, majVoyage, infosPartage } from './ecran-voyage.js';
+import { creerPartage } from '../partage.js';
 import { rendreReglages } from './reglages.js';
 import { dialogueBloc, dialogueGardeFou, dialogueOuvert, dialoguePerdu } from './dialogues.js';
 import { rendreMinuteur, majMinuteur } from './ecran-minuteur.js';
@@ -35,7 +36,7 @@ function ctx() {
     nom: (id) => parId.get(id)?.nom || 'Matière supprimée',
     couleur: (id) => parId.get(id)?.couleur || '#888780',
     duree: (ms) => formatDuree(ms / 60e3),
-    voyages: S.donnees.voyages || null, confirme: !!S.donnees.confirme,
+    voyages: S.donnees.voyages || null, confirme: !!S.donnees.confirme, partage: S.partage || null, partageErreur: S.partageErreur || '',
     nouvelId, appliquer: (w) => S.store.appliquer(w), ui: S.ui, rafraichir: rendre, deconnecter: () => S.deconnecter?.(),
   };
 }
@@ -163,6 +164,31 @@ racine.addEventListener('click', (ev) => {
 addEventListener('hashchange', () => { S.onglet = lireOnglet(); window.scrollTo(0, 0); rendre(); });
 
 let dernierTic = 0;
+// Partage du voyage : on publie sa position (ou on la retire si on ne veut pas être vu).
+let dernierPartage = { cle: '', t: 0, retire: false, encours: false };
+async function synchroPartage() {
+  if (!S.partage || !S.recu || !S.donnees.confirme || dernierPartage.encours) return;
+  const r = S.donnees.reglages || {};
+  dernierPartage.encours = true;
+  try {
+    if (r.voyagePublic === false) {
+      if (!dernierPartage.retire) { await S.partage.retirer(); dernierPartage = { cle: '', t: 0, retire: true }; }
+    } else {
+      const infos = infosPartage(ctx());
+      if (infos) {
+        const cle = JSON.stringify([infos.nom, infos.trajet, infos.pos.map((x) => x.toFixed(3)), Math.round(infos.km24)]);
+        if (cle !== dernierPartage.cle || Date.now() - dernierPartage.t > 30 * 60e3) {
+          await S.partage.publier(infos);
+          dernierPartage = { cle, t: Date.now(), retire: false };
+        }
+      }
+    }
+    S.partageErreur = '';
+  } catch (e) { S.partageErreur = 'Partage indisponible pour l\'instant.'; }
+  dernierPartage.encours = false;
+}
+let dernierEnvoi = 0;
+
 function tic(t) {
   if (t - dernierTic > 1000) {
     dernierTic = t;
@@ -172,6 +198,7 @@ function tic(t) {
     else if (S.recu && S.onglet === 'chrono' && jourMetier(Date.now()) !== S.dernierJour) rendre();
     if (S.recu && S.onglet === 'voyage' && (S.donnees.etat.enCours || S.donnees.etat.programme) && !dialogueOuvert()) { const z = racine.querySelector('#ecran'); if (z && !majVoyage(z, ctx())) rendre(); }
     S.dernierJour = jourMetier(Date.now());
+    if (Date.now() - dernierEnvoi > 60e3) { dernierEnvoi = Date.now(); synchroPartage(); }
   }
   requestAnimationFrame(tic);
 }
@@ -233,6 +260,7 @@ function lancerAvec(db, uid) {
     S.recu = true;
     if (d.confirme && !d.reglages && !S.defautsEcrits) { S.defautsEcrits = true; S.store.appliquer([{ op: 'set', cle: 'reglages', valeur: REGLAGES_DEFAUT }]); }
     rendre();
+    if (d.confirme && !S.premierPartage) { S.premierPartage = true; setTimeout(synchroPartage, 1500); }
   });
   requestAnimationFrame(tic);
 }
@@ -248,7 +276,7 @@ async function demarrer() {
     location.reload();
   };
   const { data } = await client.auth.getSession();
-  const demarrerSession = (uid) => lancerAvec(creerDbSupabase(client, uid, { stockage: window.localStorage }), uid);
+  const demarrerSession = (uid) => { S.partage = creerPartage(client, uid); lancerAvec(creerDbSupabase(client, uid, { stockage: window.localStorage }), uid); };
   if (data?.session) demarrerSession(data.session.user.id);
   else ecranConnexion(client, demarrerSession);
 }

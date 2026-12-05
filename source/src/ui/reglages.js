@@ -25,6 +25,7 @@ export function rendreReglages(el, ctx) {
     <div class="deux" style="margin-top:8px"><input id="r-nouv" placeholder="Nouvelle matière" maxlength="40"><button id="r-ajout">Ajouter</button></div>
     ${archivees.length ? `<div class="sous">Matières archivées</div><div class="liste">${archivees.map(([m, i]) => ligne(m, i)).join('')}</div>` : ''}
     <div class="sous">Voyage</div>
+    <label class="interrupteur"><input type="checkbox" id="r-public" ${r.voyagePublic === false ? '' : 'checked'}> Les autres voient mon voyage sur leur carte</label>
     <label class="champ">Nom du personnage<input id="r-perso" value="${esc(r.nomPersonnage || '')}" placeholder="Donne-lui un nom" maxlength="30"></label>
     <div class="sous">Garde-fou</div>
     <label class="champ">Te demander si tu travailles toujours après
@@ -70,6 +71,7 @@ export function rendreReglages(el, ctx) {
     const couleur = PALETTE.find((c) => !utilisees.has(c.toUpperCase())) || PALETTE[r.matieres.length % PALETTE.length];
     sauver((n) => n.matieres.push({ id: 'm-' + ctx.nouvelId().slice(0, 8), nom, couleur, archivee: false, objectifMin: null }));
   };
+  el.querySelector('#r-public').onchange = (e) => sauver((n) => { n.voyagePublic = e.target.checked; });
   el.querySelector('#r-perso').onchange = (e) => { const v = e.target.value.trim(); if (v) sauver((n) => { n.nomPersonnage = v; }); else e.target.value = r.nomPersonnage || ''; };
   el.querySelector('#r-seuil').onchange = (e) => sauver((n) => { n.seuilGardeFouMin = +e.target.value; });
   const exporter = () => JSON.stringify({ exporte: new Date().toISOString(), blocs: ctx.blocs, etat: { enCours: ctx.enCours }, reglages: r }, null, 1);
