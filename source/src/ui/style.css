@@ -316,3 +316,4 @@ body.fond-biblio .onglets button.actif{color:#fff}
 #v-res .res{display:grid;text-align:left;padding:8px 12px;gap:2px}
 #v-res .res .h{font-size:12px}
 .arrive-v{border-color:#3fa34d}
+.rouge-v{display:inline-block;width:18px;height:5px;border-radius:3px;background:#e0213a;align-self:center}

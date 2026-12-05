@@ -79,7 +79,12 @@ function pointA(points, km) {
     const s = distanceKm(points[i - 1], points[i]);
     if (d + s >= km) {
       const t = s ? (km - d) / s : 0, [a, b] = [points[i - 1], points[i]];
-      return [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];
+      if (t >= 1) return b;
+      if (t <= 0) return a;
+      // interpolation en projection Mercator : le point reste sur le segment tel que la carte le dessine
+      const y = (la) => Math.log(Math.tan(Math.PI / 4 + (la * Math.PI) / 360));
+      const ya = y(a[0]) + t * (y(b[0]) - y(a[0]));
+      return [(Math.atan(Math.exp(ya)) * 360) / Math.PI - 90, a[1] + t * (b[1] - a[1])];
     }
     d += s;
   }
@@ -168,4 +173,15 @@ export function mettreANiveauObligatoire(t) {
   const e = t.etapes.filter((x) => x.type !== 'sejour');
   const V = VOYAGE_OBLIGATOIRE;
   return { ...t, id: V.id, nom: V.nom, etapes: [...e.slice(0, 3), etapeSejour('Cargèse', V.cargese.pos, V.etapes[3].dureeMin), ...e.slice(3)] };
+}
+
+/** Minutes de travail comprises entre `depuis` et `jusqua` (ms). */
+export function minutesDepuis(segments, depuis, jusqua) {
+  return segments.reduce((s, x) => s + Math.max(0, Math.min(x.fin, jusqua) - Math.max(x.debut, depuis)) / 60e3, 0);
+}
+
+/** Km parcourus sur l'étape i pour un état donné de etatTrajet. */
+export function bornesEtape(t, i, et) {
+  if (et.arrive || i < et.etape) return t.etapes[i].km;
+  return i === et.etape ? et.fractionEtape * t.etapes[i].km : 0;
 }

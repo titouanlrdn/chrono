@@ -1,7 +1,7 @@
 import L from 'leaflet';
 import { esc } from '../defauts.js';
 import { segmentsParJour, formatDuree } from '../temps.js';
-import { decoder, couper, etatTrajet, minutesTravaillees, trajetActif, debutProchainTrajet, etapeMarche, mettreANiveauObligatoire, VOYAGE_OBLIGATOIRE } from '../voyage.js';
+import { decoder, couper, etatTrajet, minutesTravaillees, trajetActif, debutProchainTrajet, etapeMarche, mettreANiveauObligatoire, minutesDepuis, bornesEtape, VOYAGE_OBLIGATOIRE } from '../voyage.js';
 import { construireVoyageObligatoire, routeAPied, chercherLieux, lieuProche } from '../routage.js';
 
 // Petit bonhomme rouge façon figurine, vu de trois quarts du dessus (lumière en haut à gauche).
@@ -52,7 +52,9 @@ const V = {
 };
 
 const nomPerso = (ctx) => ctx.reglages.nomPersonnage || 'Le voyageur';
-const minutesTotal = (ctx) => minutesTravaillees(segmentsParJour(ctx.blocs, ctx.enCours, ctx.maintenant));
+const segs = (ctx) => segmentsParJour(ctx.blocs, ctx.enCours, ctx.maintenant);
+const minutesTotal = (ctx) => minutesTravaillees(segs(ctx));
+const recentes = (ctx) => minutesDepuis(segs(ctx), ctx.maintenant - 24 * 3600e3, ctx.maintenant);
 const libelleEtape = (e) => (e.type === 'bateau' ? `Ferry de nuit : ${e.de} → ${e.a}` : e.type === 'sejour' ? `Séjour à ${e.de}` : `À pied : ${e.de} → ${e.a}`);
 const km = (x) => `${Math.round(x).toLocaleString('fr-FR')} km`;
 const cleLieu = (p) => `${p[0].toFixed(2)},${p[1].toFixed(2)}`;
@@ -94,7 +96,17 @@ function dessinerTrajet(t) {
 function placerPerso(t, et, ctx) {
   const traces = V.etapes.map((pts, i) => (i < et.etape ? pts : i === et.etape ? couper(pts, et.fractionEtape * t.etapes[i].km)[0] : null)).filter(Boolean);
   V.fait?.remove();
-  V.fait = L.layerGroup(traces.map((pts, i) => L.polyline(pts, { color: t.etapes[i].type === 'bateau' ? '#1f4fa8' : '#1c1917', weight: 4.5, opacity: 0.9 }))).addTo(V.carte);
+  // en rouge : le chemin parcouru pendant les dernières 24 h
+  const etA = etatTrajet(t, et.minFaites + t.debutMin - recentes(ctx));
+  const couches = [];
+  V.etapes.forEach((pts, i) => {
+    const kA = bornesEtape(t, i, etA), kB = bornesEtape(t, i, et);
+    if (kB <= 0 && i > et.etape) return;
+    const ancien = couper(pts, kA)[0];
+    if (kA > 0) couches.push(L.polyline(ancien, { color: t.etapes[i].type === 'bateau' ? '#1f4fa8' : '#1c1917', weight: 4.5, opacity: 0.9 }));
+    if (kB > kA) couches.push(L.polyline(couper(couper(pts, kB)[0], kA)[1], { color: '#e0213a', weight: 5.5, opacity: 0.95 }));
+  });
+  V.fait = L.layerGroup(couches).addTo(V.carte);
   const html = et.enMer ? BATEAU : BONHOMME(et.arrive || et.immobile ? 'accueil' : 'marche');
   const pz = ctx.programme?.pauses?.at(-1);
   const travaille = !!ctx.enCours || (!!ctx.programme && !(pz && pz.a == null));
@@ -137,8 +149,11 @@ function barre(t, et) {
   }).join('');
 }
 
-function chiffres(t, et) {
+function chiffres(t, et, ctx) {
+  const r = recentes(ctx);
+  const kmR = et.kmFaits - etatTrajet(t, et.minFaites + t.debutMin - r).kmFaits;
   return {
+    '#v-24h': r > 0 ? `${km(kmR)} sur les dernières 24 h (${formatDuree(r)} de travail)` : 'Rien sur les dernières 24 h',
     '#v-lieu': texteLieu(t, et),
     '#v-pct': `${et.pct.toFixed(1).replace('.', ',')} %`,
     '#v-km': `${km(et.kmFaits)} sur ${km(et.kmTotal)}`,
@@ -153,7 +168,7 @@ export function majVoyage(zone, ctx) {
   if (!t || !V.carte || !zone.querySelector('#v-pct')) return false;
   const et = etatTrajet(t, minutesTotal(ctx));
   if (et.arrive !== (zone.dataset.arrive === '1')) return false;
-  for (const [sel, txt] of Object.entries(chiffres(t, et))) { const n = zone.querySelector(sel); if (n && n.textContent !== txt) n.textContent = txt; }
+  for (const [sel, txt] of Object.entries(chiffres(t, et, ctx))) { const n = zone.querySelector(sel); if (n && n.textContent !== txt) n.textContent = txt; }
   zone.querySelector('#v-barre').innerHTML = barre(t, et);
   placerPerso(t, et, ctx);
   return true;
@@ -206,7 +221,7 @@ export function rendreVoyage(zone, ctx) {
   }
 
   const et = etatTrajet(t, minutesTotal(ctx));
-  const ch = chiffres(t, et);
+  const ch = chiffres(t, et, ctx);
   const etapesHtml = t.etapes.map((e, i) => {
     const etat = et.arrive || i < et.etape ? 'fait' : i === et.etape ? 'cours' : '';
     return `<li class="${etat}"><span class="pt ${e.type}"></span><span class="lib">${esc(libelleEtape(e))}</span><span class="h">${e.type === 'bateau' ? formatDuree(e.dureeMin) + ' en mer' : e.type === 'sejour' ? formatDuree(e.dureeMin) + ' sur place' : km(e.km) + ' · ' + formatDuree(e.dureeMin)}</span></li>`;
@@ -229,6 +244,7 @@ export function rendreVoyage(zone, ctx) {
       <div class="cf-s" id="v-etape">${esc(ch['#v-etape'])}</div>
       <div class="barre-v" id="v-barre">${barre(t, et)}</div>
       <div class="ligne-v"><b id="v-pct">${ch['#v-pct']}</b><span id="v-km">${ch['#v-km']}</span><span id="v-reste">${ch['#v-reste']}</span></div>
+      <div class="ligne-v"><span class="rouge-v"></span><span id="v-24h">${ch['#v-24h']}</span></div>
       ${t.approx ? '<p class="h" style="font-size:12px;margin:8px 0 0">Tracé approximatif (calcul à pied indisponible). <button class="petit" id="v-recalc">Recalculer</button></p>' : ''}
     </div>
     <div class="outils-v"><button id="v-suivre" class="${V.suivre ? 'actif' : ''}">Suivre ${esc(nomPerso(ctx))}</button><button id="v-tout">Tout le trajet</button></div>

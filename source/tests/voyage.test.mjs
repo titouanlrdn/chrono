@@ -43,7 +43,7 @@ test('etatTrajet : position, étape en cours, reste, arrivée', () => {
   assert.deepEqual(debut.pos, [45, 2]);
   const mi = etatTrajet(t, m1 / 2);
   assert.equal(mi.etape, 0);
-  assert.ok(Math.abs(mi.pos[0] - 45.5) < 1e-6);
+  assert.ok(Math.abs(mi.pos[0] - 45.5) < 0.02);
   const mer = etatTrajet(t, m1 + 300);
   assert.equal(mer.etape, 1);
   assert.equal(mer.enMer, true);
@@ -88,7 +88,7 @@ test('couper un tracé à une distance donnée', () => {
   const pts = [[45, 2], [46, 2], [47, 2]];
   const [fait, reste] = couper(pts, longueurKm(pts) / 4);
   assert.equal(fait.length, 2);
-  assert.ok(Math.abs(fait[1][0] - 45.5) < 1e-6);
+  assert.ok(Math.abs(fait[1][0] - 45.5) < 0.02);
   assert.deepEqual(reste[0], fait.at(-1));
   assert.deepEqual(reste.at(-1), [47, 2]);
 });
@@ -118,4 +118,22 @@ test('mise à niveau du trajet déjà enregistré : on insère le séjour sans r
   assert.deepEqual(n.etapes.map((e) => e.type), ['marche', 'bateau', 'marche', 'sejour', 'marche', 'bateau', 'marche']);
   assert.equal(n.etapes[2].poly, ancien.etapes[2].poly);
   assert.equal(mettreANiveauObligatoire(n), n);
+});
+
+import { minutesDepuis, bornesEtape } from '../src/voyage.js';
+test('minutes travaillées sur les dernières 24 h (blocs coupés à la limite)', () => {
+  const h = 3600e3, now = 100 * h;
+  const segs = [{ debut: now - 30 * h, fin: now - 22 * h }, { debut: now - 3 * h, fin: now - 1 * h }];
+  assert.equal(minutesDepuis(segs, now - 24 * h, now), 4 * 60);
+});
+
+test('bornes d\'une étape entre deux états : km de début et de fin sur cette étape', () => {
+  const t = { id: 't', debutMin: 0, etapes: [etapeMarche('A', 'B', [[45, 2], [46, 2]]), etapeMarche('B', 'C', [[46, 2], [47, 2]])] };
+  const m = t.etapes[0].dureeMin;
+  const a = etatTrajet(t, m * 0.5), b = etatTrajet(t, m * 1.5);
+  const k = t.etapes[0].km;
+  assert.equal(Math.round(bornesEtape(t, 0, a)), Math.round(k / 2));
+  assert.equal(Math.round(bornesEtape(t, 0, b)), Math.round(k));
+  assert.equal(Math.round(bornesEtape(t, 1, a)), 0);
+  assert.equal(Math.round(bornesEtape(t, 1, b)), Math.round(t.etapes[1].km / 2));
 });
