@@ -179,5 +179,22 @@ test('compteur total : km à pied et en bateau, tous trajets confondus', () => {
   const r = kmParType({ trajets: [t1, t2] }, fin1 + t2.etapes[0].dureeMin / 2);
   assert.equal(Math.round(r.pied), Math.round(t1.etapes[0].km + t2.etapes[0].km / 2));
   assert.equal(Math.round(r.bateau), Math.round(t1.etapes[1].km));
-  assert.deepEqual(kmParType(null, 100), { pied: 0, bateau: 0 });
+  assert.deepEqual(kmParType(null, 100), { pied: 0, bateau: 0, avion: 0 });
+});
+
+import { etapeAvion, arcGrandCercle, VITESSE_AVION_KMH } from '../src/voyage.js';
+test('avion : 800 km/h sur l\'arc de grand cercle', () => {
+  assert.equal(VITESSE_AVION_KMH, 800);
+  const arc = arcGrandCercle([49.009, 2.548], [40.641, -73.778]);
+  assert.ok(arc.length > 50);
+  const a = etapeAvion('Paris-CDG', 'New York-JFK', arc);
+  assert.equal(a.type, 'avion');
+  assert.ok(a.km > 5750 && a.km < 5900, String(a.km));
+  assert.ok(Math.abs(a.dureeMin - (a.km / 800) * 60) < 1e-6);
+  // l'arc passe au nord (vers l'Irlande / Terre-Neuve), pas en ligne droite sur la carte
+  assert.ok(Math.max(...arc.map((p) => p[0])) > 51);
+  const t = { id: 't', debutMin: 0, etapes: [a] };
+  assert.equal(etatTrajet(t, a.dureeMin / 2).enVol, true);
+  const k = kmParType({ trajets: [t] }, a.dureeMin);
+  assert.ok(Math.abs(k.avion - a.km) < 1e-6);
 });

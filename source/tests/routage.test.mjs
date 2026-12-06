@@ -62,12 +62,26 @@ test('itinéraires : à pied et en bateau quand les deux existent, bateau seul v
   // Paris → Gênes : la marche existe ; le bateau (Marseille → Gênes) est proposé s'il est plus rapide
   const f = (u) => (/foot/.test(u) ? osrmEtapes([['walking', [[48.85, 2.31], [45.76, 4.83], [44.41, 8.93]]]]) : Promise.reject(new Error('x')));
   const opts = await itineraires([48.85, 2.31], { nom: 'Gênes', pos: [44.41, 8.93] }, { f, reseau: reseauTest });
-  assert.equal(opts[0].type, 'pied');
-  assert.ok(opts[0].heures > 140, String(opts[0].heures));
+  const aPied = opts.find((o) => o.type === 'pied');
+  assert.ok(aPied.heures > 140, String(aPied.heures));
   // vers New York : pas d'itinéraire à pied, seulement le bateau
   const g = (u) => (/40\.7|-73\.9|-74\.0/.test(u) && u.indexOf('2.31,48.85') > -1 ? rep({ code: 'NoRoute', routes: [] }) : osrmEtapes([['walking', [[1, 1], [1.01, 1.01]]]]));
   const ny = await itineraires([48.85, 2.31], { nom: 'New York', pos: [40.758, -73.985] }, { f: g, reseau: reseauTest });
-  assert.deepEqual(ny.map((o) => o.type), ['bateau']);
-  assert.ok(ny[0].etapes.some((e) => e.type === 'bateau'));
-  assert.match(ny[0].resume, /New York/);
+  assert.deepEqual(ny.map((o) => o.type).sort(), ['avion', 'bateau']);
+  const bat = ny.find((o) => o.type === 'bateau');
+  assert.ok(bat.etapes.some((e) => e.type === 'bateau'));
+  assert.match(bat.resume, /New York/);
+});
+
+test('itinéraires : l\'avion est proposé en 3e option (aéroport le plus proche → aéroport d\'arrivée)', async () => {
+  const g = (u) => (/-7[34]\.\d/.test(u) && u.indexOf('2.31,48.85') > -1 ? rep({ code: 'NoRoute', routes: [] }) : osrmEtapes([['walking', [[1, 1], [1.01, 1.01]]]]));
+  const ny = await itineraires([48.85, 2.31], { nom: 'New York', pos: [40.758, -73.985] }, { f: g, reseau: reseauTest });
+  const avion = ny.find((o) => o.type === 'avion');
+  assert.ok(avion, 'option avion');
+  assert.match(avion.resume, /Paris-(Orly|Charles-de-Gaulle).*New York-JFK|Paris-(Orly|Charles-de-Gaulle).*Newark/);
+  assert.ok(avion.heures < 30, String(avion.heures));
+  assert.equal(ny[0].type, 'avion', 'le plus rapide en premier');
+  // trop près : pas d'avion
+  const pres = await itineraires([48.85, 2.31], { nom: 'Versailles', pos: [48.80, 2.13] }, { f: () => osrmEtapes([['walking', [[48.85, 2.31], [48.80, 2.13]]]]), reseau: reseauTest });
+  assert.ok(!pres.some((o) => o.type === 'avion'));
 });

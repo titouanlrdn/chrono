@@ -338,3 +338,11 @@ body.fond-biblio .onglets button.actif{color:#fff}
 .dest-v #v-changer{width:100%}
 .ligne-v[hidden]{display:none}
 .total-v .cf-v{font-variant-numeric:tabular-nums}
+.barre-v .vb.avion i{background:#0c8599}
+.etapes-v .pt.avion{border-color:#0c8599}
+.etapes-v li.fait .pt.avion{background:#0c8599;border-color:#0c8599}
+.avion-bh .vol-bh{transform-box:view-box;transform-origin:32px 22px}
+.perso.air .avion-bh .vol-bh{animation:vol 3s ease-in-out infinite alternate}
+.perso.air.avance .avion-bh .vol-bh{animation-duration:1.6s}
+.perso.air:not(.avance) .avion-bh .flamme{opacity:.25}
+@keyframes vol{from{transform:translateY(0) rotate(-2deg)}to{transform:translateY(-3px) rotate(2deg)}}

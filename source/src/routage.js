@@ -1,5 +1,6 @@
 // Calcul des itinéraires (OSRM d'OpenStreetMap) et des noms de lieux (Nominatim), côté navigateur.
-import { decoder, simplifier, etapeMarche, etapeBateau, distanceKm, VOYAGE_OBLIGATOIRE } from './voyage.js';
+import { decoder, simplifier, etapeMarche, etapeBateau, etapeAvion, arcGrandCercle, distanceKm, VITESSE_AVION_KMH, VOYAGE_OBLIGATOIRE } from './voyage.js';
+import { AEROPORTS } from './aeroports.js';
 import { choisirPorts, creerReseau } from './mer.js';
 
 const SERVEURS = ['https://routing.openstreetmap.de/routed-foot/route/v1/foot/', 'https://routing.openstreetmap.de/routed-car/route/v1/driving/'];
@@ -126,5 +127,31 @@ export async function itineraires(depart, dest, { f = fetch, reseau, depNom = 'I
       opts.push({ type: 'bateau', etapes, heures: heuresDe(etapes), resume: `À pied jusqu'à ${c.p1.nom}, bateau jusqu'à ${c.p2.nom}, puis à pied`, approx: !m1 || !m2 });
     }
   } catch { /* réseau maritime indisponible */ }
+  const av = choisirAeroports(depart, dest.pos);
+  if (av) {
+    const [m1, m2] = await Promise.all([routeDetaillee(depart, av.a1.pos, f), routeDetaillee(av.a2.pos, dest.pos, f)]);
+    const etapes = [
+      ...(m1 ? etapesDepuis(m1.parts, depNom, `l'aéroport ${av.a1.nom}`) : [etapeMarche(depNom, `l'aéroport ${av.a1.nom}`, [depart, av.a1.pos])]),
+      etapeAvion(av.a1.nom, av.a2.nom, arcGrandCercle(av.a1.pos, av.a2.pos)),
+      ...(m2 ? etapesDepuis(m2.parts, `l'aéroport ${av.a2.nom}`, dest.nom) : [etapeMarche(`l'aéroport ${av.a2.nom}`, dest.nom, [av.a2.pos, dest.pos])]),
+    ];
+    opts.push({ type: 'avion', etapes, heures: heuresDe(etapes), resume: `À pied jusqu'à l'aéroport ${av.a1.nom}, vol jusqu'à ${av.a2.nom}, puis à pied`, approx: !m1 || !m2 });
+  }
   return opts.sort((a, b) => a.heures - b.heures);
+}
+
+/** Meilleure paire d'aéroports (marche à vol d'oiseau × 1,3 à 5 km/h + vol à 800 km/h). Rien si c'est trop près. */
+export function choisirAeroports(depart, arrivee, n = 3) {
+  if (distanceKm(depart, arrivee) < 150) return null;
+  const proches = (p) => AEROPORTS.map((x) => ({ ...x, d: distanceKm(p, x.pos) })).sort((a, b) => a.d - b.d).slice(0, n);
+  let best = null;
+  for (const a1 of proches(depart)) {
+    for (const a2 of proches(arrivee)) {
+      const vol = distanceKm(a1.pos, a2.pos);
+      if (vol < 100) continue;
+      const h = (a1.d * 1.3) / 5 + vol / VITESSE_AVION_KMH + (a2.d * 1.3) / 5;
+      if (!best || h < best.heures) best = { a1, a2, heures: h };
+    }
+  }
+  return best;
 }

@@ -1,6 +1,7 @@
 // Voyage : un personnage avance à 5 km/h pendant le temps de travail.
 export const VITESSE_KMH = 5;
 export const VITESSE_BATEAU_KMH = 25;
+export const VITESSE_AVION_KMH = 800;
 
 /** Polyline encodée (format Google, 5 décimales). */
 export function encoder(points) {
@@ -69,6 +70,27 @@ export function etapeMarche(de, a, points) {
 export function etapeSejour(lieu, pos, dureeMin) {
   return { type: 'sejour', de: lieu, a: lieu, poly: encoder([pos]), km: 0, dureeMin };
 }
+export function etapeAvion(de, a, points) {
+  const km = longueurKm(points);
+  return { type: 'avion', de, a, poly: encoder(points), km, dureeMin: (km / VITESSE_AVION_KMH) * 60 };
+}
+/** Points le long de l'arc de grand cercle (trajet réel d'un avion), longitudes continues. */
+export function arcGrandCercle(a, b, pasKm = 25) {
+  const r = Math.PI / 180, [p1, l1, p2, l2] = [a[0] * r, a[1] * r, b[0] * r, b[1] * r];
+  const d = distanceKm(a, b) / 6371;
+  if (d < 1e-9) return [a, b];
+  const n = Math.max(2, Math.ceil((d * 6371) / pasKm));
+  const pts = [];
+  for (let i = 0; i <= n; i++) {
+    const f = i / n, A = Math.sin((1 - f) * d) / Math.sin(d), B = Math.sin(f * d) / Math.sin(d);
+    const x = A * Math.cos(p1) * Math.cos(l1) + B * Math.cos(p2) * Math.cos(l2);
+    const y = A * Math.cos(p1) * Math.sin(l1) + B * Math.cos(p2) * Math.sin(l2);
+    const z = A * Math.sin(p1) + B * Math.sin(p2);
+    pts.push([Math.atan2(z, Math.hypot(x, y)) / r, Math.atan2(y, x) / r]);
+  }
+  for (let i = 1; i < pts.length; i++) { while (pts[i][1] - pts[i - 1][1] > 180) pts[i][1] -= 360; while (pts[i][1] - pts[i - 1][1] < -180) pts[i][1] += 360; }
+  return pts;
+}
 export function etapeBateau(de, a, points) {
   const km = longueurKm(points);
   return { type: 'bateau', de, a, poly: encoder(points), km, dureeMin: (km / VITESSE_BATEAU_KMH) * 60 };
@@ -106,7 +128,7 @@ export function etatTrajet(trajet, minutes) {
       kmFaits += f * e.km;
       const arrive = dernier && minFaites >= total;
       return {
-        etape: i, fractionEtape: f, pos: pointA(pts, f * e.km), enMer: e.type === 'bateau' && !arrive, immobile: e.type === 'sejour' && !arrive,
+        etape: i, fractionEtape: f, pos: pointA(pts, f * e.km), enMer: e.type === 'bateau' && !arrive, enVol: e.type === 'avion' && !arrive, immobile: e.type === 'sejour' && !arrive,
         kmFaits, kmTotal, minFaites, minTotal: total, minRestantes: total - minFaites,
         pct: total ? (minFaites / total) * 100 : 100, arrive,
       };
@@ -221,10 +243,10 @@ export function minutesAuPoint(t, p) {
 
 /** Km parcourus depuis le tout début, séparés entre marche et bateau. */
 export function kmParType(voyages, minutes) {
-  const r = { pied: 0, bateau: 0 };
+  const r = { pied: 0, bateau: 0, avion: 0 };
   for (const t of voyages?.trajets || []) {
     const et = etatTrajet(t, minutes);
-    t.etapes.forEach((e, i) => { r[e.type === 'bateau' ? 'bateau' : 'pied'] += bornesEtape(t, i, et); });
+    t.etapes.forEach((e, i) => { r[e.type === 'bateau' || e.type === 'avion' ? e.type : 'pied'] += bornesEtape(t, i, et); });
   }
   return r;
 }
