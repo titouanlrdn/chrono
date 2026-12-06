@@ -48,3 +48,28 @@ test('le chemin (fait et à venir) est partagé tel quel', () => {
   const l = ligneVoyageur({ nom: 'G', pos: [1, 2], chemin: { fait: ['abc'], reste: 'def' } });
   assert.deepEqual(l.chemin, { fait: ['abc'], reste: 'def' });
 });
+
+import { etatAutre, compacterTrajet } from '../src/partage.js';
+import { etapeMarche, etapeBateau } from '../src/voyage.js';
+test('position en direct d\'un autre : avance tant qu\'il travaille, s\'arrête sinon', () => {
+  const t = { id: 't', debutMin: 0, etapes: [etapeMarche('A', 'B', [[45, 2], [46, 2]]), etapeBateau('B', 'C', [[46, 2], [46, 3]])] };
+  const ta = compacterTrajet(t);
+  assert.equal(ta.etapes.length, 2);
+  const maj = Date.parse('2026-12-06T20:00:00Z');
+  const a = { min_total: 60, travaille: true, maj: new Date(maj).toISOString(), trajet_actif: ta };
+  const e1 = etatAutre(a, maj), e2 = etatAutre(a, maj + 3600e3);
+  assert.ok(e2.kmFaits - e1.kmFaits > 4.9 && e2.kmFaits - e1.kmFaits < 5.1, '5 km de plus en 1 h de travail');
+  const repos = etatAutre({ ...a, travaille: false }, maj + 3600e3);
+  assert.equal(repos.kmFaits, e1.kmFaits);
+  assert.equal(etatAutre({ ...a, trajet_actif: null }, maj), null);
+  // au-delà de 12 h sans nouvelles, on n'extrapole plus
+  assert.equal(etatAutre(a, maj + 30 * 3600e3).minFaites, etatAutre(a, maj + 12 * 3600e3).minFaites);
+});
+
+test('ligne publiée : travaille, minutes totales et trajet actif inclus quand fournis', () => {
+  const l = ligneVoyageur({ nom: 'G', pos: [1, 2], travaille: true, minTotal: 123.456, trajetActif: { id: 'x' } });
+  assert.equal(l.travaille, true);
+  assert.equal(l.min_total, 123.456);
+  assert.deepEqual(l.trajet_actif, { id: 'x' });
+  assert.equal('trajet_actif' in ligneVoyageur({ nom: 'G', pos: [1, 2] }), false, 'pas renvoyé s\'il ne change pas');
+});

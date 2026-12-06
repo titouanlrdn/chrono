@@ -2,6 +2,7 @@
 import { decoder, simplifier, etapeMarche, etapeBateau, etapeAvion, etapeTrain, arcGrandCercle, VITESSE_TRAIN_KMH, distanceKm, VITESSE_AVION_KMH, VOYAGE_OBLIGATOIRE } from './voyage.js';
 import { AEROPORTS } from './aeroports.js';
 import { GARES } from './gares.js';
+import { planifier } from './multimodal.js';
 import { choisirPorts, creerReseau } from './mer.js';
 
 const SERVEURS = ['https://routing.openstreetmap.de/routed-foot/route/v1/foot/', 'https://routing.openstreetmap.de/routed-car/route/v1/driving/'];
@@ -151,7 +152,39 @@ export async function itineraires(depart, dest, { f = fetch, reseau, depNom = 'I
     ];
     opts.push({ type: 'avion', etapes, heures: heuresDe(etapes), resume: `À pied jusqu'à l'aéroport ${av.a1.nom}, vol jusqu'à ${av.a2.nom}, puis à pied`, approx: !m1 || !m2 });
   }
-  return opts.sort((a, b) => a.heures - b.heures);
+  opts.sort((a, b) => a.heures - b.heures);
+  try {
+    const plan = planifier(depart, dest.pos);
+    if (plan && plan.etapes.some((e) => e.mode !== 'pied')) {
+      const R = reseau || await chargerReseau(f).catch(() => null);
+      const etapes = await realiserPlan(plan, depart, dest, { f, reseau: R, depNom });
+      const mots = { pied: 'à pied', train: 'train', bateau: 'bateau', avion: 'avion' };
+      const h = heuresDe(etapes), sig = (o) => o.etapes.map((e) => e.type).join('>');
+      // une option identique déjà proposée (même enchaînement, même durée) est retirée au profit de « le plus rapide »
+      for (let i = opts.length - 1; i >= 0; i--) if (sig(opts[i]) === etapes.map((e) => e.type).join('>') && Math.abs(opts[i].heures - h) / h < 0.03) opts.splice(i, 1);
+      opts.unshift({ type: 'rapide', etapes, heures: heuresDe(etapes), resume: plan.etapes.map((e) => (e.mode === 'pied' ? 'à pied' : `${mots[e.mode]} ${e.de.nom} → ${e.a.nom}`)).join(', ').replace(/^./, (c) => c.toUpperCase()) });
+    }
+  } catch { /* pas de combinaison possible */ }
+  return opts;
+}
+
+const nomPole = (n, depNom, dest) => (n.type === 'depart' ? depNom : n.type === 'arrivee' ? dest.nom : n.type === 'gare' ? `la gare ${n.nom}` : n.type === 'aeroport' ? `l'aéroport ${n.nom}` : `le port de ${n.nom}`);
+
+/** Transforme le plan estimé en vraies étapes (tracés à pied, voie ferrée, route maritime, arc de vol). */
+export async function realiserPlan(plan, depart, dest, { f = fetch, reseau, depNom = 'Ici' } = {}) {
+  const parts = await Promise.all(plan.etapes.map(async (e) => {
+    const de = e.de.type === 'depart' ? depart : e.de.pos, a = e.a.type === 'arrivee' ? dest.pos : e.a.pos;
+    const nDe = nomPole(e.de, depNom, dest), nA = nomPole(e.a, depNom, dest);
+    if (e.mode === 'pied') {
+      if (distanceKm(de, a) < 0.05) return [];
+      const r = await routeDetaillee(de, a, f);
+      return r ? etapesDepuis(r.parts, nDe, nA) : [etapeMarche(nDe, nA, [de, a])];
+    }
+    if (e.mode === 'train') return [etapeTrain(e.de.nom, e.a.nom, (await routeVoie(de, a, f)) || [de, a])];
+    if (e.mode === 'bateau') return [etapeBateau(e.de.nom, e.a.nom, reseau?.route(de, a)?.points || [de, a])];
+    return [etapeAvion(e.de.nom, e.a.nom, arcGrandCercle(de, a))];
+  }));
+  return parts.flat();
 }
 
 /** Meilleure paire d'aéroports (marche à vol d'oiseau × 1,3 à 5 km/h + vol à 800 km/h). Rien si c'est trop près. */

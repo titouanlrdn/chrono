@@ -67,7 +67,7 @@ test('itinéraires : à pied et en bateau quand les deux existent, bateau seul v
   // vers New York : pas d'itinéraire à pied, seulement le bateau
   const g = (u) => (/40\.7|-73\.9|-74\.0/.test(u) && u.indexOf('2.31,48.85') > -1 ? rep({ code: 'NoRoute', routes: [] }) : osrmEtapes([['walking', [[1, 1], [1.01, 1.01]]]]));
   const ny = await itineraires([48.85, 2.31], { nom: 'New York', pos: [40.758, -73.985] }, { f: g, reseau: reseauTest });
-  assert.deepEqual(ny.map((o) => o.type).sort(), ['avion', 'bateau']);
+  assert.deepEqual(ny.map((o) => o.type).filter((x) => x !== 'rapide').sort(), ['avion', 'bateau']);
   const bat = ny.find((o) => o.type === 'bateau');
   assert.ok(bat.etapes.some((e) => e.type === 'bateau'));
   assert.match(bat.resume, /New York/);
@@ -80,7 +80,7 @@ test('itinéraires : l\'avion est proposé en 3e option (aéroport le plus proch
   assert.ok(avion, 'option avion');
   assert.match(avion.resume, /Paris-(Orly|Charles-de-Gaulle).*New York-JFK|Paris-(Orly|Charles-de-Gaulle).*Newark/);
   assert.ok(avion.heures < 30, String(avion.heures));
-  assert.equal(ny[0].type, 'avion', 'le plus rapide en premier');
+  assert.equal(ny.filter((o) => o.type !== 'rapide')[0].type, 'avion', 'le plus rapide en premier');
   // trop près : pas d'avion
   const pres = await itineraires([48.85, 2.31], { nom: 'Versailles', pos: [48.80, 2.13] }, { f: () => osrmEtapes([['walking', [[48.85, 2.31], [48.80, 2.13]]]]), reseau: reseauTest });
   assert.ok(!pres.some((o) => o.type === 'avion'));
@@ -89,12 +89,22 @@ test('itinéraires : l\'avion est proposé en 3e option (aéroport le plus proch
 test('itinéraires : train proposé entre deux gares, sans traversée en ferry', async () => {
   const f = (u) => osrmEtapes([['driving', [[48.84, 2.37], [47, 4], [45.76, 4.86]]]]);
   const opts = await itineraires([48.85, 2.31], { nom: 'Lyon', pos: [45.76, 4.83] }, { f, reseau: reseauTest });
-  const train = opts.find((o) => o.type === 'train');
-  assert.ok(train, 'option train');
+  const train = opts.find((o) => o.type === 'train') || opts.find((o) => o.type === 'rapide');
+  assert.ok(train, 'option train (ou « le plus rapide » quand elle est identique)');
   assert.match(train.resume, /Paris-.*Lyon-Part-Dieu/);
   assert.ok(train.etapes.some((e) => e.type === 'train'));
   // vers la Corse : le trajet routier passe par un ferry, donc pas de train
   const g = (u) => (/routed-car/.test(u) ? osrmEtapes([['driving', [[48.84, 2.37], [43.3, 5.38]]], ['ferry', [[43.3, 5.38], [41.92, 8.74]]]]) : osrmEtapes([['walking', [[1, 1], [1.01, 1.01]]]]));
   const corse = await itineraires([48.85, 2.31], { nom: 'Ajaccio', pos: [41.92, 8.74] }, { f: g, reseau: reseauTest });
   assert.ok(!corse.some((o) => o.type === 'train'));
+});
+
+test('itinéraires : option « le plus rapide » qui combine les moyens de transport', async () => {
+  const f = () => osrmEtapes([['driving', [[48.84, 2.37], [47, 4], [45.76, 4.86]]]]);
+  const opts = await itineraires([48.85, 2.31], { nom: 'Cargèse', pos: [42.1322, 8.5963] }, { f, reseau: reseauTest });
+  const r = opts.find((o) => o.type === 'rapide');
+  assert.ok(r, 'option rapide');
+  assert.ok(r.etapes.some((e) => e.type === 'avion'));
+  assert.match(r.resume, /avion/i);
+  assert.equal(opts[0].type, 'rapide', 'en tête de liste');
 });

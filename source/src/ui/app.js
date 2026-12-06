@@ -8,7 +8,7 @@ import { REGLAGES_DEFAUT, esc } from '../defauts.js';
 import { rendreChrono, majChrono } from './ecran-chrono.js';
 import { rendreStats } from './ecran-stats.js';
 import { rendreBiblio } from './ecran-biblio.js';
-import { rendreVoyage, majVoyage, infosPartage } from './ecran-voyage.js';
+import { rendreVoyage, majVoyage, majAutres, infosPartage } from './ecran-voyage.js';
 import { creerPartage } from '../partage.js';
 import { rendreReglages } from './reglages.js';
 import { dialogueBloc, dialogueGardeFou, dialogueOuvert, dialoguePerdu } from './dialogues.js';
@@ -176,10 +176,14 @@ async function synchroPartage() {
     } else {
       const infos = infosPartage(ctx());
       if (infos) {
-        const cle = JSON.stringify([infos.nom, infos.trajet, infos.pos.map((x) => x.toFixed(3)), Math.round(infos.km24), infos.chemin?.reste?.length]);
-        if (cle !== dernierPartage.cle || Date.now() - dernierPartage.t > 30 * 60e3) {
-          await S.partage.publier(infos);
-          dernierPartage = { cle, t: Date.now(), retire: false };
+        const cle = JSON.stringify([infos.nom, infos.trajet, infos.pos.map((x) => x.toFixed(3)), Math.round(infos.km24), infos.chemin?.reste?.length, infos.travaille]);
+        const force = Date.now() - dernierPartage.t > 30 * 60e3;
+        if (cle !== dernierPartage.cle || force) {
+          // le trajet complet n'est renvoyé que s'il a changé (ou toutes les 30 min)
+          const sigT = infos.trajetActif ? `${infos.trajetActif.id}:${infos.trajetActif.etapes.length}:${infos.trajetActif.debutMin}` : '';
+          const envoi = sigT === dernierPartage.sigT && !force ? { ...infos, trajetActif: undefined } : infos;
+          await S.partage.publier(envoi);
+          dernierPartage = { cle, t: Date.now(), retire: false, sigT };
         }
       }
     }
@@ -197,6 +201,7 @@ function tic(t) {
     if (S.recu && (S.donnees.etat.enCours || S.donnees.etat.programme || S.donnees.etat.perdu) && S.onglet === 'chrono') { const z = racine.querySelector('#ecran'); if (z && !majChrono(z, ctx())) rendre(); verifierGardeFou(ctx()); }
     else if (S.recu && S.onglet === 'chrono' && jourMetier(Date.now()) !== S.dernierJour) rendre();
     if (S.recu && S.onglet === 'voyage' && (S.donnees.etat.enCours || S.donnees.etat.programme) && !dialogueOuvert()) { const z = racine.querySelector('#ecran'); if (z && !majVoyage(z, ctx())) rendre(); }
+    if (S.recu && S.onglet === 'voyage') majAutres();
     S.dernierJour = jourMetier(Date.now());
     if (Date.now() - dernierEnvoi > 60e3) { dernierEnvoi = Date.now(); synchroPartage(); }
   }
@@ -261,6 +266,7 @@ function lancerAvec(db, uid) {
     if (d.confirme && !d.reglages && !S.defautsEcrits) { S.defautsEcrits = true; S.store.appliquer([{ op: 'set', cle: 'reglages', valeur: REGLAGES_DEFAUT }]); }
     rendre();
     if (d.confirme && !S.premierPartage) { S.premierPartage = true; setTimeout(synchroPartage, 1500); }
+    else if (d.confirme) { clearTimeout(S.minuteurPartage); S.minuteurPartage = setTimeout(synchroPartage, 1200); }
   });
   requestAnimationFrame(tic);
 }

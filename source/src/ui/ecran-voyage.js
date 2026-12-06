@@ -3,6 +3,7 @@ import { esc } from '../defauts.js';
 import { segmentsParJour, formatDuree } from '../temps.js';
 import { travailRestantMin } from '../programme.js';
 import { decoder, couper, etatTrajet, minutesTravaillees, trajetActif, debutProchainTrajet, etapeMarche, mettreANiveauObligatoire, minutesDepuis, bornesEtape, minutesAuPoint, densifier, tronquer, encoder, simplifier, kmParType, VOYAGE_OBLIGATOIRE } from '../voyage.js';
+import { compacterTrajet, etatAutre } from '../partage.js';
 import { construireVoyageObligatoire, chercherLieux, lieuProche, itineraires } from '../routage.js';
 
 // Petit bonhomme rouge façon figurine, vu de trois quarts du dessus (lumière en haut à gauche).
@@ -291,29 +292,81 @@ export function infosPartage(ctx) {
     return tr.etapes.flatMap((x, i) => { const k = bornesEtape(tr, i, e); return k > 0 ? couper(decoder(x.poly), k)[0] : []; });
   }).filter((p) => p.length > 1).map((p) => encoder(simplifier(p, 0.5)));
   const reste = et.arrive ? '' : encoder(simplifier(t.etapes.flatMap((x, i) => { const k = bornesEtape(t, i, et); return i < et.etape ? [] : couper(decoder(x.poly), k)[1]; }), 0.5));
-  return { chemin: { fait, reste }, nom: nomPerso(ctx), trajet: t.nom, pos: et.pos, pct: et.pct, km24: kmEntre(ctx.voyages, total - r, total),
+  const pz = ctx.programme?.pauses?.at(-1);
+  const travaille = !!ctx.enCours || (!!ctx.programme && !(pz && pz.a == null) && travailRestantMin(ctx.programme, ctx.maintenant) > 0);
+  return { travaille, minTotal: Math.round(total * 1000) / 1000, trajetActif: compacterTrajet(t), chemin: { fait, reste }, nom: nomPerso(ctx), trajet: t.nom, pos: et.pos, pct: et.pct, km24: kmEntre(ctx.voyages, total - r, total),
     etape: et.arrive ? `Arrivé : ${t.arrivee?.nom || ''}` : libelleEtape(t.etapes[et.etape]) };
 }
 
 function chargerAutres(ctx) {
-  if (!ctx.partage || Date.now() - V.autresT < 60e3) return;
+  if (!ctx.partage) return;
+  // mises à jour en direct : un autre commence ou arrête de travailler, change de destination…
+  if (!V.abonne) {
+    V.abonne = true;
+    try {
+      ctx.partage.abonner((p) => {
+        const n = p.new, id = n?.user_id || p.old?.user_id;
+        if (p.eventType === 'DELETE' || !n) V.autres = V.autres.filter((a) => a.user_id !== id);
+        else { const i = V.autres.findIndex((a) => a.user_id === id); const fus = i >= 0 ? { ...V.autres[i], ...n } : n; if (i >= 0) V.autres[i] = fus; else V.autres.push(fus); }
+        dessinerAutres();
+        const z = document.querySelector('#v-autres'); if (z) z.innerHTML = listeAutres();
+      });
+    } catch { /* pas de direct : on relit toutes les minutes */ }
+  }
+  if (Date.now() - V.autresT < 60e3) return;
   V.autresT = Date.now();
   ctx.partage.lire().then((l) => { V.autres = l; dessinerAutres(); const z = document.querySelector('#v-autres'); if (z) z.innerHTML = listeAutres(); }).catch(() => {});
 }
+
+/** Icône d'un autre voyageur selon son moyen de transport, animée s'il travaille. */
+function iconeAutre(a, et) {
+  const mode = et?.enTrain ? 'train' : et?.enVol ? 'avion' : et?.enMer ? 'mer' : 'pied';
+  const avance = a.travaille && et && !et.arrive;
+  const cle = `${mode}:${avance}:${a.gauche}`;
+  if (a._cle === cle) return null;
+  a._cle = cle;
+  const html = bleuir(mode === 'train' ? TRAIN : mode === 'avion' ? AVION : mode === 'mer' ? BATEAU : BONHOMME(et?.arrive ? 'accueil' : 'marche'));
+  const cls = `perso autre ${avance ? 'avance' : ''} ${a.gauche ? 'gauche' : ''} ${{ train: 'rail', avion: 'air', mer: 'mer', pied: '' }[mode]}`;
+  const taille = { train: [[60, 43], [30, 38]], avion: [[56, 46], [28, 40]], mer: [[54, 49], [27, 41]], pied: [[40, 48], [20, 41]] }[mode];
+  return L.divIcon({ className: cls, html, iconSize: taille[0], iconAnchor: taille[1] });
+}
+
 function dessinerAutres() {
   if (!V.carte) return;
   V.autresCouche?.remove();
+  const now = Date.now();
   const traits = V.autres.flatMap((a) => [
     ...(a.chemin?.fait || []).map((f) => L.polyline(densifier(decoder(f)), { color: '#3b6fd8', weight: 3, opacity: 0.75, interactive: false })),
     ...(a.chemin?.reste ? [L.polyline(densifier(decoder(a.chemin.reste)), { color: '#3b6fd8', weight: 2.5, opacity: 0.6, dashArray: '5 7', interactive: false })] : []),
   ]);
-  V.autresCouche = L.layerGroup([...traits, ...V.autres.filter((a) => Array.isArray(a.pos)).map((a) => L.marker(a.pos, {
-    icon: L.divIcon({ className: 'perso autre', html: bleuir(BONHOMME('marche')), iconSize: [40, 48], iconAnchor: [20, 41] }), zIndexOffset: 500, keyboard: false,
-  }).bindTooltip(esc(a.nom), { permanent: true, direction: 'top', offset: [0, -40], className: 'nom-autre' }))]).addTo(V.carte);
+  const marqueurs = V.autres.filter((a) => Array.isArray(a.pos)).map((a) => {
+    const et = etatAutre(a, now);
+    a._cle = null;
+    a.marqueur = L.marker(et?.pos || a.pos, { icon: iconeAutre(a, et), zIndexOffset: 500, keyboard: false })
+      .bindTooltip(esc(a.nom) + (a.travaille ? ' · au travail' : ''), { permanent: true, direction: 'top', offset: [0, -40], className: `nom-autre ${a.travaille ? 'actif' : ''}` });
+    return a.marqueur;
+  });
+  V.autresCouche = L.layerGroup([...traits, ...marqueurs]).addTo(V.carte);
+}
+
+/** Chaque seconde : les autres avancent en direct sur la carte. */
+export function majAutres() {
+  if (!V.carte || !V.autres.length) return;
+  const now = Date.now();
+  for (const a of V.autres) {
+    if (!a.marqueur) continue;
+    const et = etatAutre(a, now);
+    if (!et) continue;
+    const prev = a.marqueur.getLatLng();
+    if (Math.abs(prev.lng - et.pos[1]) > 1e-7) a.gauche = et.pos[1] < prev.lng;
+    a.marqueur.setLatLng(et.pos);
+    const ic = iconeAutre(a, et);
+    if (ic) a.marqueur.setIcon(ic);
+  }
 }
 function listeAutres() {
   if (!V.autres.length) return '<p class="h" style="font-size:13px">Personne d\'autre en route pour l\'instant.</p>';
-  return `<ol class="autres-v">${[...V.autres].sort((a, b) => (b.pct || 0) - (a.pct || 0)).map((a) => `<li><b>${esc(a.nom)}</b><span class="h">${esc(a.etape || a.trajet || '')}</span><span class="num">${(a.pct || 0).toFixed(1).replace('.', ',')} %${a.km_24h ? ` · ${Math.round(a.km_24h)} km en 24 h` : ''}</span></li>`).join('')}</ol>`;
+  return `<ol class="autres-v">${[...V.autres].sort((a, b) => (b.pct || 0) - (a.pct || 0)).map((a) => `<li><b>${esc(a.nom)}${a.travaille ? ' <span class="point-actif" title="Au travail"></span>' : ''}</b><span class="h">${esc(a.etape || a.trajet || '')}</span><span class="num">${(a.pct || 0).toFixed(1).replace('.', ',')} %${a.km_24h ? ` · ${Math.round(a.km_24h)} km en 24 h` : ''}</span></li>`).join('')}</ol>`;
 }
 
 export function rendreVoyage(zone, ctx) {
@@ -360,7 +413,7 @@ export function rendreVoyage(zone, ctx) {
   const passes = (voyages.trajets || []).slice(0, -1);
   const ouvert = et.arrive || V.formOuvert;
   const optionsHtml = V.options ? (V.options.length ? V.options.map((o, i) => `<div class="option-v" data-i="${i}">
-        <div><b>${{ pied: 'Itinéraire à pied', avion: 'Itinéraire en avion', train: 'Itinéraire en train', bateau: 'Itinéraire avec bateau' }[o.type]}</b><span class="h">${esc(o.resume)}</span>
+        <div><b>${{ rapide: 'Le plus rapide (combiné)', pied: 'Itinéraire à pied', avion: 'Itinéraire en avion', train: 'Itinéraire en train', bateau: 'Itinéraire avec bateau' }[o.type]}</b><span class="h">${esc(o.resume)}</span>
         <span class="h">${km(o.etapes.reduce((x, e) => x + e.km, 0))} · <b>${formatDuree(o.heures * 60)} de travail</b></span></div>
         <button data-choix="${i}" class="${i === 0 ? 'actif' : ''}">Choisir</button></div>`).join('') : '<p class="h">Aucun itinéraire trouvé vers ce lieu.</p>') : '';
   const suite = `<div class="cf ${et.arrive ? 'arrive-v' : ''} dest-v">
@@ -458,7 +511,7 @@ function dessinerApercu() {
   V.apercu?.remove(); V.apercu = null; V.apercuDe = V.options;
   if (!V.options?.length) return;
   const couches = [];
-  V.options.forEach((o) => o.etapes.forEach((e) => couches.push(L.polyline(densifier(decoder(e.poly)), { color: { pied: '#7048e8', avion: '#1098ad', train: '#e67700', bateau: '#c2255c' }[o.type], weight: 4, opacity: 0.85, dashArray: e.type === 'bateau' ? '2 8' : e.type === 'avion' ? '10 8' : null, interactive: false }))));
+  V.options.forEach((o) => o.etapes.forEach((e) => couches.push(L.polyline(densifier(decoder(e.poly)), { color: o.type === 'rapide' ? ({ train: '#e67700', avion: '#1098ad', bateau: '#1f4fa8' }[e.type] || '#2f9e44') : { pied: '#7048e8', avion: '#1098ad', train: '#e67700', bateau: '#c2255c' }[o.type], weight: 4, opacity: 0.85, dashArray: e.type === 'bateau' ? '2 8' : e.type === 'avion' ? '10 8' : null, interactive: false }))));
   V.apercu = L.layerGroup(couches).addTo(V.carte);
   V.carte.fitBounds(L.latLngBounds(V.options.flatMap((o) => o.etapes.flatMap((e) => decoder(e.poly)))), { padding: [24, 24] });
 }
