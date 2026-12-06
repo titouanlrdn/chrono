@@ -326,3 +326,7 @@ body.fond-biblio .onglets button.actif{color:#fff}
 .autres-v li{display:grid;grid-template-columns:1fr auto;column-gap:10px;font-size:14px;padding:6px 0;border-bottom:1px solid var(--line)}
 .autres-v li .h{grid-column:1;font-size:12px}
 .autres-v li .num{grid-column:2;grid-row:1 / span 2;align-self:center;color:var(--muted);font-variant-numeric:tabular-nums;font-size:13px}
+.leaflet-tooltip.info-chemin,.info-chemin .leaflet-popup-content{font-size:13px;line-height:1.45}
+.leaflet-tooltip.info-chemin{white-space:normal;width:230px}
+.info-chemin .h{color:#6b645c;font-size:12px}
+.info-chemin .leaflet-popup-content{margin:10px 14px}

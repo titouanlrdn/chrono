@@ -71,3 +71,15 @@ test('terminer : écrit les blocs faits et efface le programme', () => {
   assert.deepEqual(r.ecritures.at(-1), { op: 'set', cle: 'etat', valeur: { enCours: null } });
   assert.equal(r.etat.programme, undefined);
 });
+
+import { travailRestantMin } from '../src/programme.js';
+test('travail restant dans le minuteur : seulement les étapes de matière', () => {
+  const prog = { id: 'p', debut: 0, pauses: [], etapes: [{ type: 'matiere', matiereId: 'a', min: 50 }, { type: 'pause', min: 10 }, { type: 'matiere', matiereId: 'b', min: 40 }] };
+  assert.equal(travailRestantMin(prog, 0), 90);
+  assert.equal(travailRestantMin(prog, 20 * 60e3), 70);
+  assert.equal(travailRestantMin(prog, 55 * 60e3), 40);
+  assert.equal(travailRestantMin(prog, 200 * 60e3), 0);
+  // en pause manuelle : le reste ne bouge pas
+  const pz = { ...prog, pauses: [{ de: 20 * 60e3, a: null }] };
+  assert.equal(travailRestantMin(pz, 80 * 60e3), 70);
+});

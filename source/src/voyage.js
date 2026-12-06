@@ -81,10 +81,7 @@ function pointA(points, km) {
       const t = s ? (km - d) / s : 0, [a, b] = [points[i - 1], points[i]];
       if (t >= 1) return b;
       if (t <= 0) return a;
-      // interpolation en projection Mercator : le point reste sur le segment tel que la carte le dessine
-      const y = (la) => Math.log(Math.tan(Math.PI / 4 + (la * Math.PI) / 360));
-      const ya = y(a[0]) + t * (y(b[0]) - y(a[0]));
-      return [(Math.atan(Math.exp(ya)) * 360) / Math.PI - 90, a[1] + t * (b[1] - a[1])];
+      return [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];
     }
     d += s;
   }
@@ -184,4 +181,37 @@ export function minutesDepuis(segments, depuis, jusqua) {
 export function bornesEtape(t, i, et) {
   if (et.arrive || i < et.etape) return t.etapes[i].km;
   return i === et.etape ? et.fractionEtape * t.etapes[i].km : 0;
+}
+
+/** Point du trajet le plus proche de `p` : minutes de travail depuis le début du trajet, étape, distance au tracé. */
+export function minutesAuPoint(t, p) {
+  const kx = 111.32 * Math.cos((p[0] * Math.PI) / 180), ky = 110.57;
+  let best = { d2: Infinity }, cumul = 0;
+  t.etapes.forEach((e, i) => {
+    const pts = decoder(e.poly);
+    let km = 0;
+    for (let j = 0; j < Math.max(1, pts.length - 1); j++) {
+      const a = pts[j], b = pts[j + 1] || pts[j];
+      const ax = (a[1] - p[1]) * kx, ay = (a[0] - p[0]) * ky, bx = (b[1] - p[1]) * kx, by = (b[0] - p[0]) * ky;
+      const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;
+      const u = L2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L2)) : 0;
+      const qx = ax + u * dx, qy = ay + u * dy, d2 = qx * qx + qy * qy;
+      const seg = distanceKm(a, b);
+      if (d2 < best.d2) best = { d2, etape: i, minutes: cumul + (e.km ? ((km + u * seg) / e.km) * e.dureeMin : 0) };
+      km += seg;
+    }
+    cumul += e.dureeMin;
+  });
+  return { etape: best.etape, minutes: best.minutes, distKm: Math.sqrt(best.d2) };
+}
+
+/** Ajoute des points tous les `pasKm` : un long segment se dessine alors exactement là où le personnage passe. */
+export function densifier(pts, pasKm = 2) {
+  const out = [pts[0]];
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], n = Math.ceil(distanceKm(a, b) / pasKm);
+    for (let k = 1; k < n; k++) out.push([a[0] + (k / n) * (b[0] - a[0]), a[1] + (k / n) * (b[1] - a[1])]);
+    out.push(b);
+  }
+  return out;
 }

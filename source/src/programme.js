@@ -96,3 +96,15 @@ export function terminerProgramme(etat, now) {
   const blocs = blocsProgramme(etat.programme, now);
   return { etat: { enCours: null }, ecritures: [...blocs.map((b) => ({ op: 'set', cle: 'b_' + b.id, valeur: b })), etatEcrit({ enCours: null })] };
 }
+
+/** Minutes de travail (étapes de matière) qu'il reste à faire dans le programme. */
+export function travailRestantMin(prog, now) {
+  const eff = tempsEffectif(prog, now);
+  let s = 0, reste = 0;
+  for (const e of prog.etapes) {
+    const f = s + e.min * MIN;
+    if (e.type === 'matiere') reste += Math.max(0, f - Math.max(s, eff));
+    s = f;
+  }
+  return reste / MIN;
+}

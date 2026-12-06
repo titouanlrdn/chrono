@@ -1,7 +1,8 @@
 import L from 'leaflet';
 import { esc } from '../defauts.js';
 import { segmentsParJour, formatDuree } from '../temps.js';
-import { decoder, couper, etatTrajet, minutesTravaillees, trajetActif, debutProchainTrajet, etapeMarche, mettreANiveauObligatoire, minutesDepuis, bornesEtape, VOYAGE_OBLIGATOIRE } from '../voyage.js';
+import { travailRestantMin } from '../programme.js';
+import { decoder, couper, etatTrajet, minutesTravaillees, trajetActif, debutProchainTrajet, etapeMarche, mettreANiveauObligatoire, minutesDepuis, bornesEtape, minutesAuPoint, densifier, VOYAGE_OBLIGATOIRE } from '../voyage.js';
 import { construireVoyageObligatoire, routeAPied, chercherLieux, lieuProche } from '../routage.js';
 
 // Petit bonhomme rouge façon figurine, vu de trois quarts du dessus (lumière en haut à gauche).
@@ -78,7 +79,7 @@ function dessinerTrajet(t) {
   V.signature = sig;
   V.route?.remove();
   V.route = L.layerGroup().addTo(V.carte);
-  V.etapes = t.etapes.map((e) => decoder(e.poly));
+  V.etapes = t.etapes.map((e) => densifier(decoder(e.poly)));
   t.etapes.forEach((e, i) => {
     L.polyline(V.etapes[i], e.type === 'bateau'
       ? { color: '#1f4fa8', weight: 3, opacity: 0.7, dashArray: '2 8', lineCap: 'round' }
@@ -94,7 +95,33 @@ function dessinerTrajet(t) {
     L.circleMarker(p, { radius: i === 0 || i === points.length - 1 ? 6 : 4.5, color: '#1c1917', weight: 2, fillColor: i === points.length - 1 ? '#3fa34d' : '#fbf9f4', fillOpacity: 1 })
       .bindTooltip(etapes[i]).addTo(V.route);
   });
+  // zone large et invisible pour survoler ou toucher le chemin
+  t.etapes.forEach((e, i) => {
+    const zone = L.polyline(V.etapes[i], { color: '#000', weight: 22, opacity: 0, lineCap: 'round' }).addTo(V.route);
+    zone.bindTooltip('', { sticky: true, direction: 'top', offset: [0, -10], className: 'info-chemin' });
+    zone.on('mousemove', (ev) => zone.setTooltipContent(texteAuPoint([ev.latlng.lat, ev.latlng.lng])));
+    zone.on('click', (ev) => { L.popup({ offset: [0, -4], className: 'info-chemin' }).setLatLng(ev.latlng).setContent(texteAuPoint([ev.latlng.lat, ev.latlng.lng])).openOn(V.carte); });
+  });
   V.cadre = false;
+}
+
+/** « À 12 h 30 de travail d'ici » pour un point du chemin. */
+function texteAuPoint(p) {
+  const { ctx, t, et } = V;
+  if (!ctx || !t) return '';
+  const r = minutesAuPoint(t, p);
+  const e = t.etapes[r.etape];
+  const diff = r.minutes - et.minFaites;
+  const ou = `<span class="h">${esc(libelleEtape(e))}</span>`;
+  if (diff <= 1) return `<b>Déjà passé</b><br>il y a ${formatDuree(-diff)} de travail<br>${ou}`;
+  const dKm = etatTrajet(t, t.debutMin + r.minutes).kmFaits - et.kmFaits;
+  const parJour = minutesDepuis(segs(ctx), ctx.maintenant - 7 * 86400e3, ctx.maintenant) / 7;
+  let quand = '';
+  if (parJour >= 10) {
+    const d = new Date(ctx.maintenant + (diff / parJour) * 86400e3);
+    quand = `<br><span class="h">À ton rythme des 7 derniers jours : vers le ${d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</span>`;
+  }
+  return `<b>Dans ${formatDuree(diff)} de travail</b><br>${km(dKm)} d'ici${quand}<br>${ou}`;
 }
 
 function placerPerso(t, et, ctx) {
@@ -107,9 +134,24 @@ function placerPerso(t, et, ctx) {
     const kA = bornesEtape(t, i, etA), kB = bornesEtape(t, i, et);
     if (kB <= 0 && i > et.etape) return;
     const ancien = couper(pts, kA)[0];
-    if (kA > 0) couches.push(L.polyline(ancien, { color: t.etapes[i].type === 'bateau' ? '#1f4fa8' : '#1c1917', weight: 4.5, opacity: 0.9 }));
-    if (kB > kA) couches.push(L.polyline(couper(couper(pts, kB)[0], kA)[1], { color: '#e0213a', weight: 5.5, opacity: 0.95 }));
+    if (kA > 0) couches.push(L.polyline(ancien, { color: t.etapes[i].type === 'bateau' ? '#1f4fa8' : '#1c1917', weight: 4.5, opacity: 0.9, interactive: false }));
+    if (kB > kA) couches.push(L.polyline(couper(couper(pts, kB)[0], kA)[1], { color: '#e0213a', weight: 5.5, opacity: 0.95, interactive: false }));
   });
+  // en vert : où il sera à la fin du minuteur en cours
+  const resteProg = ctx.programme ? travailRestantMin(ctx.programme, ctx.maintenant) : 0;
+  V.minuteur?.remove(); V.minuteur = null;
+  if (resteProg > 0 && !et.arrive) {
+    const etF = etatTrajet(t, et.minFaites + t.debutMin + resteProg);
+    const vert = [];
+    V.etapes.forEach((pts, i) => {
+      const kA = bornesEtape(t, i, et), kB = bornesEtape(t, i, etF);
+      if (kB > kA) vert.push(L.polyline(couper(couper(pts, kB)[0], kA)[1], { color: '#2f9e44', weight: 6, opacity: 0.9, interactive: false }));
+    });
+    vert.push(L.circleMarker(etF.pos, { radius: 7, color: '#fff', weight: 2.5, fillColor: '#2f9e44', fillOpacity: 1 })
+      .bindTooltip(`Fin du minuteur : +${km(etF.kmFaits - et.kmFaits)}`, { direction: 'top', offset: [0, -6] }));
+    V.minuteur = L.layerGroup(vert).addTo(V.carte);
+  }
+  V.ctx = ctx; V.t = t; V.et = et;
   V.fait = L.layerGroup(couches).addTo(V.carte);
   const html = et.enMer ? BATEAU : BONHOMME(et.arrive || et.immobile ? 'accueil' : 'marche');
   const pz = ctx.programme?.pauses?.at(-1);
@@ -157,6 +199,7 @@ function chiffres(t, et, ctx) {
   const r = recentes(ctx);
   const kmR = et.kmFaits - etatTrajet(t, et.minFaites + t.debutMin - r).kmFaits;
   return {
+    '#v-prog': (() => { const rp = ctx.programme ? travailRestantMin(ctx.programme, ctx.maintenant) : 0; if (!(rp > 0) || et.arrive) return ''; const f = etatTrajet(t, et.minFaites + t.debutMin + rp); return `À la fin du minuteur : +${km(f.kmFaits - et.kmFaits)} (${formatDuree(rp)} de travail)`; })(),
     '#v-24h': r > 0 ? `${km(kmR)} sur les dernières 24 h (${formatDuree(r)} de travail)` : 'Rien sur les dernières 24 h',
     '#v-lieu': texteLieu(t, et),
     '#v-pct': `${et.pct.toFixed(1).replace('.', ',')} %`,
@@ -173,6 +216,7 @@ export function majVoyage(zone, ctx) {
   const et = etatTrajet(t, minutesTotal(ctx));
   if (et.arrive !== (zone.dataset.arrive === '1')) return false;
   for (const [sel, txt] of Object.entries(chiffres(t, et, ctx))) { const n = zone.querySelector(sel); if (n && n.textContent !== txt) n.textContent = txt; }
+  const lp = zone.querySelector('#v-prog-l'); if (lp) lp.hidden = !zone.querySelector('#v-prog').textContent;
   zone.querySelector('#v-barre').innerHTML = barre(t, et);
   placerPerso(t, et, ctx);
   return true;
@@ -276,6 +320,8 @@ export function rendreVoyage(zone, ctx) {
       <div class="barre-v" id="v-barre">${barre(t, et)}</div>
       <div class="ligne-v"><b id="v-pct">${ch['#v-pct']}</b><span id="v-km">${ch['#v-km']}</span><span id="v-reste">${ch['#v-reste']}</span></div>
       <div class="ligne-v"><span class="rouge-v"></span><span id="v-24h">${ch['#v-24h']}</span></div>
+      <div class="ligne-v" id="v-prog-l" ${ch['#v-prog'] ? '' : 'hidden'}><span class="rouge-v" style="background:#2f9e44"></span><span id="v-prog">${ch['#v-prog']}</span></div>
+      <p class="h" style="font-size:12px;margin:6px 0 0">Touche le chemin (ou passe la souris dessus) pour savoir dans combien de temps tu y seras.</p>
       ${t.approx ? '<p class="h" style="font-size:12px;margin:8px 0 0">Tracé approximatif (calcul à pied indisponible). <button class="petit" id="v-recalc">Recalculer</button></p>' : ''}
     </div>
     <div class="outils-v"><button id="v-suivre" class="${V.suivre ? 'actif' : ''}">Suivre ${esc(nomPerso(ctx))}</button><button id="v-tout">Tout le trajet</button></div>

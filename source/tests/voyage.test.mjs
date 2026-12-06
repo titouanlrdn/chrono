@@ -137,3 +137,25 @@ test('bornes d\'une étape entre deux états : km de début et de fin sur cette 
   assert.equal(Math.round(bornesEtape(t, 1, a)), 0);
   assert.equal(Math.round(bornesEtape(t, 1, b)), Math.round(t.etapes[1].km / 2));
 });
+
+import { minutesAuPoint } from '../src/voyage.js';
+test('toucher le chemin : minutes de travail depuis le début du trajet jusqu\'à ce point', () => {
+  const t = { id: 't', debutMin: 0, etapes: [etapeMarche('A', 'B', [[45, 2], [46, 2]]), etapeBateau('B', 'C', [[46, 2], [46, 4]], 600)] };
+  const m1 = t.etapes[0].dureeMin;
+  const r = minutesAuPoint(t, [45.5, 2.01]);
+  assert.equal(r.etape, 0);
+  assert.ok(Math.abs(r.minutes - m1 / 2) < 5, String(r.minutes));
+  assert.ok(r.distKm < 1);
+  const mer = minutesAuPoint(t, [46.02, 3]);
+  assert.equal(mer.etape, 1);
+  assert.ok(Math.abs(mer.minutes - (m1 + 300)) < 10, String(mer.minutes));
+});
+
+import { densifier } from '../src/voyage.js';
+test('densifier : même tracé, points tous les 2 km au plus', () => {
+  const d = densifier([[45, 2], [46, 2]]);
+  assert.deepEqual(d[0], [45, 2]);
+  assert.deepEqual(d.at(-1), [46, 2]);
+  assert.ok(d.length >= 56);
+  assert.ok(Math.abs(longueurKm(d) - longueurKm([[45, 2], [46, 2]])) < 1e-6);
+});
