@@ -11,7 +11,7 @@ export const DEFS = `<defs>
   <linearGradient id="bh-or" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff1b8"/><stop offset=".5" stop-color="#f2b705"/><stop offset="1" stop-color="#a86b00"/></linearGradient>
   <radialGradient id="bh-ombre"><stop offset="0" stop-color="#000" stop-opacity=".45"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs>`;
 
-const ROUGES = ['7d0616', '8a0618', '8a0a1c', '8d0719', '8f0a1d', '930b1f', '9c0c20', 'a10e23', 'c4142d', 'd41a33', 'd51b34', 'd81d36', 'df1d37', 'e0213a', 'e0263e', 'ff5b6d', 'ff5d6e', 'ff7a88', 'ff8f9b', 'ffb3bb', 'b8112a'];
+const ROUGES = ['7d0616', '8a0618', '8a0a1c', '8d0719', '8f0a1d', '930b1f', '9c0c20', 'a10e23', 'c4142d', 'd41a33', 'd51b34', 'd81d36', 'df1d37', 'e0213a', 'e0263e', 'ff5b6d', 'ff5d6e', 'ff7a88', 'ff8f9b', 'ffb3bb', 'b8112a', '7a0a1a'];
 /** Même figure en bleu (pour les autres) : seul le bonhomme change de couleur, pas ses cosmétiques. */
 export const bleuir = (svg) => svg.replace(/bh-/g, 'bb-').replace(new RegExp(`#(${ROUGES.join('|')})`, 'g'), (_, h) => `#${h.slice(4)}${h.slice(2, 4)}${h.slice(0, 2)}`);
 
@@ -53,12 +53,14 @@ function traits(look) {
 // Cheveux : couleurs repères #4a2a12 (base), #6b3d1c (moyen), #8a5428 (reflet), remplacées par la couleur choisie.
 function cheveuxArriere(id) {
   if (id === 'longs') return `<path d="M13.6 13 Q12.4 26 14.6 32 Q24 34.5 33.4 32 Q35.6 26 34.4 13 Z" fill="#4a2a12"/><path d="M16 22 Q16.4 28 17.4 31 M31.6 22 Q31.4 28 30.6 31" stroke="#6b3d1c" stroke-width=".7" fill="none"/>`;
+  if (id === 'longsboucles') return [[13.4, 15], [12.8, 19.6], [13.4, 24.2], [14.6, 28.6], [17.6, 31.4], [21.4, 32.4], [26.6, 32.4], [30.4, 31.4], [33.4, 28.6], [34.6, 24.2], [35.2, 19.6], [34.6, 15]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.1" fill="#4a2a12"/><circle cx="${x - 0.8}" cy="${y - 0.9}" r="1.1" fill="#6b3d1c"/>`).join('');
   if (id === 'queue') return `<path d="M31 9 Q40 12 37.6 24 Q36.4 30 34 31 Q35 24 33.6 18 Z" fill="#4a2a12"/><path d="M34.4 14 Q37.6 18 36 26" stroke="#6b3d1c" stroke-width=".7" fill="none"/>`;
   if (id === 'nattes') return [14.4, 33.6].map((x) => [0, 1, 2, 3].map((k) => `<ellipse cx="${x + (x < 24 ? -0.3 : 0.3) * k}" cy="${21 + k * 3}" rx="2" ry="1.9" fill="${k % 2 ? '#6b3d1c' : '#4a2a12'}"/>`).join('') + `<circle cx="${x + (x < 24 ? -1.2 : 1.2)}" cy="33.4" r="1" fill="#f28cb1"/>`).join('');
   return '';
 }
 function cheveux(id) {
   const frange = `<path d="M14.2 13 Q14 4.5 24 4.6 Q34 4.5 33.8 13 Q30.5 8.6 24 9.2 Q17.5 8.6 14.2 13 Z" fill="#4a2a12"/><path d="M18 6.8 Q22 5.6 26 6.4" stroke="#6b3d1c" stroke-width=".7" fill="none"/>`;
+  if (id === 'longsboucles') return [[15.2, 11.5], [16.6, 7.6], [19.6, 5.2], [23.4, 4.3], [27.4, 4.8], [30.6, 7], [32.6, 10.6], [21.5, 7.8], [26, 7.4], [14.2, 15.6], [33.8, 15.6]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.6" fill="#4a2a12"/><circle cx="${x - 0.7}" cy="${y - 0.8}" r=".9" fill="#6b3d1c"/>`).join('');
   if (id === 'longs') return `${frange}<path d="M14.2 12.6 Q13.2 18 14.4 23.4 L16.4 22 Q15.6 17 16.6 11.6 Z M33.8 12.6 Q34.8 18 33.6 23.4 L31.6 22 Q32.4 17 31.4 11.6 Z" fill="#4a2a12"/>`;
   if (id === 'queue') return `${frange}<circle cx="32.6" cy="10.4" r="1.2" fill="#f28cb1"/>`;
   if (id === 'chignon') return `<circle cx="24" cy="3.4" r="4.2" fill="#4a2a12"/><path d="M21.4 2.4 Q24 0.6 26.6 2.4" stroke="#6b3d1c" stroke-width=".7" fill="none"/>${frange}`;
@@ -83,12 +85,16 @@ function lunettes(id) {
   return '';
 }
 /** La tête seule, avec ses cosmétiques (sert aussi pour les poses et le bateau). */
-export function tete(look) {
-  return `${cheveuxArriere(a(look, 'cheveux'))}${a(look, 'oreilles') ? `<ellipse cx="13.6" cy="15.6" rx="2" ry="3" fill="#c4142d"/><ellipse cx="34.4" cy="15.6" rx="2" ry="3" fill="#9c0c20"/>` : ''}
+export function tete(look, { sansArriere = false } = {}) {
+  const voile = a(look, 'tete') === 'voile';
+  return `${!sansArriere && !voile ? cheveuxArriere(a(look, 'cheveux')) : ''}${!sansArriere && voile ? voileArriere() : ''}${a(look, 'oreilles') && !voile ? `<ellipse cx="13.6" cy="15.6" rx="2" ry="3" fill="#c4142d"/><ellipse cx="34.4" cy="15.6" rx="2" ry="3" fill="#9c0c20"/>` : ''}
     <circle cx="24" cy="15" r="10" fill="url(#bh-tete)"/>
     <ellipse cx="20.5" cy="10" rx="3.6" ry="2.2" fill="#fff" opacity=".55" transform="rotate(-25 20.5 10)"/>
-    ${cheveux(a(look, 'cheveux'))}${traits(look)}${bijoux(look)}${lunettes(a(look, 'visage'))}${chapeau(a(look, 'tete'))}`;
+    ${voile ? voileAvant() : cheveux(a(look, 'cheveux'))}${traits(look)}${voile ? '' : bijoux(look)}${voile && a(look, 'cils') ? bijoux({ cils: 1 }) : ''}${voile && a(look, 'levres') ? bijoux({ levres: 1 }) : ''}${lunettes(a(look, 'visage'))}${voile ? '' : chapeau(a(look, 'tete'))}`;
 }
+/** Voile : couvre les cheveux, le cou et les épaules, le visage reste dégagé. */
+const voileArriere = () => `<path d="M12.6 16 Q12 30 16 34 Q24 36.4 32 34 Q36 30 35.4 16 Z" fill="#b88a9c"/>`;
+const voileAvant = () => `<path fill-rule="evenodd" d="M24 3.4 Q35.4 3.4 35.4 15.6 Q35.4 24 31.6 28.4 Q28 31.6 24 31.6 Q20 31.6 16.4 28.4 Q12.6 24 12.6 15.6 Q12.6 3.4 24 3.4 Z M24 10.8 Q17.4 10.8 17.4 17.6 Q17.4 24.6 24 24.6 Q30.6 24.6 30.6 17.6 Q30.6 10.8 24 10.8 Z" fill="#c99aac"/><path d="M17.6 12 Q24 8.8 30.4 12" stroke="#e2bcc9" stroke-width=".9" fill="none"/><path d="M15 26 Q24 33 33 26" stroke="#a87a8c" stroke-width=".7" fill="none"/><ellipse cx="18" cy="7.6" rx="3" ry="1.6" fill="#fff" opacity=".28" transform="rotate(-25 18 7.6)"/>`;
 
 // ——— Corps ———
 const jambe = (cls, hx, hy, fx, fy, fond, look) => {
@@ -158,6 +164,7 @@ export function bonhomme(look, pose = 'marche') {
   return `<svg class="bh ${pose}" viewBox="0 0 48 58" width="40" height="48" aria-hidden="true">${DEFS}
   <ellipse cx="24" cy="50" rx="14" ry="5.5" fill="url(#bh-ombre)"/>
   <g class="corps-bh">
+    ${a(look, 'tete') === 'voile' ? voileArriere() : cheveuxArriere(a(look, 'cheveux'))}
     ${dosArriere(a(look, 'dos'))}
     ${bras('bras bd', 30.5, 27, 34, 37, true, look)}
     ${jambe('jambe jd', 27, 38, 28.5, 47, true, look)}
@@ -167,7 +174,7 @@ export function bonhomme(look, pose = 'marche') {
     ${cou(a(look, 'cou'))}
     ${bras('bras bg', ...pBras, false, look)}
     <ellipse cx="24" cy="24.6" rx="5" ry="2.3" fill="#7d0616" opacity=".35"/>
-    ${tete(look)}
+    ${tete(look, { sansArriere: true })}
     ${epaule(a(look, 'compagnon'))}
   </g></svg>`;
 }
@@ -435,10 +442,11 @@ function mascotteBrute(look, onglet, travaille) {
 
 // ——— Couleurs (gratuites) : du bonhomme et des cheveux ———
 export const COULEURS = {
-  rouge: null, rose: 330, violet: 270, bleu: 215, turquoise: 180, vert: 135, jaune: 50, orange: 25,
-  marron: 'marron', noir: 'noir', blanc: 'blanc', or: 'or',
+  rouge: null, peau1: 'peau1', peau2: 'peau2', peau3: 'peau3', peau4: 'peau4', peau5: 'peau5',
+  rose: 335, violet: 268, bleu: 212, turquoise: 182, vert: 130, jaune: 48, orange: 26, gris: 'gris', blanc: 'blanc', or: 'or',
 };
-export const COULEURS_CHEVEUX = { brun: ['#4a2a12', '#6b3d1c', '#8a5428'], noir: ['#1a1716', '#2e2a28', '#4a4440'], blond: ['#c99a2e', '#e2b84a', '#f5d77a'], roux: ['#a8441a', '#cf5e24', '#e8834a'], chatain: ['#6b4423', '#8a5a34', '#a8774a'], gris: ['#8a8680', '#aaa59e', '#cfcac2'], rose: ['#c2255c', '#e64980', '#f783ac'], bleu: ['#1c4fa8', '#3b74d8', '#74a8f0'] };
+// Couleurs de cheveux plus douces (base, moyen, reflet)
+export const COULEURS_CHEVEUX = { brun: ['#6b4628', '#8a603a', '#a87c52'], noir: ['#3a3532', '#55504b', '#726b65'], blond: ['#dcb25a', '#ecca7e', '#f7e2a8'], roux: ['#c46a36', '#dc8550', '#eca578'], chatain: ['#8f6844', '#aa8460', '#c6a27e'], gris: ['#aaa59e', '#c5c0b9', '#e0dbd3'], rose: ['#e07aa2', '#ee9dbd', '#f7c6da'], bleu: ['#5a90e0', '#82aef0', '#b0cdf8'] };
 
 function hexHsl(h) {
   const r = parseInt(h.slice(0, 2), 16) / 255, g = parseInt(h.slice(2, 4), 16) / 255, b = parseInt(h.slice(4, 6), 16) / 255;
@@ -457,17 +465,18 @@ export function teinter(html, couleur) {
   if (!t) return html;
   return html.replace(new RegExp(`#(${ROUGES.join('|')})`, 'gi'), (_, h) => {
     const [s, l] = hexHsl(h.toLowerCase());
-    if (t === 'noir') return `#${hslHex(0, 0, l * 0.42)}`;
-    if (t === 'blanc') return `#${hslHex(40, 0.12, 0.62 + l * 0.38)}`;
-    if (t === 'marron') return `#${hslHex(24, s * 0.55, l * 0.72)}`;
-    if (t === 'or') return `#${hslHex(44, Math.min(1, s * 0.95), Math.min(0.92, l * 1.05 + 0.08))}`;
-    return `#${hslHex(t, s, l)}`;
+    const peau = { peau1: [28, 0.62, 0.62], peau2: [30, 0.5, 0.52], peau3: [27, 0.45, 0.42], peau4: [22, 0.42, 0.31], peau5: [18, 0.36, 0.2] }[t];
+    if (peau) return `#${hslHex(peau[0], Math.min(1, peau[1] * (0.6 + s * 0.4)), Math.min(0.94, peau[2] + l * 0.42))}`;
+    if (t === 'gris') return `#${hslHex(30, 0.06, 0.38 + l * 0.5)}`;
+    if (t === 'blanc') return `#${hslHex(40, 0.12, 0.66 + l * 0.32)}`;
+    if (t === 'or') return `#${hslHex(44, Math.min(1, s * 0.85), Math.min(0.92, l * 0.9 + 0.2))}`;
+    return `#${hslHex(t, s * 0.68, Math.min(0.93, 0.3 + l * 0.62))}`;
   });
 }
 const CHEV_BASE = ['#4a2a12', '#6b3d1c', '#8a5428'];
 export function coiffer(html, couleur) {
   const c = COULEURS_CHEVEUX[couleur];
-  if (!c || couleur === 'brun') return html;
+  if (!c) return coiffer(html, 'brun');
   return CHEV_BASE.reduce((h, base, i) => h.split(base).join(c[i]), html);
 }
 /** Applique les couleurs choisies à un rendu. */

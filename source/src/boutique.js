@@ -58,7 +58,7 @@ export const FAMILLES = [
 const I = (id, nom, famille, niveau, prix, emplacement = famille) => ({ id, nom, famille, niveau, prix, emplacement });
 export const CATALOGUE = [
   I('casquette', 'Casquette', 'tete', 'commun', 8), I('bandana', 'Bandana', 'tete', 'commun', 6), I('bonnet', 'Bonnet', 'tete', 'commun', 11),
-  I('paille', 'Chapeau de paille', 'tete', 'rare', 25), I('beret', 'Béret', 'tete', 'rare', 28), I('hautforme', 'Haut-de-forme', 'tete', 'epique', 80),
+  I('paille', 'Chapeau de paille', 'tete', 'rare', 25), I('voile', 'Voile', 'tete', 'rare', 30), I('beret', 'Béret', 'tete', 'rare', 28), I('hautforme', 'Haut-de-forme', 'tete', 'epique', 80),
   I('fleurs', 'Couronne de fleurs', 'tete', 'epique', 90), I('couronne', 'Couronne dorée', 'tete', 'legendaire', 400), I('aureole', 'Auréole', 'tete', 'mythique', 600),
   I('lunettes', 'Lunettes rondes', 'visage', 'commun', 10), I('star', 'Lunettes de star', 'visage', 'epique', 100), I('soleil', 'Lunettes de soleil', 'visage', 'epique', 70),
   I('noeud', 'Nœud papillon', 'cou', 'commun', 9), I('collier', 'Collier de perles', 'cou', 'rare', 40), I('echarpe-fr', 'Écharpe tricolore', 'cou', 'rare', 35), I('chaine', 'Chaîne en or', 'cou', 'legendaire', 300), I('echarpe', 'Écharpe', 'cou', 'commun', 12),
@@ -73,7 +73,7 @@ export const CATALOGUE = [
   I('cils', 'Cils', 'corps', 'commun', 6, 'cils'), I('moustache', 'Moustache à la française', 'corps', 'commun', 15, 'moustache'), I('barrette', 'Nœud dans les cheveux', 'corps', 'commun', 12, 'barrette'),
   I('levres', 'Rouge à lèvres', 'corps', 'rare', 30, 'levres'), I('bijoux', 'Boucles d\'oreilles', 'corps', 'rare', 35, 'bijoux'),
   I('longs', 'Cheveux longs', 'corps', 'epique', 80, 'cheveux'), I('queue', 'Queue de cheval', 'corps', 'epique', 85, 'cheveux'),
-  I('chignon', 'Chignon', 'corps', 'epique', 85, 'cheveux'), I('nattes', 'Nattes', 'corps', 'epique', 95, 'cheveux'),
+  I('chignon', 'Chignon', 'corps', 'epique', 85, 'cheveux'), I('longsboucles', 'Cheveux longs bouclés', 'corps', 'epique', 100, 'cheveux'), I('nattes', 'Nattes', 'corps', 'epique', 95, 'cheveux'),
   I('mains', 'Mains à doigts', 'corps', 'epique', 120, 'mains'), I('clin', 'Yeux qui clignent', 'corps', 'legendaire', 250, 'yeux'),
   I('barbe', 'Barbe', 'corps', 'legendaire', 300, 'barbe'), I('expressif', 'Visage expressif', 'corps', 'mythique', 800, 'bouche'),
   I('chat', 'Chat', 'compagnon', 'epique', 120), I('chien', 'Chien', 'compagnon', 'epique', 140), I('renard', 'Renard', 'compagnon', 'legendaire', 250), I('coq', 'Coq gaulois', 'compagnon', 'legendaire', 260),
