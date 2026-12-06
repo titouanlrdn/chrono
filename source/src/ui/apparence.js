@@ -138,17 +138,42 @@ export function compagnon(id) {
   return `<svg class="compagnon-bh" viewBox="-7 0 37 28" width="30" height="23" aria-hidden="true"><ellipse cx="13" cy="26" rx="10" ry="2.4" fill="#000" opacity=".22"/><g class="saute-bh">${s}</g></svg>`;
 }
 
-// ——— Traînées ———
+// ——— Traînées : des particules émises à l'arrière, qui s'éloignent et s'effacent ———
+const alea = (i, k) => ((Math.sin(i * 12.9898 + k * 78.233) * 43758.5453) % 1 + 1) % 1;
+/** n particules identiques décalées dans le temps ; dx/dy : déplacement total, s : échelle finale. */
+function emettre(n, dur, forme, { x, y, dx, dy, s = 1, jitter = 0, rot = 0 }) {
+  return Array.from({ length: n }, (_, i) => {
+    const jy = jitter ? (alea(i, 1) - 0.5) * jitter : 0;
+    const r = rot ? Math.round((alea(i, 2) - 0.5) * rot) : 0;
+    return `<g transform="translate(${x} ${(y + jy).toFixed(1)})"><g class="em" style="animation-duration:${dur}s;animation-delay:${(-(i * dur) / n).toFixed(2)}s;--dx:${dx}px;--dy:${(dy + (jitter ? (alea(i, 3) - 0.5) * jitter : 0)).toFixed(1)}px;--s:${s};--r:${r}deg">${forme(i)}</g></g>`;
+  }).join('');
+}
+const svgTrainee = (id, w, h, left, top, contenu) => `<svg class="trainee-bh trainee-${id}" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" style="left:${left}px;top:${top}px" aria-hidden="true">${contenu}</svg>`;
+
 export function traineePied(id) {
-  if (!id) return '';
-  const parts = {
-    empreintes: [0, 1, 2, 3].map((i) => `<ellipse cx="${30 - i * 8}" cy="${i % 2 ? 44 : 40}" rx="2.4" ry="1.3" fill="#6b645c" opacity="${0.55 - i * 0.12}"/>`).join(''),
-    poussiere: [[30, 42, 3.4], [22, 40, 2.8], [15, 43, 2.2], [9, 40, 1.6]].map(([x, y, r], i) => `<circle class="p${i}" cx="${x}" cy="${y}" r="${r}" fill="#d8d2c4"/>`).join(''),
-    petales: [[30, 34], [22, 40], [15, 30], [8, 38], [3, 28]].map(([x, y], i) => `<ellipse class="p${i % 4}" cx="${x}" cy="${y}" rx="2.2" ry="1.2" transform="rotate(${i * 40} ${x} ${y})" fill="${i % 2 ? '#f28cb1' : '#f9c4d6'}"/>`).join(''),
-    etincelles: [[30, 32, 3], [22, 40, 2.4], [15, 30, 2.6], [8, 38, 2], [3, 30, 1.6]].map(([x, y, r], i) => `<g class="p${i % 4}">${etoile(x, y, r, '#ffd84a')}</g>`).join(''),
-    arcenciel: ['#ff5e57', '#ffa53a', '#ffd84a', '#5fc35a', '#3b8ff0', '#8a6cf0'].map((c, i) => `<path d="M0 ${30 + i * 2.2} Q18 ${26 + i * 2.2} 34 ${31 + i * 2.2}" stroke="${c}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`).join(''),
+  // repère : boîte 70 × 48 posée 30 px à gauche du bonhomme ; ses pieds sont vers (48, 45)
+  const o = { x: 46, y: 44 };
+  const contenu = {
+    empreintes: emettre(6, 1.8, (i) => `<ellipse cx="0" cy="${i % 2 ? 2.4 : -1}" rx="2.4" ry="1.3" fill="#6b645c" opacity=".6"/>`, { ...o, dx: -44, dy: 0, s: 1 }),
+    poussiere: emettre(7, 1.1, () => `<circle r="2" fill="#d8d2c4"/>`, { ...o, dx: -30, dy: -7, s: 2.4, jitter: 4 }),
+    petales: emettre(8, 1.6, (i) => `<ellipse rx="2.2" ry="1.2" fill="${i % 2 ? '#f28cb1' : '#f9c4d6'}"/>`, { ...o, y: 38, dx: -40, dy: -10, s: 1.1, jitter: 14, rot: 360 }),
+    etincelles: emettre(10, 1.1, (i) => etoile(0, 0, 3.4 - (i % 3) * 0.6, i % 3 ? '#ffc61a' : '#ffe680') + '<circle r=".9" fill="#fff"/>', { ...o, y: 36, dx: -36, dy: 0, s: 0.55, jitter: 18, rot: 180 }),
+    arcenciel: emettre(12, 0.9, () => ['#ff5e57', '#ffa53a', '#ffd84a', '#5fc35a', '#3b8ff0', '#8a6cf0'].map((c, k) => `<rect x="-4" y="${k * 2 - 6}" width="8.4" height="2.1" fill="${c}"/>`).join(''), { ...o, y: 36, dx: -46, dy: 2, s: 1 }),
   }[id];
-  return parts ? `<svg class="trainee-bh trainee-${id}" viewBox="0 0 36 50" width="30" height="42" aria-hidden="true">${parts}</svg>` : '';
+  return contenu ? svgTrainee(id, 70, 48, -30, 0, contenu) : '';
+}
+
+/** Traînée d'un véhicule, émise depuis l'arrière (train : 60 × 43, avion : 56 × 46). */
+export function traineeVehicule(id) {
+  const t = {
+    vapeur: () => svgTrainee(id, 70, 60, -50, -16, emettre(6, 1.4, () => `<circle r="3.2" fill="#ebe7dd"/>`, { x: 58, y: 26, dx: -34, dy: -16, s: 2.6, jitter: 4 })),
+    rails: () => svgTrainee(id, 60, 43, -46, 0, emettre(8, 0.7, (i) => etoile(0, 0, 1.8 - (i % 2) * 0.5, i % 2 ? '#ffa53a' : '#ffd84a'), { x: 56, y: 38, dx: -28, dy: -6, s: 0.3, jitter: 6, rot: 200 })),
+    comete: () => svgTrainee(id, 70, 43, -56, 0, emettre(10, 1, () => `<circle r="4" fill="#7fb8f5" opacity=".8"/><circle r="2" fill="#e8f3ff"/>`, { x: 62, y: 22, dx: -50, dy: 0, s: 0.15, jitter: 3 })),
+    blanche: () => svgTrainee(id, 80, 46, -70, 0, emettre(10, 1.6, () => `<rect x="-4" y="-0.9" width="8" height="1.8" rx=".9" fill="#ffffff"/>`, { x: 74, y: 19.5, dx: -70, dy: 0, s: 1.6, jitter: 0 }) + emettre(10, 1.6, () => `<rect x="-4" y="-0.9" width="8" height="1.8" rx=".9" fill="#ffffff"/>`, { x: 74, y: 23, dx: -70, dy: 0, s: 1.6 })),
+    tricolore: () => svgTrainee(id, 80, 46, -70, 0, ['#2f5fbf', '#fbfaf6', '#ef3b3b'].map((c, k) => emettre(12, 1.5, () => `<rect x="-4.6" y="-1.1" width="9.2" height="2.2" fill="${c}"/>`, { x: 74, y: 18 + k * 2.2, dx: -70, dy: 0, s: 1.4 })).join('')),
+    etoiles: () => svgTrainee(id, 80, 46, -70, 0, emettre(9, 1.4, (i) => etoile(0, 0, 2.6 - (i % 3) * 0.6, i % 2 ? '#ffd84a' : '#fff6cf'), { x: 72, y: 21, dx: -62, dy: 0, s: 0.4, jitter: 12, rot: 180 })),
+  }[id];
+  return t ? t() : '';
 }
 
 /** Marqueur à pied : bonhomme + compagnon + traînée, dans un seul bloc. */
@@ -211,7 +236,7 @@ export function avion(look) {
     'avion-constellation': [[14, 20], [20, 24], [27, 19.5], [35, 24], [44, 20]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r=".9" fill="#ffd84a"/>`).join('') + `<path d="M14 20 L20 24 L27 19.5 L35 24 L44 20" stroke="#ffd84a" stroke-width=".4" fill="none"/>`,
     'avion-or': `<path d="M8 22 H58" stroke="#fff6cf" stroke-width="1.2" opacity=".9"/>`,
   }[d] || '';
-  const tr = a(look, 'traineeAvion');
+  const tr = null;
   const trainee = tr === 'blanche' ? `<path class="fil-bh" d="M-22 21 H5 M-22 23.4 H5" stroke="#fbfaf6" stroke-width="1.8" stroke-linecap="round" opacity=".9"/>`
     : tr === 'tricolore' ? `<path class="fil-bh" d="M-24 19.6 H5" stroke="#2f5fbf" stroke-width="2"/><path class="fil-bh" d="M-24 22 H5" stroke="#fbfaf6" stroke-width="2"/><path class="fil-bh" d="M-24 24.4 H5" stroke="#ef3b3b" stroke-width="2"/>`
     : tr === 'etoiles' ? `<g class="fil-bh">${[[-18, 20, 2.4], [-10, 25, 2], [-3, 19, 1.6], [-24, 25, 1.4]].map(([x, y, r]) => etoile(x, y, r, '#ffd84a')).join('')}</g>` : '';
@@ -239,7 +264,7 @@ export function train(look) {
     'train-nuit': [[12, 29], [20, 32], [28, 28.6], [38, 32], [48, 29], [58, 32]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1" fill="#ffd84a"/>`).join('') + etoile(34, 30.5, 1.8, '#fff6cf'),
     'train-orient': `<path d="M6 26 H66 M6 32.6 H66" stroke="url(#bh-or)" stroke-width="1.6"/><path d="M33 29.3 l2.4 -1.8 l2.4 1.8 l-2.4 1.8 Z" fill="#f2b705"/>`,
   }[d] || '<path d="M6 27 H66" stroke="#fbf9f4" stroke-width="2.2"/>';
-  const tr = a(look, 'traineeTrain');
+  const tr = null;
   const trainee = tr === 'vapeur' ? `<g class="vapeur-bh">${[[4, 6, 4], [-2, 2, 3.2], [-7, -1, 2.4]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#e6e2d8"/>`).join('')}</g>`
     : tr === 'rails' ? `<g class="fil-bh">${[[2, 38, 1.6], [-3, 35, 1.3], [-6, 40, 1.1]].map(([x, y, r]) => etoile(x, y, r, '#ffa53a')).join('')}</g>`
     : tr === 'comete' ? `<path class="fil-bh" d="M-16 24 Q-4 17 6 24 Q-4 31 -16 24 Z" fill="#7fb8f5" opacity=".85"/><path class="fil-bh" d="M-14 20 Q-2 16 6 21" stroke="#cfe5ff" stroke-width="1.4" fill="none"/>` : '';
@@ -263,8 +288,8 @@ export function train(look) {
  * Renvoie { html, cls, taille: [w, h], ancre: [x, y] }.
  */
 export function marqueur(look, { mode, bouge, arrive, immobile }) {
-  if (mode === 'train') return { html: train(look), cls: 'rail', taille: [60, 43], ancre: [30, 38] };
-  if (mode === 'avion') return { html: avion(look), cls: 'air', taille: [56, 46], ancre: [28, 40] };
+  if (mode === 'train') return { html: `<div class="fig-bh">${traineeVehicule(a(look, 'traineeTrain'))}${train(look)}</div>`, cls: 'rail', taille: [60, 43], ancre: [30, 38] };
+  if (mode === 'avion') return { html: `<div class="fig-bh">${traineeVehicule(a(look, 'traineeAvion'))}${avion(look)}</div>`, cls: 'air', taille: [56, 46], ancre: [28, 40] };
   if (mode === 'mer') return { html: bateau(look), cls: 'mer', taille: [54, 49], ancre: [27, 41] };
   if (!bouge && !arrive && a(look, 'pose')) return { html: pose(look, a(look, 'pose')), cls: 'repos', taille: [56, 51], ancre: [28, 44] };
   return { html: figure(look, arrive || immobile ? 'accueil' : 'marche'), cls: '', taille: [40, 48], ancre: [20, 41] };

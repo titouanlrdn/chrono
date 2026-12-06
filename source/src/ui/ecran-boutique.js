@@ -20,7 +20,7 @@ function vignette(item) {
   const look = { [item.emplacement]: item.id };
   if (item.famille === 'corps' && item.emplacement !== 'yeux') look.yeux = 'yeux';
   const mode = { train: 'train', traineeTrain: 'train', avion: 'avion', traineeAvion: 'avion', bateau: 'mer' }[item.famille];
-  if (mode) { const m = marqueur(look, { mode }); return `<div class="vg-mode perso ${m.cls}">${m.html}</div>`; }
+  if (mode) { const m = marqueur(look, { mode }); return `<div class="vg-mode perso ${m.cls} ${/trainee/.test(item.famille) ? 'avance' : ''}" style="width:${m.taille[0]}px;height:${m.taille[1]}px">${m.html}</div>`; }
   if (item.famille === 'pose') return `<div class="vg-pose">${pose(look, item.id)}</div>`;
   return `<div class="vg-fig perso ${item.famille === 'traineePied' ? 'avance' : ''}">${figure(look)}</div>`;
 }

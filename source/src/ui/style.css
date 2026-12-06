@@ -364,13 +364,11 @@ body.fond-biblio .onglets button.actif{color:#fff}
 .fig-bh > .bh{position:absolute;left:0;top:0}
 .fig-bh.repos > .bh{position:static}
 .compagnon-bh{position:absolute;left:-24px;bottom:2px;overflow:visible;transform:scaleX(-1)}
-.trainee-bh{position:absolute;left:-26px;top:4px;overflow:visible;opacity:0;transition:opacity .4s}
+.trainee-bh{position:absolute;overflow:visible;opacity:0;transition:opacity .5s;pointer-events:none}
 .perso.avance .trainee-bh{opacity:1}
-.perso.avance .trainee-bh .p0{animation:part 1.1s ease-out infinite}
-.perso.avance .trainee-bh .p1{animation:part 1.1s ease-out .25s infinite}
-.perso.avance .trainee-bh .p2{animation:part 1.1s ease-out .5s infinite}
-.perso.avance .trainee-bh .p3{animation:part 1.1s ease-out .75s infinite}
-.trainee-bh *{transform-box:fill-box;transform-origin:center}
+.trainee-bh .em{opacity:0;transform-box:fill-box;transform-origin:center}
+.perso.avance .trainee-bh .em{animation-name:emis;animation-timing-function:ease-out;animation-iteration-count:infinite}
+@keyframes emis{0%{opacity:0;transform:translate(0,0) scale(.6) rotate(0)}12%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(var(--s)) rotate(var(--r))}}
 @keyframes part{0%{opacity:0;transform:scale(.4)}30%{opacity:1}100%{opacity:0;transform:scale(1.3) translateX(-3px)}}
 .saute-bh{transform-box:view-box;transform-origin:13px 26px}
 .perso.avance .saute-bh{animation:saute .35s ease-in-out infinite alternate}
