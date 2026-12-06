@@ -35,7 +35,7 @@ function creerCarte() {
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap' }).addTo(V.carte);
   V.carte.attributionControl.setPrefix(false);
   V.carte.on('dragstart', () => { V.suivre = false; });
-  V.carte.on('zoomend', () => { if (V.ctx && V.t && V.et) placerPerso(V.t, V.et, V.ctx); });
+  V.carte.on('zoomend', () => { if (V.ctx && V.t && V.et) placerPerso(V.t, V.et, V.ctx); if (V.autres.length) dessinerAutres(); });
 }
 
 function dessinerTrajet(t, trajets) {
@@ -269,9 +269,12 @@ function dessinerAutres() {
   // chacun sa « voie » : là où plusieurs sont passés, les lignes sont côte à côte
   const ordre = [...V.autres].sort((x, y) => String(x.user_id).localeCompare(String(y.user_id)));
   const voie = (a) => { const i = ordre.indexOf(a); return (i % 2 ? -1 : 1) * Math.ceil((i + 1) / 2) * 4.6; };
+  // le décalage se calcule mal sur des points plus proches qu'un pixel : on simplifie selon le zoom
+  const tolKm = (156.543 * Math.cos((V.carte.getCenter().lat * Math.PI) / 180) / 2 ** V.carte.getZoom()) * 3;
+  const net = (poly) => simplifier(decoder(poly), tolKm);
   const traits = V.autres.flatMap((a) => { const c = couleurTrace(a.look, true), offset = voie(a); return [
-    ...(a.chemin?.fait || []).map((f) => L.polyline(densifier(decoder(f), 5), { color: c, weight: 3.4, opacity: 0.85, interactive: false, offset })),
-    ...(a.chemin?.reste ? [L.polyline(densifier(decoder(a.chemin.reste), 5), { color: c, weight: 2.5, opacity: 0.6, dashArray: '5 7', interactive: false, offset })] : []),
+    ...(a.chemin?.fait || []).map((f) => L.polyline(net(f), { color: c, weight: 3.4, opacity: 0.85, interactive: false, offset })),
+    ...(a.chemin?.reste ? [L.polyline(net(a.chemin.reste), { color: c, weight: 2.5, opacity: 0.6, dashArray: '5 7', interactive: false, offset })] : []),
   ]; });
   const marqueurs = V.autres.filter((a) => Array.isArray(a.pos)).map((a) => {
     const et = etatAutre(a, now);
