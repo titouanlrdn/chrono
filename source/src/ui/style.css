@@ -456,3 +456,5 @@ body.fond-biblio .onglets button.actif{color:#fff}
 .pastille-b{width:34px;height:34px;min-height:0;padding:0;border-radius:50%;border:2px solid rgba(0,0,0,.12)}
 .pastille-b.choisi{outline:2.5px solid var(--ink);outline-offset:2px}
 .vg-mode.decale{transform:translateX(18px) scale(.78)}
+.legende-v{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--muted);margin-top:-4px}
+.legende-v span{display:inline-flex;align-items:center;gap:5px}

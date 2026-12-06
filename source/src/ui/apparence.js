@@ -251,18 +251,35 @@ const assisFace = (look, x, y, { bras = 'genoux' } = {}) => {
     <path d="M5.6 -9 L${mains[1][0]} ${mains[1][1]}" stroke="url(#bh-membre)" stroke-width="3.2" stroke-linecap="round"/><circle cx="${mains[1][0]}" cy="${mains[1][1]}" r="1.9" fill="#d81d36"/>
     ${teteA(look, 0, -19.5, 0.75)}</g>`;
 };
+/** Assis en tailleur, par terre, vu de face : genoux écartés, pieds croisés devant. objet : 'livre' ou 'guitare'. */
+const tailleur = (look, x, y, objet = '') => {
+  const mains = objet === 'livre' ? [[-3, -3], [3, -3]] : objet === 'guitare' ? [[-5, -2], [6, -6]] : [[-8.6, 2.6], [8.6, 2.6]];
+  const livre = objet === 'livre' ? `<g transform="translate(0 -4)"><path d="M-6.4 -3 L0 -1.8 L6.4 -3 L6.4 3.4 L0 4.6 L-6.4 3.4 Z" fill="#2f6fc0"/><path d="M-5.6 -2.4 L0 -1.2 L5.6 -2.4 L5.6 2.8 L0 4 L-5.6 2.8 Z" fill="#f8f4ea"/><path d="M0 -1.2 V4" stroke="#c9c1ae" stroke-width=".6"/><path d="M-4.6 -.6 h3.4 M-4.6 .8 h3.4 M1.2 -.6 h3.4 M1.2 .8 h3.4" stroke="#bdb6a6" stroke-width=".4"/></g>` : '';
+  const guitare = objet === 'guitare' ? `<g transform="rotate(-28 0 -2)"><ellipse cx="-2" cy="-1" rx="5.2" ry="3.8" fill="#c98a3c"/><circle cx="-2" cy="-1" r="1.2" fill="#4a2a12"/><path d="M2.6 -1.4 L13 -1.4" stroke="#4a2a12" stroke-width="1.6"/><rect x="12.4" y="-2.6" width="2.6" height="2.4" fill="#4a2a12"/></g>` : '';
+  return `<g transform="translate(${x} ${y})">
+    <ellipse cx="0" cy="7" rx="13" ry="2.6" fill="#000" opacity=".12"/>
+    <path d="M-3.5 1 Q-9 1.6 -10.6 4.4 Q-8 7.2 1.6 6.4" stroke="#9c0c20" stroke-width="4.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M3.5 1 Q9 1.6 10.6 4.4 Q8 7.2 -1.6 6.4" stroke="url(#bh-membre)" stroke-width="4.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <ellipse cx="2.4" cy="6.6" rx="2.2" ry="1.4" fill="#8a0a1c"/><ellipse cx="-2.4" cy="6.4" rx="2.2" ry="1.4" fill="#c4142d"/>
+    <rect x="-7" y="-12.5" width="14" height="14" rx="6" fill="url(#bh-corps)"/>
+    <path d="M-5.6 -8.6 L${mains[0][0]} ${mains[0][1]}" stroke="#a10e23" stroke-width="3.2" stroke-linecap="round"/>
+    ${guitare}${livre}
+    <circle cx="${mains[0][0]}" cy="${mains[0][1]}" r="1.9" fill="#930b1f"/>
+    <path d="M5.6 -8.6 L${mains[1][0]} ${mains[1][1]}" stroke="url(#bh-membre)" stroke-width="3.2" stroke-linecap="round"/><circle cx="${mains[1][0]}" cy="${mains[1][1]}" r="1.9" fill="#d81d36"/>
+    ${teteA(look, 0, -19, 0.75)}</g>`;
+};
 const assis = (look, x, y) => `<g transform="translate(${x} ${y})"><path d="M-2 0 h9 v7" stroke="#9c0c20" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M1 0 h9 v7" stroke="url(#bh-membre)" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="-6" y="-12" width="12" height="13" rx="5.5" fill="url(#bh-corps)"/><path d="M4 -9 l5 6" stroke="url(#bh-membre)" stroke-width="3.4" stroke-linecap="round"/>${teteA(look, 0, -18, 0.75)}</g>`;
 const allonge = (look, x, y, rot = 0) => `<g transform="translate(${x} ${y}) rotate(${rot})"><rect x="-1" y="-4" width="18" height="8" rx="4" fill="url(#bh-corps)"/><path d="M16 -2 h8 M16 2 h8" stroke="url(#bh-membre)" stroke-width="3.6" stroke-linecap="round"/>${teteA(look, -6, -1, 0.72)}</g>`;
 export function pose(look, id) {
   const scene = {
-    assis: `${assis(look, 30, 44)}`,
-    livre: `${assis(look, 30, 44)}<g transform="rotate(-12 38 34)"><rect x="33" y="30" width="11" height="8" rx="1" fill="#2f6fc0"/><path d="M38.5 30 v8" stroke="#e6f1fb" stroke-width=".8"/><path d="M34.5 32 h3 M34.5 34 h3 M39.5 32 h3" stroke="#bcd6f5" stroke-width=".5"/></g>`,
+    assis: `${tailleur(look, 32, 44)}`,
+    livre: `${tailleur(look, 32, 44, 'livre')}`,
     tabouret: `<ellipse cx="32" cy="39.4" rx="9" ry="2.6" fill="#b07a3e"/><path d="M25 40 L23 53 M39 40 L41 53 M32 41 V54" stroke="#8a5a2a" stroke-width="2" stroke-linecap="round"/><path d="M24.4 47 H39.6" stroke="#8a5a2a" stroke-width="1.2"/>${assisFace(look, 32, 38)}`,
     fauteuil: `<path d="M17 38 Q17 16 32 15 Q47 16 47 38 Z" fill="#8a3a1c"/><path d="M20 36 Q20 19 32 18.4 Q44 19 44 36 Z" fill="#a8502a"/><rect x="18" y="36" width="28" height="9" rx="3" fill="#9a4422"/>${assisFace(look, 32, 36, { bras: 'accoudoirs' })}<rect x="13" y="30" width="7" height="16" rx="3" fill="#6e2a12"/><rect x="44" y="30" width="7" height="16" rx="3" fill="#6e2a12"/><ellipse cx="16.5" cy="30.4" rx="3.6" ry="1.6" fill="#8a3a1c"/><ellipse cx="47.5" cy="30.4" rx="3.6" ry="1.6" fill="#8a3a1c"/><path d="M17 46 v6 M47 46 v6" stroke="#3a160a" stroke-width="2.2"/>`,
     trone: `<path d="M16 40 L16 14 L20 6 L24 12 L28 3 L32 10 L36 3 L40 12 L44 6 L48 14 L48 40 Z" fill="url(#bh-or)" stroke="#a86b00" stroke-width=".6"/><path d="M20 38 L20 16 Q32 11 44 16 L44 38 Z" fill="#6f2dbd"/><path d="M24 20 Q32 17 40 20" stroke="#9775fa" stroke-width=".8" fill="none"/>${[[28, 3], [36, 3], [20, 6], [44, 6]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.3" fill="#3b8ff0"/>`).join('')}<circle cx="32" cy="12" r="1.6" fill="#2f9e44"/><rect x="17" y="37" width="30" height="8" rx="2" fill="#6f2dbd" stroke="url(#bh-or)" stroke-width="1"/>${assisFace(look, 32, 36, { bras: 'accoudoirs' })}<rect x="12" y="29" width="7" height="17" rx="2" fill="url(#bh-or)"/><rect x="45" y="29" width="7" height="17" rx="2" fill="url(#bh-or)"/><circle cx="15.5" cy="29.6" r="2.4" fill="url(#bh-or)" stroke="#a86b00" stroke-width=".4"/><circle cx="48.5" cy="29.6" r="2.4" fill="url(#bh-or)" stroke="#a86b00" stroke-width=".4"/><path d="M16 46 v6 M48 46 v6" stroke="#a86b00" stroke-width="2.4"/>`,
     hamac: `<path d="M6 6 Q4 26 8 54 M58 6 Q60 26 56 54" stroke="#7a4f24" stroke-width="2.6"/><path d="M6 8 q-6 -6 -9 -1 M6 8 q6 -8 12 -3 M58 8 q6 -6 9 -1 M58 8 q-6 -8 -12 -3" stroke="#4f8f2a" stroke-width="2.6" fill="none"/><path class="balance-hamac" d="M8 28 Q32 48 56 28" stroke="#f2a330" stroke-width="5.4" fill="none"/>${allonge(look, 22, 34, 10)}`,
     transat: `<path d="M44 6 Q58 6 64 18 H24 Q30 6 44 6 Z" fill="#3b8ff0"/><path d="M31 18 Q36 9 44 6 Q41 12 39 18 M50 18 Q48 10 44 6 Q52 10 57 18" fill="#fbfaf6"/><path d="M44 6 V54" stroke="#9a948a" stroke-width="1.4"/><path d="M6 50 L18 34 L40 46" stroke="#f2a330" stroke-width="4.4" fill="none" stroke-linejoin="round"/>${allonge(look, 14, 36, 28)}<path d="M6 50 v5 M38 46 v8" stroke="#b56f0c" stroke-width="1.8"/>`,
-    feu: `<path d="M48 54 l6 -4 l6 4 Z" fill="#7a4f24"/><path class="flamme-feu" d="M54 50 q-6 -8 0 -16 q6 8 0 16 Z" fill="#f2a330"/><path class="flamme-feu" d="M54 50 q-3 -5 0 -9 q3 4 0 9 Z" fill="#ffd84a"/>${assis(look, 26, 46)}<g transform="rotate(-30 34 36)"><ellipse cx="34" cy="38" rx="5.6" ry="4" fill="#c98a3c"/><circle cx="34" cy="38" r="1.3" fill="#4a2a12"/><path d="M38 37 L48 37" stroke="#4a2a12" stroke-width="1.6"/></g>`,
+    feu: `<path d="M46 54 l6 -4 l6 4 Z" fill="#7a4f24"/><path d="M47 53 l10 -2 M47 51 l10 2" stroke="#5a3a14" stroke-width="1.4"/><path class="flamme-feu" d="M52 50 q-6 -8 0 -16 q6 8 0 16 Z" fill="#f2a330"/><path class="flamme-feu" d="M52 50 q-3 -5 0 -9 q3 4 0 9 Z" fill="#ffd84a"/>${tailleur(look, 26, 44, 'guitare')}`,
     nuage: `<g class="flotte"><path d="M6 46 q0 -10 10 -10 q2 -10 14 -8 q6 -8 16 -2 q12 -2 14 8 q8 2 6 12 Z" fill="#fbfaf6" stroke="#ddd8cc"/>${allonge(look, 22, 34, 0)}<path d="M52 16 h4 l-4 4 h4 M58 8 h3 l-3 3 h3" stroke="#7a68e0" stroke-width="1.2" fill="none"/></g>`,
   }[id];
   if (!scene) return '';
@@ -495,3 +512,7 @@ export function coiffer(html, couleur) {
 }
 /** Applique les couleurs choisies à un rendu. */
 export const habiller = (html, look) => coiffer(teinter(html, look?.couleur), look?.couleurCheveux);
+
+/** Couleur du tracé sur la carte, assortie à la couleur du bonhomme. Par défaut : rouge (toi) ou bleu (les autres). */
+const TRACE = { peau1: '#d39a6e', peau2: '#c0844f', peau3: '#a06a3c', peau4: '#764828', peau5: '#4f2f18', rose: '#dd4f92', violet: '#8650dc', bleu: '#356fdc', turquoise: '#1798b0', vert: '#2f9e44', jaune: '#d9a400', orange: '#e2701f', gris: '#76716a', blanc: '#a8a298', or: '#c99400' };
+export const couleurTrace = (look, autre = false) => TRACE[look?.couleur] || (autre ? '#3b6fd8' : '#e0213a');

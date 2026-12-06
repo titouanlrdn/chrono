@@ -6,7 +6,7 @@ import { decoder, couper, etatTrajet, minutesTravaillees, trajetActif, debutProc
 import { compacterTrajet, etatAutre } from '../partage.js';
 import { construireVoyageObligatoire, chercherLieux, lieuProche, itineraires } from '../routage.js';
 
-import { marqueur, bleuir } from './apparence.js';
+import { marqueur, bleuir, couleurTrace } from './apparence.js';
 import { pieces } from './ecran-boutique.js';
 
 const V = {
@@ -34,6 +34,7 @@ function creerCarte() {
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap' }).addTo(V.carte);
   V.carte.attributionControl.setPrefix(false);
   V.carte.on('dragstart', () => { V.suivre = false; });
+  V.carte.on('zoomend', () => { if (V.ctx && V.t && V.et) placerPerso(V.t, V.et, V.ctx); });
 }
 
 function dessinerTrajet(t, trajets) {
@@ -99,15 +100,19 @@ function placerPerso(t, et, ctx) {
   V.fait?.remove();
   // en rouge : le chemin parcouru pendant les dernières 24 h
   const total = et.minFaites + t.debutMin, rec = recentes(ctx);
-  const couches = [];
+  const couches = [], dessus = [];
+  const coul = couleurTrace(ctx.boutique?.porte);
   for (const { t: tr, etapes } of [...(V.passes || []), { t, etapes: V.etapes }]) {
-    const eA = etatTrajet(tr, total - rec), eB = etatTrajet(tr, total);
+    const eB = etatTrajet(tr, total), eA = etatTrajet(tr, total - rec);
     etapes.forEach((pts, i) => {
       const kA = bornesEtape(tr, i, eA), kB = bornesEtape(tr, i, eB);
-      if (kA > 0) couches.push(L.polyline(couper(pts, kA)[0], { color: COULEUR_FAIT[tr.etapes[i].type] || '#1c1917', weight: 4.5, opacity: 0.9, interactive: false }));
-      if (kB > kA) couches.push(L.polyline(couper(couper(pts, kB)[0], kA)[1], { color: '#e0213a', weight: 5.5, opacity: 0.95, interactive: false }));
+      if (kB <= 0) return;
+      // surlignage jaune : le chemin des dernières 24 h
+      if (kB > kA) couches.push(L.polyline(couper(couper(pts, kB)[0], kA)[1], { color: '#ffd43b', weight: 13, opacity: 0.6, interactive: false, lineCap: 'round' }));
+      dessus.push(...traceMode(couper(pts, kB)[0], tr.etapes[i].type, coul));
     });
   }
+  couches.push(...dessus);
   // en vert : où il sera à la fin du minuteur en cours
   const resteProg = ctx.programme ? travailRestantMin(ctx.programme, ctx.maintenant) : 0;
   V.minuteur?.remove(); V.minuteur = null;
@@ -260,10 +265,10 @@ function dessinerAutres() {
   if (!V.carte) return;
   V.autresCouche?.remove();
   const now = Date.now();
-  const traits = V.autres.flatMap((a) => [
-    ...(a.chemin?.fait || []).map((f) => L.polyline(densifier(decoder(f)), { color: '#3b6fd8', weight: 3, opacity: 0.75, interactive: false })),
-    ...(a.chemin?.reste ? [L.polyline(densifier(decoder(a.chemin.reste)), { color: '#3b6fd8', weight: 2.5, opacity: 0.6, dashArray: '5 7', interactive: false })] : []),
-  ]);
+  const traits = V.autres.flatMap((a) => { const c = couleurTrace(a.look, true); return [
+    ...(a.chemin?.fait || []).map((f) => L.polyline(densifier(decoder(f)), { color: c, weight: 3.4, opacity: 0.8, interactive: false })),
+    ...(a.chemin?.reste ? [L.polyline(densifier(decoder(a.chemin.reste)), { color: c, weight: 2.5, opacity: 0.6, dashArray: '5 7', interactive: false })] : []),
+  ]; });
   const marqueurs = V.autres.filter((a) => Array.isArray(a.pos)).map((a) => {
     const et = etatAutre(a, now);
     a._cle = null;
@@ -361,7 +366,7 @@ export function rendreVoyage(zone, ctx) {
       <div class="cf-s" id="v-etape">${esc(ch['#v-etape'])}</div>
       <div class="barre-v" id="v-barre">${barre(t, et)}</div>
       <div class="ligne-v"><b id="v-pct">${ch['#v-pct']}</b><span id="v-km">${ch['#v-km']}</span><span id="v-reste">${ch['#v-reste']}</span></div>
-      <div class="ligne-v"><span class="rouge-v"></span><span id="v-24h">${ch['#v-24h']}</span></div>
+      <div class="ligne-v"><span class="rouge-v" style="background:#ffd43b"></span><span id="v-24h">${ch['#v-24h']}</span></div>
       <div class="ligne-v"><span class="rouge-v" style="background:#f2b705"></span><span>${(() => { const pc = pieces(ctx); return et.arrive ? `Arrivé : tes pièces sont dans la boutique (${pc.solde.toLocaleString('fr-FR')} au total)` : `À l'arrivée : +${pc.enAttente.toLocaleString('fr-FR')} pièces pour la boutique`; })()}</span></div>
       <div class="ligne-v" id="v-prog-l" ${ch['#v-prog'] ? '' : 'hidden'}><span class="rouge-v" style="background:#2f9e44"></span><span id="v-prog">${ch['#v-prog']}</span></div>
       <p class="h" style="font-size:12px;margin:6px 0 0">Touche le chemin (ou passe la souris dessus) pour savoir dans combien de temps tu y seras.</p>
@@ -372,6 +377,7 @@ export function rendreVoyage(zone, ctx) {
       <div class="ligne-v"><span>À pied <b id="v-tot-pied">${ch['#v-tot-pied']}</b></span><span>En train <b id="v-tot-train">${ch['#v-tot-train']}</b></span><span>En bateau <b id="v-tot-mer">${ch['#v-tot-mer']}</b></span><span>En avion <b id="v-tot-air">${ch['#v-tot-air']}</b></span></div></div>
     <div class="outils-v"><button id="v-suivre" class="${V.suivre ? 'actif' : ''}">Suivre ${esc(nomPerso(ctx))}</button><button id="v-tout">Tout le trajet</button></div>
     <div id="v-place"></div>
+    <div class="legende-v">${(() => { const c = couleurTrace(ctx.boutique?.porte); return `<span><svg width="26" height="10"><path d="M1 5 H25" stroke="${c}" stroke-width="3.4"/></svg>À pied</span><span><svg width="26" height="10"><path d="M1 5 H25" stroke="${c}" stroke-width="7" stroke-dasharray="1.6 4.4"/><path d="M1 5 H25" stroke="${c}" stroke-width="1.8"/></svg>Train</span><span><svg width="26" height="10"><path d="M1 5 Q4 1 7 5 T13 5 T19 5 T25 5" stroke="${c}" stroke-width="2.2" fill="none"/></svg>Bateau</span><span><svg width="26" height="10"><path d="M2 5 H25" stroke="${c}" stroke-width="3.4" stroke-dasharray="0.1 6.5" stroke-linecap="round"/></svg>Avion</span><span><svg width="26" height="10"><path d="M1 5 H25" stroke="#ffd43b" stroke-width="8" opacity=".7"/></svg>Dernières 24 h</span>`; })()}</div>
     ${suite}
     <div class="sous">Étapes</div><ol class="etapes-v">${etapesHtml}</ol>
     ${ctx.partage ? `<div class="sous">Les autres voyageurs</div><div id="v-autres">${listeAutres()}</div>${ctx.partageErreur ? `<p class="h" style="font-size:12px">${esc(ctx.partageErreur)}</p>` : ''}${ctx.reglages.voyagePublic === false ? '<p class="h" style="font-size:12px">Tu es invisible pour les autres (réglages).</p>' : ''}` : ''}
@@ -432,6 +438,37 @@ export function rendreVoyage(zone, ctx) {
 }
 
 /** Aperçu des itinéraires proposés : violet pour la marche, orange pour la version avec bateau. */
+/** Style du chemin parcouru selon le moyen de transport : trait plein, rails, vagues, pointillés. */
+function traceMode(pts, type, c) {
+  const o = { interactive: false };
+  if (type === 'train') return [L.polyline(pts, { ...o, color: c, weight: 9, opacity: 0.9, dashArray: '2 6', lineCap: 'butt' }), L.polyline(pts, { ...o, color: c, weight: 2.4, opacity: 1 })];
+  if (type === 'avion') return [L.polyline(pts, { ...o, color: c, weight: 4.4, opacity: 1, dashArray: '0.1 9', lineCap: 'round' })];
+  if (type === 'bateau') return [L.polyline(onduler(pts), { ...o, color: c, weight: 3, opacity: 0.95, lineJoin: 'round' })];
+  return [L.polyline(pts, { ...o, color: c, weight: 4.5, opacity: 0.95 })];
+}
+/** Transforme un tracé en vague (calculée en pixels au zoom actuel). */
+function onduler(pts) {
+  if (!V.carte || pts.length < 2) return pts;
+  const z = V.carte.getZoom();
+  const P = pts.map((p) => V.carte.project(p, z));
+  let total = 0;
+  for (let i = 1; i < P.length; i++) total += P[i].distanceTo(P[i - 1]);
+  const pas = Math.max(3, total / 4000), lambda = 14, amp = 2.6, out = [];
+  let d = 0;
+  for (let i = 1; i < P.length; i++) {
+    const a = P[i - 1], b = P[i], L2 = a.distanceTo(b);
+    if (!L2) continue;
+    const ux = (b.x - a.x) / L2, uy = (b.y - a.y) / L2;
+    for (let s = 0; s < L2; s += pas) {
+      const off = Math.sin(((d + s) / lambda) * 2 * Math.PI) * amp;
+      out.push(V.carte.unproject(L.point(a.x + ux * s - uy * off, a.y + uy * s + ux * off), z));
+    }
+    d += L2;
+  }
+  out.push(L.latLng(pts.at(-1)));
+  return out;
+}
+
 function dessinerApercu() {
   if (V.apercuDe === V.options && (V.apercu || !V.options)) return;
   V.apercu?.remove(); V.apercu = null; V.apercuDe = V.options;
