@@ -2,8 +2,8 @@ import L from 'leaflet';
 import { esc } from '../defauts.js';
 import { segmentsParJour, formatDuree } from '../temps.js';
 import { travailRestantMin } from '../programme.js';
-import { decoder, couper, etatTrajet, minutesTravaillees, trajetActif, debutProchainTrajet, etapeMarche, mettreANiveauObligatoire, minutesDepuis, bornesEtape, minutesAuPoint, densifier, VOYAGE_OBLIGATOIRE } from '../voyage.js';
-import { construireVoyageObligatoire, routeAPied, chercherLieux, lieuProche } from '../routage.js';
+import { decoder, couper, etatTrajet, minutesTravaillees, trajetActif, debutProchainTrajet, etapeMarche, mettreANiveauObligatoire, minutesDepuis, bornesEtape, minutesAuPoint, densifier, tronquer, encoder, simplifier, VOYAGE_OBLIGATOIRE } from '../voyage.js';
+import { construireVoyageObligatoire, chercherLieux, lieuProche, itineraires } from '../routage.js';
 
 // Petit bonhomme rouge façon figurine, vu de trois quarts du dessus (lumière en haut à gauche).
 const DEFS = `<defs>
@@ -60,8 +60,10 @@ const nomPerso = (ctx) => ctx.reglages.nomPersonnage || 'Le voyageur';
 const segs = (ctx) => segmentsParJour(ctx.blocs, ctx.enCours, ctx.maintenant);
 const minutesTotal = (ctx) => minutesTravaillees(segs(ctx));
 const recentes = (ctx) => minutesDepuis(segs(ctx), ctx.maintenant - 24 * 3600e3, ctx.maintenant);
-const libelleEtape = (e) => (e.type === 'bateau' ? `Ferry de nuit : ${e.de} → ${e.a}` : e.type === 'sejour' ? `Séjour à ${e.de}` : `À pied : ${e.de} → ${e.a}`);
+const libelleEtape = (e) => (e.type === 'bateau' ? `Bateau : ${e.a ? `${e.de} → ${e.a}` : e.de}` : e.type === 'sejour' ? `Séjour à ${e.de}` : `À pied : ${e.de} → ${e.a}`);
 const km = (x) => `${Math.round(x).toLocaleString('fr-FR')} km`;
+/** Km parcourus entre deux instants (en minutes de travail cumulées), tous trajets confondus. */
+const kmEntre = (voyages, a, b) => (voyages?.trajets || []).reduce((x, tr) => x + etatTrajet(tr, b).kmFaits - etatTrajet(tr, a).kmFaits, 0);
 const cleLieu = (p) => `${p[0].toFixed(2)},${p[1].toFixed(2)}`;
 
 function creerCarte() {
@@ -73,13 +75,16 @@ function creerCarte() {
   V.carte.on('dragstart', () => { V.suivre = false; });
 }
 
-function dessinerTrajet(t) {
-  const sig = t.id + ':' + t.etapes.map((e) => e.poly.length).join(',');
+function dessinerTrajet(t, trajets) {
+  const sig = trajets.map((x) => x.id + ':' + x.etapes.map((e) => e.poly.length).join(',')).join('|');
   if (sig === V.signature) return;
   V.signature = sig;
   V.route?.remove();
   V.route = L.layerGroup().addTo(V.carte);
   V.etapes = t.etapes.map((e) => densifier(decoder(e.poly)));
+  V.passes = trajets.slice(0, -1).map((x) => ({ t: x, etapes: x.etapes.map((e) => densifier(decoder(e.poly))) }));
+  // points où l'on a changé de destination
+  V.passes.forEach(({ etapes }) => { const p = etapes.at(-1)?.at(-1); if (p) L.circleMarker(p, { radius: 4, color: '#1c1917', weight: 2, fillColor: '#fbf9f4', fillOpacity: 1 }).addTo(V.route); });
   t.etapes.forEach((e, i) => {
     L.polyline(V.etapes[i], e.type === 'bateau'
       ? { color: '#1f4fa8', weight: 3, opacity: 0.7, dashArray: '2 8', lineCap: 'round' }
@@ -128,15 +133,16 @@ function placerPerso(t, et, ctx) {
   const traces = V.etapes.map((pts, i) => (i < et.etape ? pts : i === et.etape ? couper(pts, et.fractionEtape * t.etapes[i].km)[0] : null)).filter(Boolean);
   V.fait?.remove();
   // en rouge : le chemin parcouru pendant les dernières 24 h
-  const etA = etatTrajet(t, et.minFaites + t.debutMin - recentes(ctx));
+  const total = et.minFaites + t.debutMin, rec = recentes(ctx);
   const couches = [];
-  V.etapes.forEach((pts, i) => {
-    const kA = bornesEtape(t, i, etA), kB = bornesEtape(t, i, et);
-    if (kB <= 0 && i > et.etape) return;
-    const ancien = couper(pts, kA)[0];
-    if (kA > 0) couches.push(L.polyline(ancien, { color: t.etapes[i].type === 'bateau' ? '#1f4fa8' : '#1c1917', weight: 4.5, opacity: 0.9, interactive: false }));
-    if (kB > kA) couches.push(L.polyline(couper(couper(pts, kB)[0], kA)[1], { color: '#e0213a', weight: 5.5, opacity: 0.95, interactive: false }));
-  });
+  for (const { t: tr, etapes } of [...(V.passes || []), { t, etapes: V.etapes }]) {
+    const eA = etatTrajet(tr, total - rec), eB = etatTrajet(tr, total);
+    etapes.forEach((pts, i) => {
+      const kA = bornesEtape(tr, i, eA), kB = bornesEtape(tr, i, eB);
+      if (kA > 0) couches.push(L.polyline(couper(pts, kA)[0], { color: tr.etapes[i].type === 'bateau' ? '#1f4fa8' : '#1c1917', weight: 4.5, opacity: 0.9, interactive: false }));
+      if (kB > kA) couches.push(L.polyline(couper(couper(pts, kB)[0], kA)[1], { color: '#e0213a', weight: 5.5, opacity: 0.95, interactive: false }));
+    });
+  }
   // en vert : où il sera à la fin du minuteur en cours
   const resteProg = ctx.programme ? travailRestantMin(ctx.programme, ctx.maintenant) : 0;
   V.minuteur?.remove(); V.minuteur = null;
@@ -197,7 +203,7 @@ function barre(t, et) {
 
 function chiffres(t, et, ctx) {
   const r = recentes(ctx);
-  const kmR = et.kmFaits - etatTrajet(t, et.minFaites + t.debutMin - r).kmFaits;
+  const kmR = kmEntre(ctx.voyages, et.minFaites + t.debutMin - r, et.minFaites + t.debutMin);
   return {
     '#v-prog': (() => { const rp = ctx.programme ? travailRestantMin(ctx.programme, ctx.maintenant) : 0; if (!(rp > 0) || et.arrive) return ''; const f = etatTrajet(t, et.minFaites + t.debutMin + rp); return `À la fin du minuteur : +${km(f.kmFaits - et.kmFaits)} (${formatDuree(rp)} de travail)`; })(),
     '#v-24h': r > 0 ? `${km(kmR)} sur les dernières 24 h (${formatDuree(r)} de travail)` : 'Rien sur les dernières 24 h',
@@ -239,7 +245,13 @@ export function infosPartage(ctx) {
   if (!t) return null;
   const et = etatTrajet(t, minutesTotal(ctx));
   const r = recentes(ctx);
-  return { nom: nomPerso(ctx), trajet: t.nom, pos: et.pos, pct: et.pct, km24: et.kmFaits - etatTrajet(t, et.minFaites + t.debutMin - r).kmFaits,
+  const total = minutesTotal(ctx);
+  const fait = ctx.voyages.trajets.map((tr) => {
+    const e = etatTrajet(tr, total);
+    return tr.etapes.flatMap((x, i) => { const k = bornesEtape(tr, i, e); return k > 0 ? couper(decoder(x.poly), k)[0] : []; });
+  }).filter((p) => p.length > 1).map((p) => encoder(simplifier(p, 0.5)));
+  const reste = et.arrive ? '' : encoder(simplifier(t.etapes.flatMap((x, i) => { const k = bornesEtape(t, i, et); return i < et.etape ? [] : couper(decoder(x.poly), k)[1]; }), 0.5));
+  return { chemin: { fait, reste }, nom: nomPerso(ctx), trajet: t.nom, pos: et.pos, pct: et.pct, km24: kmEntre(ctx.voyages, total - r, total),
     etape: et.arrive ? `Arrivé : ${t.arrivee?.nom || ''}` : libelleEtape(t.etapes[et.etape]) };
 }
 
@@ -251,9 +263,13 @@ function chargerAutres(ctx) {
 function dessinerAutres() {
   if (!V.carte) return;
   V.autresCouche?.remove();
-  V.autresCouche = L.layerGroup(V.autres.filter((a) => Array.isArray(a.pos)).map((a) => L.marker(a.pos, {
+  const traits = V.autres.flatMap((a) => [
+    ...(a.chemin?.fait || []).map((f) => L.polyline(densifier(decoder(f)), { color: '#3b6fd8', weight: 3, opacity: 0.75, interactive: false })),
+    ...(a.chemin?.reste ? [L.polyline(densifier(decoder(a.chemin.reste)), { color: '#3b6fd8', weight: 2.5, opacity: 0.6, dashArray: '5 7', interactive: false })] : []),
+  ]);
+  V.autresCouche = L.layerGroup([...traits, ...V.autres.filter((a) => Array.isArray(a.pos)).map((a) => L.marker(a.pos, {
     icon: L.divIcon({ className: 'perso autre', html: bleuir(BONHOMME('marche')), iconSize: [40, 48], iconAnchor: [20, 41] }), zIndexOffset: 500, keyboard: false,
-  }).bindTooltip(esc(a.nom), { permanent: true, direction: 'top', offset: [0, -40], className: 'nom-autre' }))).addTo(V.carte);
+  }).bindTooltip(esc(a.nom), { permanent: true, direction: 'top', offset: [0, -40], className: 'nom-autre' }))]).addTo(V.carte);
 }
 function listeAutres() {
   if (!V.autres.length) return '<p class="h" style="font-size:13px">Personne d\'autre en route pour l\'instant.</p>';
@@ -264,12 +280,12 @@ export function rendreVoyage(zone, ctx) {
   if (!V.carte) creerCarte();
   const voyages = ctx.voyages;
   const t = trajetActif(voyages);
-  const ancien = voyages?.trajets?.find((x) => x.id.startsWith('cargese-marseille') && x.id !== VOYAGE_OBLIGATOIRE.id);
+  const ancien = voyages?.trajets?.find((x) => x.id.startsWith('cargese') && x.id !== VOYAGE_OBLIGATOIRE.id);
   if (ancien) { ctx.appliquer([{ op: 'set', cle: 'voyages', valeur: { ...voyages, trajets: voyages.trajets.map((x) => (x === ancien ? mettreANiveauObligatoire(x) : x)) } }]); }
   const obligatoire = voyages?.trajets?.find((x) => x.id === VOYAGE_OBLIGATOIRE.id || x === ancien);
   if (ctx.confirme && !obligatoire && !V.calcul && !V.erreur) calculerObligatoire(ctx);
   // tracé enregistré en ligne droite faute de réseau : on retente une fois par ouverture
-  if (obligatoire?.approx && !V.retente && location.protocol !== 'file:') {
+  if (obligatoire?.approx && !obligatoire.interrompu && !V.retente && location.protocol !== 'file:' && !location.search.includes('demo')) {
     V.retente = true;
     construireVoyageObligatoire().then((n) => {
       if (n.approx) return;
@@ -286,7 +302,7 @@ export function rendreVoyage(zone, ctx) {
   if (!t) {
     zone.innerHTML = `<div class="voyage">${nomCarte}<div class="cf"><div class="cf-l">Voyage</div>
       <div class="cf-v" style="font-size:18px">${V.erreur ? esc(V.erreur) : 'Calcul du trajet à pied…'}</div>
-      ${V.erreur ? '<button id="v-reessai" style="margin-top:10px">Réessayer</button>' : '<div class="cf-s">ENC Blomet → Toulon → Cargèse → Marseille</div>'}</div>
+      ${V.erreur ? '<button id="v-reessai" style="margin-top:10px">Réessayer</button>' : '<div class="cf-s">ENC Blomet → Toulon → Ajaccio → Cargèse</div>'}</div>
       <div id="v-place"></div></div>`;
     zone.querySelector('#v-place').replaceWith(V.el);
     V.carte.invalidateSize();
@@ -302,14 +318,22 @@ export function rendreVoyage(zone, ctx) {
     return `<li class="${etat}"><span class="pt ${e.type}"></span><span class="lib">${esc(libelleEtape(e))}</span><span class="h">${e.type === 'bateau' ? formatDuree(e.dureeMin) + ' en mer' : e.type === 'sejour' ? formatDuree(e.dureeMin) + ' sur place' : km(e.km) + ' · ' + formatDuree(e.dureeMin)}</span></li>`;
   }).join('');
   const passes = (voyages.trajets || []).slice(0, -1);
-  const suite = et.arrive ? `<div class="cf arrive-v">
-      <div class="cf-l">${esc(nomPerso(ctx))} est arrivé</div>
-      <div class="cf-v" style="font-size:20px">${esc(t.arrivee?.nom || '')}</div>
-      <div class="sous">Nouveau trajet</div>
-      <p class="h" style="margin:0 0 8px;font-size:13px">Il repartira d'ici, à pied, avec tes prochaines heures de travail.</p>
+  const ouvert = et.arrive || V.formOuvert;
+  const optionsHtml = V.options ? (V.options.length ? V.options.map((o, i) => `<div class="option-v" data-i="${i}">
+        <div><b>${o.type === 'pied' ? 'Itinéraire à pied' : 'Itinéraire avec bateau'}</b><span class="h">${esc(o.resume)}</span>
+        <span class="h">${km(o.etapes.reduce((x, e) => x + e.km, 0))} · <b>${formatDuree(o.heures * 60)} de travail</b></span></div>
+        <button data-choix="${i}" class="${i === 0 ? 'actif' : ''}">Choisir</button></div>`).join('') : '<p class="h">Aucun itinéraire trouvé vers ce lieu.</p>') : '';
+  const suite = `<div class="cf ${et.arrive ? 'arrive-v' : ''} dest-v">
+      ${et.arrive ? `<div class="cf-l">${esc(nomPerso(ctx))} est arrivé</div><div class="cf-v" style="font-size:20px">${esc(t.arrivee?.nom || '')}</div>` : ''}
+      ${ouvert ? `<div class="sous" ${et.arrive ? '' : 'style="margin-top:0"'}>Nouvelle destination</div>
+      <p class="h" style="margin:0 0 8px;font-size:13px">${esc(nomPerso(ctx))} repart de là où il est. Tout le chemin déjà fait est gardé.</p>
       <form id="v-form" class="deux"><input id="v-dest" placeholder="Ville, adresse, lieu…" value="${esc(V.recherche)}" maxlength="120"><button type="submit">Chercher</button></form>
-      <div id="v-res">${V.resultats ? (V.resultats.length ? V.resultats.map((r, i) => `<button class="res" data-r="${i}"><b>${esc(r.nom)}</b><span class="h">${esc(r.detail)}</span></button>`).join('') : '<p class="h">Aucun lieu trouvé.</p>') : ''}</div>
-      <p class="erreur" id="v-msg" role="status">${V.calcul ? 'Calcul de l\'itinéraire…' : esc(V.erreur)}</p></div>` : '';
+      <div id="v-res">${!V.options && V.resultats ? (V.resultats.length ? V.resultats.map((r, i) => `<button class="res" data-r="${i}"><b>${esc(r.nom)}</b><span class="h">${esc(r.detail)}</span></button>`).join('') : '<p class="h">Aucun lieu trouvé.</p>') : ''}</div>
+      ${V.options ? `<div class="sous">Vers ${esc(V.choixLieu?.nom || '')}</div><div class="options-v">${optionsHtml}</div>` : ''}
+      <p class="erreur" id="v-msg" role="status">${V.calcul ? 'Calcul des itinéraires…' : esc(V.erreur)}</p>
+      ${et.arrive ? '' : '<button id="v-annuler" class="petit">Garder la destination actuelle</button>'}`
+    : '<button id="v-changer">Changer de destination</button>'}
+    </div>`;
 
   zone.dataset.arrive = et.arrive ? '1' : '0';
   zone.innerHTML = `<div class="voyage">${nomCarte}
@@ -329,12 +353,13 @@ export function rendreVoyage(zone, ctx) {
     ${suite}
     <div class="sous">Étapes</div><ol class="etapes-v">${etapesHtml}</ol>
     ${ctx.partage ? `<div class="sous">Les autres voyageurs</div><div id="v-autres">${listeAutres()}</div>${ctx.partageErreur ? `<p class="h" style="font-size:12px">${esc(ctx.partageErreur)}</p>` : ''}${ctx.reglages.voyagePublic === false ? '<p class="h" style="font-size:12px">Tu es invisible pour les autres (réglages).</p>' : ''}` : ''}
-    ${passes.length ? `<div class="sous">Trajets terminés</div><ul class="passes-v">${passes.map((p) => `<li>${esc(p.nom)}</li>`).join('')}</ul>` : ''}
-    <p class="h" style="font-size:12px">Une heure de travail = 5 km à pied. Les ferries de nuit avancent avec ton travail : 10 h 11 pour Toulon → Ajaccio, 13 h pour Ajaccio → Marseille. À Cargèse, il reste 5 h sur place.</p>
+    ${passes.length ? `<div class="sous">Trajets précédents</div><ul class="passes-v">${passes.map((p) => `<li>${esc(p.nom)}${p.interrompu ? ' <span class="h">(destination changée)</span>' : ''}</li>`).join('')}</ul>` : ''}
+    <p class="h" style="font-size:12px">Une heure de travail = 5 km à pied, ou 25 km en bateau.</p>
   </div>`;
   zone.querySelector('#v-place').replaceWith(V.el);
   V.carte.invalidateSize();
-  dessinerTrajet(t);
+  dessinerTrajet(t, voyages.trajets);
+  dessinerApercu();
   placerPerso(t, et, ctx);
   if (!V.autresCouche && V.autres.length) dessinerAutres();
   chargerAutres(ctx);
@@ -343,7 +368,7 @@ export function rendreVoyage(zone, ctx) {
   zone.querySelector('#v-suivre').onclick = (e) => { V.suivre = !V.suivre; e.currentTarget.classList.toggle('actif', V.suivre); if (V.suivre) V.carte.setView(et.pos, Math.max(V.carte.getZoom(), 11)); };
   zone.querySelector('#v-tout').onclick = () => { V.suivre = false; zone.querySelector('#v-suivre').classList.remove('actif'); V.carte.fitBounds(L.latLngBounds(V.etapes.flat()), { padding: [24, 24] }); };
   zone.querySelector('#v-recalc')?.addEventListener('click', async () => {
-    if (t.id !== VOYAGE_OBLIGATOIRE.id) return;
+    if (t.id !== VOYAGE_OBLIGATOIRE.id || t.interrompu) return;
     const n = await construireVoyageObligatoire();
     if (n.approx) { alertePetite(zone, 'Toujours indisponible, réessaie plus tard.'); return; }
     ctx.appliquer([{ op: 'set', cle: 'voyages', valeur: { ...voyages, trajets: voyages.trajets.map((x) => (x.id === t.id ? { ...n, debutMin: x.debutMin } : x)) } }]);
@@ -359,18 +384,40 @@ export function rendreVoyage(zone, ctx) {
     };
     zone.querySelectorAll('[data-r]').forEach((b) => b.onclick = async () => {
       const r = V.resultats[+b.dataset.r];
-      const depart = V.etapes.at(-1).at(-1);
-      V.calcul = true; V.erreur = ''; ctx.rafraichir();
-      const route = await routeAPied(depart, r.pos);
-      V.calcul = false;
-      if (route.approx) { V.erreur = 'Itinéraire à pied introuvable vers ce lieu. Essaie une autre destination.'; ctx.rafraichir(); return; }
-      const de = t.arrivee?.nom?.split(',')[0] || 'Départ';
-      const nouveau = { id: ctx.nouvelId(), nom: `${de} → ${r.nom}`, debutMin: debutProchainTrajet(voyages), depart: { nom: de, pos: depart }, arrivee: { nom: r.nom, pos: r.pos }, approx: false, etapes: [etapeMarche(de, r.nom, route.points)] };
-      V.resultats = null; V.recherche = '';
-      ctx.appliquer([{ op: 'set', cle: 'voyages', valeur: { ...voyages, trajets: [...voyages.trajets, nouveau] } }]);
+      const total = minutesTotal(ctx);
+      const ici = etatTrajet(t, total).pos;
+      V.calcul = true; V.erreur = ''; V.choixLieu = r; V.options = null; ctx.rafraichir();
+      const depNom = (await lieuProche(ici)) || 'Point de départ';
+      let opts = [];
+      try { opts = await itineraires(ici, r, { depNom: depNom.split(' (')[0] }); } catch { V.erreur = 'Calcul impossible pour l\'instant. Vérifie ta connexion.'; }
+      V.calcul = false; V.options = opts; V.depNom = depNom.split(' (')[0];
+      ctx.rafraichir();
+    });
+    zone.querySelectorAll('[data-choix]').forEach((b) => b.onclick = () => {
+      const o = V.options[+b.dataset.choix], r = V.choixLieu;
+      const total = minutesTotal(ctx);
+      const coupe = tronquer(t, total);
+      const avant = [...voyages.trajets.slice(0, -1), coupe];
+      const ici = etatTrajet(t, total).pos;
+      const nouveau = { id: ctx.nouvelId(), nom: `${V.depNom} → ${r.nom}`, debutMin: debutProchainTrajet({ trajets: avant }), depart: { nom: V.depNom, pos: ici }, arrivee: { nom: r.nom, pos: r.pos }, approx: !!o.approx, etapes: o.etapes };
+      V.resultats = null; V.recherche = ''; V.options = null; V.choixLieu = null; V.formOuvert = false; V.apercu?.remove(); V.apercu = null; V.cadre = false;
+      ctx.appliquer([{ op: 'set', cle: 'voyages', valeur: { ...voyages, trajets: [...avant, nouveau] } }]);
     });
   }
+  zone.querySelector('#v-changer')?.addEventListener('click', () => { V.formOuvert = true; ctx.rafraichir(); setTimeout(() => document.querySelector('#v-dest')?.focus(), 50); });
+  zone.querySelector('#v-annuler')?.addEventListener('click', () => { V.formOuvert = false; V.options = null; V.resultats = null; V.recherche = ''; V.apercu?.remove(); V.apercu = null; ctx.rafraichir(); });
   brancherNom(zone, ctx);
+}
+
+/** Aperçu des itinéraires proposés : violet pour la marche, orange pour la version avec bateau. */
+function dessinerApercu() {
+  if (V.apercuDe === V.options && (V.apercu || !V.options)) return;
+  V.apercu?.remove(); V.apercu = null; V.apercuDe = V.options;
+  if (!V.options?.length) return;
+  const couches = [];
+  V.options.forEach((o) => o.etapes.forEach((e) => couches.push(L.polyline(densifier(decoder(e.poly)), { color: o.type === 'pied' ? '#7048e8' : '#e8590c', weight: 4, opacity: 0.85, dashArray: e.type === 'bateau' ? '2 8' : null, interactive: false }))));
+  V.apercu = L.layerGroup(couches).addTo(V.carte);
+  V.carte.fitBounds(L.latLngBounds(V.options.flatMap((o) => o.etapes.flatMap((e) => decoder(e.poly)))), { padding: [24, 24] });
 }
 
 function alertePetite(zone, txt) { const p = zone.querySelector('.entete-v .h'); if (p) p.textContent = txt; }

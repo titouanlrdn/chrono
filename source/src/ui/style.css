@@ -330,3 +330,10 @@ body.fond-biblio .onglets button.actif{color:#fff}
 .leaflet-tooltip.info-chemin{white-space:normal;width:230px}
 .info-chemin .h{color:#6b645c;font-size:12px}
 .info-chemin .leaflet-popup-content{margin:10px 14px}
+.options-v{display:grid;gap:8px}
+.option-v{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.option-v>div{display:grid;gap:2px}
+.option-v .h{font-size:12.5px}
+.option-v button.actif{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.dest-v #v-changer{width:100%}
+.ligne-v[hidden]{display:none}

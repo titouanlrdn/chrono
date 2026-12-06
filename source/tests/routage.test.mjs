@@ -26,17 +26,13 @@ test('route à pied : repli sur le serveur routier puis sur la ligne droite', as
   assert.deepEqual(r2.points.at(-1), [43.1, 5.9]);
 });
 
-test('voyage obligatoire construit : 6 étapes, retour Cargèse → Ajaccio par le même chemin', async () => {
-  const f = (u) => osrm(/2\.3093,48\.8452/.test(u) ? [[48.8452, 2.3093], [45.76, 4.83], [43.1192, 5.9337]]
-    : /8\.7398,41\.9232/.test(u) ? [[41.9232, 8.7398], [42.05, 8.7], [42.1322, 8.5963]]
-    : [[43.3075, 5.3645], [43.3, 5.37], [43.2929, 5.3726]]);
+test('voyage obligatoire construit : à pied, bateau, à pied', async () => {
+  const f = (u) => osrm(/2\.3093,48\.8452/.test(u) ? [[48.8452, 2.3093], [45.76, 4.83], [43.1192, 5.9337]] : [[41.9232, 8.7398], [42.05, 8.7], [42.1322, 8.5963]]);
   const t = await construireVoyageObligatoire(f);
   assert.equal(t.debutMin, 0);
-  assert.deepEqual(t.etapes.map((e) => e.type), ['marche', 'bateau', 'marche', 'sejour', 'marche', 'bateau', 'marche']);
+  assert.deepEqual(t.etapes.map((e) => e.type), ['marche', 'bateau', 'marche']);
   assert.ok(t.etapes[0].km > 650);
   assert.deepEqual(decoder(t.etapes[2].poly).at(-1), [42.1322, 8.5963]);
-  assert.deepEqual(decoder(t.etapes[4].poly), decoder(t.etapes[2].poly).reverse());
-  assert.deepEqual(decoder(t.etapes[6].poly).at(-1), [43.2929, 5.3726]);
   assert.equal(t.approx, false);
 });
 
@@ -46,4 +42,32 @@ test('recherche de lieux et lieu proche (Nominatim)', async () => {
   const p = await lieuProche([47.8, 3.57], () => rep({ address: { village: 'Appoigny', county: 'Yonne' } }));
   assert.equal(p, 'Appoigny (Yonne)');
   assert.equal(await lieuProche([47.8, 3.57], () => Promise.reject(new Error('x'))), null);
+});
+
+import { routeDetaillee, itineraires } from '../src/routage.js';
+import { readFileSync } from 'node:fs';
+import { creerReseau } from '../src/mer.js';
+const reseauTest = creerReseau(JSON.parse(readFileSync(new URL('../public/marnet.json', import.meta.url))));
+
+const osrmEtapes = (parts) => rep({ code: 'Ok', routes: [{ geometry: encoder(parts.flatMap((p) => p[1])), legs: [{ steps: parts.map(([mode, pts]) => ({ mode, geometry: encoder(pts), name: mode === 'ferry' ? 'Toulon - Ajaccio' : 'rue' })) }] }] });
+
+test('route détaillée : les passages en ferry deviennent des étapes de bateau', async () => {
+  const f = () => osrmEtapes([['walking', [[48.8, 2.3], [43.12, 5.93]]], ['ferry', [[43.12, 5.93], [41.92, 8.74]]], ['walking', [[41.92, 8.74], [42.13, 8.6]]]]);
+  const r = await routeDetaillee([48.8, 2.3], [42.13, 8.6], f);
+  assert.deepEqual(r.parts.map((p) => p.mode), ['pied', 'bateau', 'pied']);
+  assert.equal(r.approx, false);
+});
+
+test('itinéraires : à pied et en bateau quand les deux existent, bateau seul vers New York', async () => {
+  // Paris → Gênes : la marche existe ; le bateau (Marseille → Gênes) est proposé s'il est plus rapide
+  const f = (u) => (/foot/.test(u) ? osrmEtapes([['walking', [[48.85, 2.31], [45.76, 4.83], [44.41, 8.93]]]]) : Promise.reject(new Error('x')));
+  const opts = await itineraires([48.85, 2.31], { nom: 'Gênes', pos: [44.41, 8.93] }, { f, reseau: reseauTest });
+  assert.equal(opts[0].type, 'pied');
+  assert.ok(opts[0].heures > 140, String(opts[0].heures));
+  // vers New York : pas d'itinéraire à pied, seulement le bateau
+  const g = (u) => (/40\.7|-73\.9|-74\.0/.test(u) && u.indexOf('2.31,48.85') > -1 ? rep({ code: 'NoRoute', routes: [] }) : osrmEtapes([['walking', [[1, 1], [1.01, 1.01]]]]));
+  const ny = await itineraires([48.85, 2.31], { nom: 'New York', pos: [40.758, -73.985] }, { f: g, reseau: reseauTest });
+  assert.deepEqual(ny.map((o) => o.type), ['bateau']);
+  assert.ok(ny[0].etapes.some((e) => e.type === 'bateau'));
+  assert.match(ny[0].resume, /New York/);
 });

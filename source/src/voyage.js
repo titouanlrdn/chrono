@@ -1,5 +1,6 @@
 // Voyage : un personnage avance à 5 km/h pendant le temps de travail.
 export const VITESSE_KMH = 5;
+export const VITESSE_BATEAU_KMH = 25;
 
 /** Polyline encodée (format Google, 5 décimales). */
 export function encoder(points) {
@@ -68,8 +69,9 @@ export function etapeMarche(de, a, points) {
 export function etapeSejour(lieu, pos, dureeMin) {
   return { type: 'sejour', de: lieu, a: lieu, poly: encoder([pos]), km: 0, dureeMin };
 }
-export function etapeBateau(de, a, points, dureeMin) {
-  return { type: 'bateau', de, a, poly: encoder(points), km: longueurKm(points), dureeMin };
+export function etapeBateau(de, a, points) {
+  const km = longueurKm(points);
+  return { type: 'bateau', de, a, poly: encoder(points), km, dureeMin: (km / VITESSE_BATEAU_KMH) * 60 };
 }
 
 function pointA(points, km) {
@@ -124,30 +126,17 @@ export function debutProchainTrajet(voyages) {
   return t ? t.debutMin + t.etapes.reduce((s, e) => s + e.dureeMin, 0) : 0;
 }
 
-/** Le premier trajet, obligatoire. Les tracés à pied sont calculés à la première ouverture. */
+/** Le premier trajet. Les tracés à pied sont calculés à la première ouverture. */
 const AJACCIO = [41.9232, 8.7398];
 export const VOYAGE_OBLIGATOIRE = {
-  id: 'cargese-marseille-v2',
-  nom: 'Paris → Cargèse → Marseille',
+  id: 'cargese-v3',
+  nom: 'Paris → Cargèse',
   depart: { nom: 'ENC Blomet', adresse: '4 rue Barthélémy, 75015 Paris', pos: [48.8452, 2.3093] },
   toulon: { nom: 'Port de Toulon', pos: [43.1192, 5.9337] },
   ajaccio: { nom: 'Port d\'Ajaccio', pos: AJACCIO },
-  cargese: { nom: 'Cargèse, route du Port', adresse: 'Route du Port, 20130 Cargèse', pos: [42.1322, 8.5963] },
-  marseille: { nom: 'Port de Marseille (La Joliette)', pos: [43.3075, 5.3645] },
-  arrivee: { nom: 'Place d\'Estienne-d\'Orves, Marseille', adresse: 'Place d\'Estienne-d\'Orves, 13001 Marseille', pos: [43.2929, 5.3726] },
-  etapes: [
-    { type: 'marche', de: 'ENC Blomet', a: 'Toulon' },
-    // Ferry de nuit Toulon → Ajaccio : 10 h 11 en moyenne (sortie de la rade, large, golfe d'Ajaccio)
-    { type: 'bateau', de: 'Toulon', a: 'Ajaccio', dureeMin: 611,
-      points: [[43.1192, 5.9337], [43.1075, 5.9330], [43.0930, 5.9480], [43.0700, 5.9950], [42.7000, 6.9000], [42.2000, 8.0000], [41.8800, 8.5600], [41.8550, 8.6200], [41.8900, 8.7000], AJACCIO] },
-    { type: 'marche', de: 'Ajaccio', a: 'Cargèse' },
-    { type: 'sejour', de: 'Cargèse', a: 'Cargèse', dureeMin: 300 },
-    { type: 'marche', de: 'Cargèse', a: 'Ajaccio' },
-    // Ferry de nuit Ajaccio → Marseille : environ 13 h
-    { type: 'bateau', de: 'Ajaccio', a: 'Marseille', dureeMin: 780,
-      points: [AJACCIO, [41.8900, 8.7000], [41.8550, 8.6200], [41.8800, 8.5600], [42.6000, 7.2000], [43.0500, 5.4500], [43.2000, 5.3000], [43.2900, 5.3350], [43.3050, 5.3550], [43.3075, 5.3645]] },
-    { type: 'marche', de: 'Marseille', a: 'Place d\'Estienne-d\'Orves' },
-  ],
+  arrivee: { nom: 'Cargèse, route du Port', adresse: 'Route du Port, 20130 Cargèse', pos: [42.1322, 8.5963] },
+  // Traversée Toulon → Ajaccio (sortie de la rade, large, golfe d'Ajaccio), à 25 km/h comme tous les bateaux
+  mer: [[43.1192, 5.9337], [43.1075, 5.9330], [43.0930, 5.9480], [43.0700, 5.9950], [42.7000, 6.9000], [42.2000, 8.0000], [41.8800, 8.5600], [41.8550, 8.6200], [41.8900, 8.7000], AJACCIO],
 };
 
 /** Coupe un tracé à `km` du départ : [partie faite, partie restante]. */
@@ -164,14 +153,38 @@ export function couper(points, km) {
   return [points.slice(), [points.at(-1)]];
 }
 
-/** Ancienne version du trajet obligatoire (sans séjour) : on insère le séjour en gardant les tracés. */
+/** Anciennes versions (séjour, retour par Marseille, ferry à durée fixe) : on garde les tracés à pied. */
 export function mettreANiveauObligatoire(t) {
   if (t.id === VOYAGE_OBLIGATOIRE.id) return t;
-  const e = t.etapes.filter((x) => x.type !== 'sejour');
+  const e = t.etapes.filter((x) => x.type !== 'sejour').slice(0, 3);
   const V = VOYAGE_OBLIGATOIRE;
-  return { ...t, id: V.id, nom: V.nom, etapes: [...e.slice(0, 3), etapeSejour('Cargèse', V.cargese.pos, V.etapes[3].dureeMin), ...e.slice(3)] };
+  return { ...t, id: V.id, nom: V.nom, arrivee: V.arrivee, etapes: [e[0], etapeBateau('Toulon', 'Ajaccio', decoder(e[1].poly)), e[2]] };
 }
 
+/** Le trajet s'arrête là où en est le personnage après `minutes` (changement de destination). */
+export function tronquer(t, minutes) {
+  const et = etatTrajet(t, minutes);
+  if (et.arrive) return t;
+  const etapes = t.etapes.slice(0, et.etape);
+  const e = t.etapes[et.etape];
+  if (et.fractionEtape > 0) {
+    const [fait] = couper(decoder(e.poly), et.fractionEtape * e.km);
+    etapes.push({ ...e, poly: encoder(fait), km: et.fractionEtape * e.km, dureeMin: et.fractionEtape * e.dureeMin });
+  }
+  if (!etapes.length) etapes.push({ ...e, poly: encoder([et.pos]), km: 0, dureeMin: 0 });
+  return { ...t, etapes, interrompu: true, arrivee: { nom: 'Changement de destination', pos: et.pos } };
+}
+
+/** Ajoute des points tous les `pasKm` : un long segment se dessine alors exactement là où le personnage passe. */
+export function densifier(pts, pasKm = 2) {
+  const out = [pts[0]];
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], n = Math.ceil(distanceKm(a, b) / pasKm);
+    for (let k = 1; k < n; k++) out.push([a[0] + (k / n) * (b[0] - a[0]), a[1] + (k / n) * (b[1] - a[1])]);
+    out.push(b);
+  }
+  return out;
+}
 /** Minutes de travail comprises entre `depuis` et `jusqua` (ms). */
 export function minutesDepuis(segments, depuis, jusqua) {
   return segments.reduce((s, x) => s + Math.max(0, Math.min(x.fin, jusqua) - Math.max(x.debut, depuis)) / 60e3, 0);
@@ -205,13 +218,3 @@ export function minutesAuPoint(t, p) {
   return { etape: best.etape, minutes: best.minutes, distKm: Math.sqrt(best.d2) };
 }
 
-/** Ajoute des points tous les `pasKm` : un long segment se dessine alors exactement là où le personnage passe. */
-export function densifier(pts, pasKm = 2) {
-  const out = [pts[0]];
-  for (let i = 1; i < pts.length; i++) {
-    const a = pts[i - 1], b = pts[i], n = Math.ceil(distanceKm(a, b) / pasKm);
-    for (let k = 1; k < n; k++) out.push([a[0] + (k / n) * (b[0] - a[0]), a[1] + (k / n) * (b[1] - a[1])]);
-    out.push(b);
-  }
-  return out;
-}

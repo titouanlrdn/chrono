@@ -176,7 +176,7 @@ async function synchroPartage() {
     } else {
       const infos = infosPartage(ctx());
       if (infos) {
-        const cle = JSON.stringify([infos.nom, infos.trajet, infos.pos.map((x) => x.toFixed(3)), Math.round(infos.km24)]);
+        const cle = JSON.stringify([infos.nom, infos.trajet, infos.pos.map((x) => x.toFixed(3)), Math.round(infos.km24), infos.chemin?.reste?.length]);
         if (cle !== dernierPartage.cle || Date.now() - dernierPartage.t > 30 * 60e3) {
           await S.partage.publier(infos);
           dernierPartage = { cle, t: Date.now(), retire: false };
@@ -267,7 +267,7 @@ function lancerAvec(db, uid) {
 
 async function demarrer() {
   S.onglet = lireOnglet();
-  if (location.protocol === 'file:') { lancerAvec(demoDb(), 'demo'); return; }
+  if (location.protocol === 'file:' || new URLSearchParams(location.search).has('demo')) { lancerAvec(demoDb(), 'demo'); return; }
   const client = createClient(SUPABASE_URL, SUPABASE_CLE, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
   S.deconnecter = async () => {
     await client.auth.signOut();

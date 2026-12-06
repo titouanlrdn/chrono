@@ -43,3 +43,8 @@ test('ligne publiée : nom, position arrondie, avancée, km sur 24 h, étape', (
   assert.equal(l.nom, 'Gaston');
   assert.equal(l.trajet, 'Paris → Cargèse');
 });
+
+test('le chemin (fait et à venir) est partagé tel quel', () => {
+  const l = ligneVoyageur({ nom: 'G', pos: [1, 2], chemin: { fait: ['abc'], reste: 'def' } });
+  assert.deepEqual(l.chemin, { fait: ['abc'], reste: 'def' });
+});

@@ -27,15 +27,15 @@ test('marche à 5 km/h, bateau à durée fixe', () => {
   const m = etapeMarche('A', 'B', [[45, 2], [46, 2]]);
   assert.equal(Math.round(m.km), 111);
   assert.equal(Math.round(m.dureeMin), Math.round((m.km / 5) * 60));
-  const b = etapeBateau('Toulon', 'Ajaccio', [[43, 6], [42, 8]], 611);
+  const b = etapeBateau('Toulon', 'Ajaccio', [[43, 6], [42, 8]]);
   assert.equal(b.type, 'bateau');
-  assert.equal(b.dureeMin, 611);
+  assert.equal(Math.round(b.dureeMin), Math.round((b.km / 25) * 60), 'bateau à 25 km/h');
 });
 
 test('etatTrajet : position, étape en cours, reste, arrivée', () => {
   const t = {
     id: 't', debutMin: 0,
-    etapes: [etapeMarche('A', 'B', [[45, 2], [46, 2]]), etapeBateau('B', 'C', [[46, 2], [46, 4]], 600), etapeMarche('C', 'D', [[46, 4], [46.1, 4]])],
+    etapes: [etapeMarche('A', 'B', [[45, 2], [46, 2]]), etapeBateau('B', 'C', [[46, 2], [46, 4]]), etapeMarche('C', 'D', [[46, 4], [46.1, 4]])],
   };
   const m1 = t.etapes[0].dureeMin;
   const debut = etatTrajet(t, 0);
@@ -44,7 +44,7 @@ test('etatTrajet : position, étape en cours, reste, arrivée', () => {
   const mi = etatTrajet(t, m1 / 2);
   assert.equal(mi.etape, 0);
   assert.ok(Math.abs(mi.pos[0] - 45.5) < 0.02);
-  const mer = etatTrajet(t, m1 + 300);
+  const mer = etatTrajet(t, m1 + t.etapes[1].dureeMin / 2);
   assert.equal(mer.etape, 1);
   assert.equal(mer.enMer, true);
   assert.ok(Math.abs(mer.pos[1] - 3) < 0.01, 'moitié de la traversée');
@@ -53,7 +53,7 @@ test('etatTrajet : position, étape en cours, reste, arrivée', () => {
   assert.deepEqual(fin.pos, [46.1, 4]);
   assert.equal(fin.minRestantes, 0);
   assert.equal(Math.round(fin.pct), 100);
-  assert.ok(debut.minRestantes > 600);
+  assert.ok(debut.minRestantes > t.etapes[1].dureeMin);
 });
 
 test('etatTrajet : un trajet qui commence après des heures déjà faites', () => {
@@ -74,16 +74,26 @@ test('trajet actif et suivant : le suivant part de la fin du précédent', () =>
   assert.equal(Math.round(debutProchainTrajet({ trajets: [t1] })), Math.round(t1.etapes[0].dureeMin));
 });
 
-test('voyage obligatoire : Blomet → Toulon, ferry, Cargèse, retour Ajaccio, ferry, place d\'Estienne-d\'Orves', () => {
+test('voyage obligatoire : Blomet → Toulon à pied, bateau à 25 km/h, Ajaccio → Cargèse', () => {
   const v = VOYAGE_OBLIGATOIRE;
   assert.match(v.depart.adresse, /4 rue Barthélémy/);
-  assert.match(v.cargese.adresse, /Route du Port, 20130 Cargèse/);
-  assert.equal(v.etapes[1].dureeMin, 611);
-  assert.equal(v.etapes[5].dureeMin, 780);
-  assert.match(v.arrivee.nom, /Estienne-d'Orves/);
+  assert.match(v.arrivee.adresse, /Route du Port, 20130 Cargèse/);
+  const b = etapeBateau('Toulon', 'Ajaccio', v.mer);
+  assert.ok(b.dureeMin > 600 && b.dureeMin < 780, String(b.dureeMin));
 });
 
-import { couper } from '../src/voyage.js';
+test('minutes travaillées : somme de tous les segments', () => {
+  assert.equal(minutesTravaillees([{ debut: 0, fin: 60e3 * 30 }, { debut: 0, fin: 60e3 * 90 }]), 120);
+  assert.equal(minutesTravaillees([]), 0);
+});
+
+test('trajet actif et suivant : le suivant part de la fin du précédent', () => {
+  const t1 = { id: 'a', debutMin: 0, etapes: [etapeMarche('A', 'B', [[45, 2], [46, 2]])] };
+  assert.equal(trajetActif({ trajets: [t1] }).id, 'a');
+  assert.equal(trajetActif(null), null);
+  assert.equal(Math.round(debutProchainTrajet({ trajets: [t1] })), Math.round(t1.etapes[0].dureeMin));
+});
+
 test('couper un tracé à une distance donnée', () => {
   const pts = [[45, 2], [46, 2], [47, 2]];
   const [fait, reste] = couper(pts, longueurKm(pts) / 4);
@@ -93,31 +103,32 @@ test('couper un tracé à une distance donnée', () => {
   assert.deepEqual(reste.at(-1), [47, 2]);
 });
 
-import { etapeSejour, mettreANiveauObligatoire } from '../src/voyage.js';
-test('séjour de 5 h à Cargèse : le personnage reste sur place', () => {
-  assert.deepEqual(VOYAGE_OBLIGATOIRE.etapes.map((e) => e.type), ['marche', 'bateau', 'marche', 'sejour', 'marche', 'bateau', 'marche']);
-  assert.equal(VOYAGE_OBLIGATOIRE.etapes[3].dureeMin, 300);
-  const s = etapeSejour('Cargèse', [42.1322, 8.5963], 300);
-  assert.equal(s.km, 0);
-  const t = { id: 't', debutMin: 0, etapes: [etapeMarche('A', 'Cargèse', [[42, 8.6], [42.1322, 8.5963]]), s, etapeMarche('Cargèse', 'B', [[42.1322, 8.5963], [42, 8.6]])] };
-  const m = t.etapes[0].dureeMin;
-  const pendant = etatTrajet(t, m + 150);
-  assert.equal(pendant.etape, 1);
-  assert.equal(pendant.immobile, true);
-  assert.deepEqual(pendant.pos, [42.1322, 8.5963]);
-  assert.equal(etatTrajet(t, m + 301).etape, 2);
-});
-
-test('mise à niveau du trajet déjà enregistré : on insère le séjour sans recalculer', () => {
+import { mettreANiveauObligatoire, tronquer, couper } from '../src/voyage.js';
+test('mise à niveau : on retire séjour et retour par Marseille, bateau recalculé à 25 km/h', () => {
   const pts = [[48.8, 2.3], [43.1, 5.9]];
-  const ancien = { id: 'cargese-marseille-v1', debutMin: 0, approx: false, etapes: [
-    etapeMarche('ENC Blomet', 'Toulon', pts), etapeBateau('Toulon', 'Ajaccio', pts, 611), etapeMarche('Ajaccio', 'Cargèse', pts),
-    etapeMarche('Cargèse', 'Ajaccio', pts), etapeBateau('Ajaccio', 'Marseille', pts, 780), etapeMarche('Marseille', 'X', pts)] };
+  const ancien = { id: 'cargese-marseille-v2', debutMin: 0, approx: false, etapes: [
+    etapeMarche('ENC Blomet', 'Toulon', pts), { ...etapeBateau('Toulon', 'Ajaccio', [[43, 6], [42, 8]]), dureeMin: 611 }, etapeMarche('Ajaccio', 'Cargèse', pts),
+    { type: 'sejour', de: 'Cargèse', a: 'Cargèse', poly: encoder([[42, 8]]), km: 0, dureeMin: 300 },
+    etapeMarche('Cargèse', 'Ajaccio', pts), etapeBateau('Ajaccio', 'Marseille', pts), etapeMarche('Marseille', 'X', pts)] };
   const n = mettreANiveauObligatoire(ancien);
   assert.equal(n.id, VOYAGE_OBLIGATOIRE.id);
-  assert.deepEqual(n.etapes.map((e) => e.type), ['marche', 'bateau', 'marche', 'sejour', 'marche', 'bateau', 'marche']);
-  assert.equal(n.etapes[2].poly, ancien.etapes[2].poly);
+  assert.deepEqual(n.etapes.map((e) => e.type), ['marche', 'bateau', 'marche']);
+  assert.equal(n.etapes[0].poly, ancien.etapes[0].poly);
+  assert.equal(Math.round(n.etapes[1].dureeMin), Math.round((n.etapes[1].km / 25) * 60));
   assert.equal(mettreANiveauObligatoire(n), n);
+});
+
+test('changer de destination : le trajet s\'arrête là où est le personnage', () => {
+  const t = { id: 't', debutMin: 100, etapes: [etapeMarche('A', 'B', [[45, 2], [46, 2]]), etapeMarche('B', 'C', [[46, 2], [47, 2]])] };
+  const m1 = t.etapes[0].dureeMin;
+  const cut = tronquer(t, 100 + m1 * 1.5);
+  assert.equal(cut.etapes.length, 2);
+  assert.ok(Math.abs(cut.etapes[1].dureeMin - t.etapes[1].dureeMin / 2) < 1e-6);
+  assert.ok(Math.abs(debutProchainTrajet({ trajets: [cut] }) - (100 + m1 * 1.5)) < 1e-6, 'le suivant part de maintenant');
+  const fin = etatTrajet(cut, 1e9);
+  const ici = etatTrajet(t, 100 + m1 * 1.5);
+  assert.ok(Math.abs(fin.pos[0] - ici.pos[0]) < 1e-4);
+  assert.equal(tronquer(t, 0).etapes[0].km, 0, 'pas encore parti');
 });
 
 import { minutesDepuis, bornesEtape } from '../src/voyage.js';
@@ -140,7 +151,7 @@ test('bornes d\'une étape entre deux états : km de début et de fin sur cette 
 
 import { minutesAuPoint } from '../src/voyage.js';
 test('toucher le chemin : minutes de travail depuis le début du trajet jusqu\'à ce point', () => {
-  const t = { id: 't', debutMin: 0, etapes: [etapeMarche('A', 'B', [[45, 2], [46, 2]]), etapeBateau('B', 'C', [[46, 2], [46, 4]], 600)] };
+  const t = { id: 't', debutMin: 0, etapes: [etapeMarche('A', 'B', [[45, 2], [46, 2]]), etapeBateau('B', 'C', [[46, 2], [46, 4]])] };
   const m1 = t.etapes[0].dureeMin;
   const r = minutesAuPoint(t, [45.5, 2.01]);
   assert.equal(r.etape, 0);
@@ -148,7 +159,7 @@ test('toucher le chemin : minutes de travail depuis le début du trajet jusqu\'�
   assert.ok(r.distKm < 1);
   const mer = minutesAuPoint(t, [46.02, 3]);
   assert.equal(mer.etape, 1);
-  assert.ok(Math.abs(mer.minutes - (m1 + 300)) < 10, String(mer.minutes));
+  assert.ok(Math.abs(mer.minutes - (m1 + t.etapes[1].dureeMin / 2)) < 10, String(mer.minutes));
 });
 
 import { densifier } from '../src/voyage.js';
