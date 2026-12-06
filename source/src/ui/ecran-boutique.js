@@ -1,9 +1,10 @@
 import { esc } from '../defauts.js';
 import { segmentsParJour } from '../temps.js';
 import { minutesTravaillees } from '../voyage.js';
-import { CATALOGUE, FAMILLES, NIVEAUX, ITEMS, piecesVoyage, solde, possede, acheter, porter, retirer } from '../boutique.js';
-import { marqueur, figure, pose } from './apparence.js';
+import { CATALOGUE, FAMILLES, NIVEAUX, ITEMS, piecesVoyage, solde, possede, acheter, porter, retirer, choisirCouleur } from '../boutique.js';
+import { marqueur, figure, pose, habiller, COULEURS, COULEURS_CHEVEUX } from './apparence.js';
 
+const PASTILLES = { rouge: '#e0213a', rose: '#e0218f', violet: '#8a21e0', bleu: '#2160e0', turquoise: '#21c2e0', vert: '#21e050', jaune: '#e0c221', orange: '#e06b21', marron: '#7a4a2a', noir: '#2e2e2e', blanc: '#f1ede4', or: '#f2b705' };
 const B = { essai: null, apercu: 'pied', confirme: null, message: '' };
 
 const PIECE = '<svg class="piece" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#f2b705"/><circle cx="10" cy="10" r="6.6" fill="none" stroke="#a86b00" stroke-width="1.2"/><path d="M8 6.5 h4 M8 13.5 h4 M10 6.5 v7" stroke="#a86b00" stroke-width="1.4" stroke-linecap="round"/></svg>';
@@ -16,13 +17,13 @@ export const pieces = (ctx) => {
 };
 
 /** Aperçu d'un objet seul (sur un bonhomme qui porte juste ça, avec des yeux pour les traits du visage). */
-function vignette(item) {
-  const look = { [item.emplacement]: item.id };
+function vignette(item, couleurs = {}) {
+  const look = { ...couleurs, [item.emplacement]: item.id };
   if (item.famille === 'corps' && item.emplacement !== 'yeux') look.yeux = 'yeux';
   const mode = { train: 'train', traineeTrain: 'train', avion: 'avion', traineeAvion: 'avion', bateau: 'mer' }[item.famille];
   if (mode) { const m = marqueur(look, { mode }); return `<div class="vg-mode perso ${m.cls} ${/trainee/.test(item.famille) ? 'avance' : ''}" style="width:${m.taille[0]}px;height:${m.taille[1]}px">${m.html}</div>`; }
-  if (item.famille === 'pose') return `<div class="vg-pose">${pose(look, item.id)}</div>`;
-  return `<div class="vg-fig perso ${item.famille === 'traineePied' ? 'avance' : ''}">${figure(look)}</div>`;
+  if (item.famille === 'pose') return `<div class="vg-pose">${habiller(pose(look, item.id), look)}</div>`;
+  return `<div class="vg-fig perso ${item.famille === 'traineePied' ? 'avance' : ''}">${habiller(figure(look), look)}</div>`;
 }
 
 export function rendreBoutique(zone, ctx) {
@@ -58,12 +59,18 @@ export function rendreBoutique(zone, ctx) {
     </div>
     ${essai ? `<div class="action-b">${action}<button data-b="fermer" class="petit">Annuler l'essai</button></div>` : ''}
     ${B.message ? `<p class="h" role="status">${esc(B.message)}</p>` : ''}
+    <div class="couleurs-b">
+      <div class="sous" style="margin-top:4px">Couleur du bonhomme <span class="h">· gratuit</span></div>
+      <div class="pastilles-b">${Object.keys(COULEURS).map((k) => `<button class="pastille-b ${(b.porte?.couleur || 'rouge') === k ? 'choisi' : ''}" data-couleur="${k}" aria-label="${k}" title="${k}" style="background:${PASTILLES[k]}"></button>`).join('')}</div>
+      <div class="sous">Couleur des cheveux <span class="h">· gratuit</span></div>
+      <div class="pastilles-b">${Object.entries(COULEURS_CHEVEUX).map(([k, c]) => `<button class="pastille-b ${(b.porte?.couleurCheveux || 'brun') === k ? 'choisi' : ''}" data-cheveux="${k}" aria-label="${k}" title="${k}" style="background:${c[1]}"></button>`).join('')}</div>
+    </div>
     ${FAMILLES.map(([f, titre]) => {
       const items = CATALOGUE.filter((x) => x.famille === f);
       return `<div class="sous">${titre}</div><div class="grille-b">${items.map((it) => {
         const a = possede(b, it.id), porte = b.porte?.[it.emplacement] === it.id;
         return `<button class="carte-b ${it.niveau} ${B.essai === it.id ? 'choisi' : ''}" data-item="${it.id}">
-          ${vignette(it)}
+          ${vignette(it, { couleur: b.porte?.couleur, couleurCheveux: b.porte?.couleurCheveux })}
           <span class="nom-b">${esc(it.nom)}</span>
           <span class="niv-b ${it.niveau}">${NIVEAUX[it.niveau]}</span>
           <span class="prix-b">${porte ? 'Porté' : a ? 'Possédé' : `${PIECE} ${nombre(it.prix)}`}</span>
@@ -78,6 +85,8 @@ export function rendreBoutique(zone, ctx) {
     ctx.rafraichir();
     if (B.essai) zone.querySelector('.scene-b')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   });
+  zone.querySelectorAll('[data-couleur]').forEach((el) => el.onclick = () => { ecrire(choisirCouleur(b, 'couleur', el.dataset.couleur === 'rouge' ? null : el.dataset.couleur)); });
+  zone.querySelectorAll('[data-cheveux]').forEach((el) => el.onclick = () => { ecrire(choisirCouleur(b, 'couleurCheveux', el.dataset.cheveux === 'brun' ? null : el.dataset.cheveux)); });
   zone.querySelectorAll('[data-mode]').forEach((el) => el.onclick = () => { B.apercu = el.dataset.mode; B.essai = null; ctx.rafraichir(); });
   zone.querySelectorAll('[data-b]').forEach((el) => el.onclick = () => {
     const act = el.dataset.b;

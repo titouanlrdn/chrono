@@ -50,7 +50,7 @@ export const porte = (boutique) => Object.values(boutique?.porte || {}).filter((
 // ——— Catalogue (prix modifiables ici) ———
 export const NIVEAUX = { commun: 'Commun', rare: 'Rare', epique: 'Épique', legendaire: 'Légendaire', mythique: 'Mythique' };
 export const FAMILLES = [
-  ['tete', 'Chapeaux'], ['visage', 'Lunettes'], ['cou', 'Cou'], ['dos', 'Dos'], ['jambes', 'Jambes'], ['pieds', 'Pieds'],
+  ['tete', 'Chapeaux'], ['visage', 'Lunettes'], ['cou', 'Cou'], ['dos', 'Dos'], ['jambes', 'Jambes et robes'], ['pieds', 'Pieds'],
   ['physique', 'Silhouette'], ['corps', 'Visage et corps'], ['compagnon', 'Compagnons'], ['traineePied', 'Traînées à pied'],
   ['pose', 'Poses au repos'], ['train', 'Décors de train'], ['traineeTrain', 'Traînées de train'],
   ['avion', 'Décors d\'avion'], ['traineeAvion', 'Traînées d\'avion'], ['bateau', 'Décors de bateau'],
@@ -61,13 +61,17 @@ export const CATALOGUE = [
   I('paille', 'Chapeau de paille', 'tete', 'rare', 25), I('beret', 'Béret', 'tete', 'rare', 28), I('hautforme', 'Haut-de-forme', 'tete', 'epique', 80),
   I('fleurs', 'Couronne de fleurs', 'tete', 'epique', 90), I('couronne', 'Couronne dorée', 'tete', 'legendaire', 400), I('aureole', 'Auréole', 'tete', 'mythique', 600),
   I('lunettes', 'Lunettes rondes', 'visage', 'commun', 10), I('soleil', 'Lunettes de soleil', 'visage', 'epique', 70),
-  I('noeud', 'Nœud papillon', 'cou', 'commun', 9), I('echarpe', 'Écharpe', 'cou', 'commun', 12),
+  I('noeud', 'Nœud papillon', 'cou', 'commun', 9), I('collier', 'Collier de perles', 'cou', 'rare', 40), I('echarpe', 'Écharpe', 'cou', 'commun', 12),
   I('sac', 'Sac à dos', 'dos', 'rare', 35), I('cape', 'Cape', 'dos', 'epique', 100), I('ailes', 'Ailes', 'dos', 'legendaire', 350),
-  I('short', 'Short', 'jambes', 'rare', 30), I('jean', 'Jean', 'jambes', 'rare', 38), I('baskets', 'Baskets', 'pieds', 'rare', 42),
+  I('short', 'Short', 'jambes', 'rare', 30), I('jean', 'Jean', 'jambes', 'rare', 38), I('jupe', 'Jupe', 'jambes', 'rare', 30), I('robe', 'Robe', 'jambes', 'epique', 110), I('baskets', 'Baskets', 'pieds', 'rare', 42),
   I('muscle', 'Musclé', 'physique', 'epique', 150), I('colosse', 'Colosse', 'physique', 'legendaire', 450),
   I('yeux', 'Yeux', 'corps', 'commun', 4, 'yeux'), I('sourire', 'Sourire', 'corps', 'commun', 6, 'bouche'), I('sourcils', 'Sourcils', 'corps', 'commun', 9, 'sourcils'),
   I('joues', 'Joues roses', 'corps', 'rare', 25, 'joues'), I('nez', 'Nez', 'corps', 'rare', 30, 'nez'), I('oreilles', 'Oreilles', 'corps', 'rare', 35, 'oreilles'),
   I('cheveux', 'Cheveux courts', 'corps', 'epique', 80, 'cheveux'), I('boucles', 'Cheveux bouclés', 'corps', 'epique', 100, 'cheveux'),
+  I('cils', 'Cils', 'corps', 'commun', 6, 'cils'), I('barrette', 'Nœud dans les cheveux', 'corps', 'commun', 12, 'barrette'),
+  I('levres', 'Rouge à lèvres', 'corps', 'rare', 30, 'levres'), I('bijoux', 'Boucles d\'oreilles', 'corps', 'rare', 35, 'bijoux'),
+  I('longs', 'Cheveux longs', 'corps', 'epique', 80, 'cheveux'), I('queue', 'Queue de cheval', 'corps', 'epique', 85, 'cheveux'),
+  I('chignon', 'Chignon', 'corps', 'epique', 85, 'cheveux'), I('nattes', 'Nattes', 'corps', 'epique', 95, 'cheveux'),
   I('mains', 'Mains à doigts', 'corps', 'epique', 120, 'mains'), I('clin', 'Yeux qui clignent', 'corps', 'legendaire', 250, 'yeux'),
   I('barbe', 'Barbe', 'corps', 'legendaire', 300, 'barbe'), I('expressif', 'Visage expressif', 'corps', 'mythique', 800, 'bouche'),
   I('chat', 'Chat', 'compagnon', 'epique', 120), I('chien', 'Chien', 'compagnon', 'epique', 140), I('renard', 'Renard', 'compagnon', 'legendaire', 250),
@@ -87,3 +91,10 @@ export const CATALOGUE = [
   I('bateau-arcenciel', 'Voile arc-en-ciel', 'bateau', 'legendaire', 300), I('bateau-galion', 'Galion doré', 'bateau', 'mythique', 700),
 ];
 export const ITEMS = Object.fromEntries(CATALOGUE.map((x) => [x.id, x]));
+
+/** Couleur du bonhomme ou des cheveux : gratuite, modifiable à volonté. */
+export function choisirCouleur(boutique, cle, valeur) {
+  const porte = { ...(boutique?.porte || {}) };
+  if (valeur) porte[cle] = valeur; else delete porte[cle];
+  return { achats: boutique?.achats || [], ...boutique, porte };
+}

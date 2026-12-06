@@ -9,7 +9,7 @@ import { rendreChrono, majChrono } from './ecran-chrono.js';
 import { rendreStats } from './ecran-stats.js';
 import { rendreBiblio } from './ecran-biblio.js';
 import { rendreBoutique } from './ecran-boutique.js';
-import { figure, renommerIds, mascotteOnglet } from './apparence.js';
+import { figure, renommerIds, mascotteOnglet, habiller } from './apparence.js';
 import { rendreVoyage, majVoyage, majAutres, infosPartage } from './ecran-voyage.js';
 import { creerPartage } from '../partage.js';
 import { rendreReglages } from './reglages.js';
@@ -90,8 +90,8 @@ function mascotte() {
   try { look = JSON.parse(localStorage.getItem('chrono.look') || '{}'); } catch {}
   let m = bloc.querySelector('.ouv-mascotte');
   if (!m) { m = document.createElement('div'); m.className = 'ouv-mascotte'; bloc.prepend(m); }
-  m.innerHTML = renommerIds(`<div class="perso avance mascotte-marche">${figure(look, 'marche')}</div>`, 'bm');
-  setTimeout(() => { m.innerHTML = renommerIds(`<div class="perso">${figure(look, 'accueil')}</div>`, 'bm'); }, 1450);
+  m.innerHTML = renommerIds(`<div class="perso avance mascotte-marche">${habiller(figure(look, 'marche'), look)}</div>`, 'bm');
+  setTimeout(() => { m.innerHTML = renommerIds(`<div class="perso">${habiller(figure(look, 'accueil'), look)}</div>`, 'bm'); }, 1450);
 }
 mascotte();
 

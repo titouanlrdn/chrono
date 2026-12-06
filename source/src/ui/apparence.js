@@ -50,10 +50,30 @@ function traits(look) {
   if (a(look, 'barbe')) s += `<path d="M15.2 17.5 Q16 26.5 24 26.5 Q32 26.5 32.8 17.5 Q30 22.6 24 22.6 Q18 22.6 15.2 17.5 Z" fill="#5a3214"/><path d="M21.4 22.2 Q24 23.6 26.6 22.2" stroke="#f4dcc6" stroke-width=".7" fill="none"/>`;
   return s;
 }
+// Cheveux : couleurs repères #4a2a12 (base), #6b3d1c (moyen), #8a5428 (reflet), remplacées par la couleur choisie.
+function cheveuxArriere(id) {
+  if (id === 'longs') return `<path d="M13.6 13 Q12.4 26 14.6 32 Q24 34.5 33.4 32 Q35.6 26 34.4 13 Z" fill="#4a2a12"/><path d="M16 22 Q16.4 28 17.4 31 M31.6 22 Q31.4 28 30.6 31" stroke="#6b3d1c" stroke-width=".7" fill="none"/>`;
+  if (id === 'queue') return `<path d="M31 9 Q40 12 37.6 24 Q36.4 30 34 31 Q35 24 33.6 18 Z" fill="#4a2a12"/><path d="M34.4 14 Q37.6 18 36 26" stroke="#6b3d1c" stroke-width=".7" fill="none"/>`;
+  if (id === 'nattes') return [14.4, 33.6].map((x) => [0, 1, 2, 3].map((k) => `<ellipse cx="${x + (x < 24 ? -0.3 : 0.3) * k}" cy="${21 + k * 3}" rx="2" ry="1.9" fill="${k % 2 ? '#6b3d1c' : '#4a2a12'}"/>`).join('') + `<circle cx="${x + (x < 24 ? -1.2 : 1.2)}" cy="33.4" r="1" fill="#f28cb1"/>`).join('');
+  return '';
+}
 function cheveux(id) {
+  const frange = `<path d="M14.2 13 Q14 4.5 24 4.6 Q34 4.5 33.8 13 Q30.5 8.6 24 9.2 Q17.5 8.6 14.2 13 Z" fill="#4a2a12"/><path d="M18 6.8 Q22 5.6 26 6.4" stroke="#6b3d1c" stroke-width=".7" fill="none"/>`;
+  if (id === 'longs') return `${frange}<path d="M14.2 12.6 Q13.2 18 14.4 23.4 L16.4 22 Q15.6 17 16.6 11.6 Z M33.8 12.6 Q34.8 18 33.6 23.4 L31.6 22 Q32.4 17 31.4 11.6 Z" fill="#4a2a12"/>`;
+  if (id === 'queue') return `${frange}<circle cx="32.6" cy="10.4" r="1.2" fill="#f28cb1"/>`;
+  if (id === 'chignon') return `<circle cx="24" cy="3.4" r="4.2" fill="#4a2a12"/><path d="M21.4 2.4 Q24 0.6 26.6 2.4" stroke="#6b3d1c" stroke-width=".7" fill="none"/>${frange}`;
+  if (id === 'nattes') return frange;
   if (id === 'cheveux') return `<path d="M14.2 13 Q14 4.5 24 4.6 Q34 4.5 33.8 13 Q30.5 8.6 24 9.2 Q17.5 8.6 14.2 13 Z" fill="#4a2a12"/><path d="M18 6.8 Q22 5.6 26 6.4" stroke="#6b3d1c" stroke-width=".7" fill="none"/>`;
   if (id === 'boucles') return [[15.2, 11.5], [16.6, 7.6], [19.6, 5.2], [23.4, 4.3], [27.4, 4.8], [30.6, 7], [32.6, 10.6], [21.5, 7.8], [26, 7.4]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.6" fill="#6b3d1c"/><circle cx="${x - 0.7}" cy="${y - 0.8}" r=".9" fill="#8a5428"/>`).join('');
   return '';
+}
+function bijoux(look) {
+  let s = '';
+  if (a(look, 'cils')) s += `<path d="M19.2 15.2 l-.9 -1.1 M20.4 14.8 l-.3 -1.3 M21.7 15 l.3 -1.2 M26 15 l-.3 -1.2 M27.4 14.8 l.3 -1.3 M28.7 15.2 l.9 -1.1" stroke="#1c1917" stroke-width=".55" stroke-linecap="round"/>`;
+  if (a(look, 'levres')) s += `<path d="M21.2 21 Q22.6 20.2 24 21 Q25.4 20.2 26.8 21 Q24 24 21.2 21 Z" fill="#d6336c"/><path d="M22.4 21.4 Q24 22 25.6 21.4" stroke="#f783ac" stroke-width=".5" fill="none"/>`;
+  if (a(look, 'barrette')) s += `<path d="M31.4 7.6 L28.6 5.6 L28.6 9.6 Z M31.4 7.6 L34.2 5.6 L34.2 9.6 Z" fill="#f06595"/><circle cx="31.4" cy="7.6" r="1" fill="#c2255c"/>`;
+  if (a(look, 'bijoux')) s += `<circle cx="13.8" cy="20" r="1.1" fill="url(#bh-or)"/><circle cx="34.2" cy="20" r="1.1" fill="url(#bh-or)"/><circle cx="13.8" cy="21.8" r=".7" fill="#74c0fc"/><circle cx="34.2" cy="21.8" r=".7" fill="#74c0fc"/>`;
+  return s;
 }
 function lunettes(id) {
   if (id === 'lunettes') return `<circle cx="20.6" cy="16.6" r="2.6" fill="#ffffff" fill-opacity=".25" stroke="#2a2724" stroke-width=".8"/><circle cx="27.4" cy="16.6" r="2.6" fill="#ffffff" fill-opacity=".25" stroke="#2a2724" stroke-width=".8"/><path d="M23.2 16.4 h1.6 M18 16 L14.6 14.8 M30 16 L33.4 14.8" stroke="#2a2724" stroke-width=".8"/>`;
@@ -62,10 +82,10 @@ function lunettes(id) {
 }
 /** La tête seule, avec ses cosmétiques (sert aussi pour les poses et le bateau). */
 export function tete(look) {
-  return `${a(look, 'oreilles') ? `<ellipse cx="13.6" cy="15.6" rx="2" ry="3" fill="#c4142d"/><ellipse cx="34.4" cy="15.6" rx="2" ry="3" fill="#9c0c20"/>` : ''}
+  return `${cheveuxArriere(a(look, 'cheveux'))}${a(look, 'oreilles') ? `<ellipse cx="13.6" cy="15.6" rx="2" ry="3" fill="#c4142d"/><ellipse cx="34.4" cy="15.6" rx="2" ry="3" fill="#9c0c20"/>` : ''}
     <circle cx="24" cy="15" r="10" fill="url(#bh-tete)"/>
     <ellipse cx="20.5" cy="10" rx="3.6" ry="2.2" fill="#fff" opacity=".55" transform="rotate(-25 20.5 10)"/>
-    ${cheveux(a(look, 'cheveux'))}${traits(look)}${lunettes(a(look, 'visage'))}${chapeau(a(look, 'tete'))}`;
+    ${cheveux(a(look, 'cheveux'))}${traits(look)}${bijoux(look)}${lunettes(a(look, 'visage'))}${chapeau(a(look, 'tete'))}`;
 }
 
 // ——— Corps ———
@@ -91,8 +111,15 @@ function dosArriere(id) {
   return '';
 }
 function cou(id) {
+  if (id === 'collier') return `<path d="M17 26.6 Q24 31.4 31 26.6" fill="none" stroke="none"/>${[0, 1, 2, 3, 4, 5, 6].map((k) => { const t = k / 6, x = 17 + 14 * t, y = 26.6 + 4.8 * 4 * t * (1 - t) * 0.5 * 2; return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r=".95" fill="#fbf7ee" stroke="#d8d0bd" stroke-width=".25"/>`; }).join('')}`;
   if (id === 'noeud') return `<path d="M24 26.4 L19.6 24.4 L19.6 28.4 Z M24 26.4 L28.4 24.4 L28.4 28.4 Z" fill="#2a2470"/><circle cx="24" cy="26.4" r="1.1" fill="#4c43b8"/>`;
   if (id === 'echarpe') return `<path d="M15.8 25 Q24 29.4 32.2 25 L32.2 28 Q24 32 15.8 28 Z" fill="#f2a330"/><rect x="26.6" y="27" width="3.2" height="9" rx="1.2" fill="#d4881a"/><path d="M27 34 h2.4 M27 35.4 h2.4" stroke="#b56f0c" stroke-width=".4"/>`;
+  return '';
+}
+function habit(look) {
+  const j = a(look, 'jambes');
+  if (j === 'jupe') return `<path d="M15.6 35.5 Q24 37.2 32.4 35.5 L35.6 44 Q24 46.4 12.4 44 Z" fill="#e64980"/><path d="M15.6 35.5 Q24 37.2 32.4 35.5" stroke="#c2255c" stroke-width=".8" fill="none"/><path d="M19 37 L17.6 44.8 M24 37.4 V45.6 M29 37 L30.4 44.8" stroke="#c2255c" stroke-width=".5" opacity=".7"/>`;
+  if (j === 'robe') return `<path d="M16.2 25.6 Q24 23.4 31.8 25.6 L32.6 34 L37 45 Q24 48 11 45 L15.4 34 Z" fill="#7048e8"/><path d="M16.2 25.6 Q24 23.4 31.8 25.6 L32 28 Q24 26.4 16 28 Z" fill="#9775fa"/><path d="M15.4 34 Q24 35.6 32.6 34" stroke="#5f3dc4" stroke-width="1" fill="none"/>${[[18, 40], [24, 42], [30, 40], [21, 37.4], [27, 37.4]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r=".6" fill="#e5dbff"/>`).join('')}`;
   return '';
 }
 function torse(look) {
@@ -116,7 +143,7 @@ export function bonhomme(look, pose = 'marche') {
     ${bras('bras bd', 30.5, 27, 34, 37, true, look)}
     ${jambe('jambe jd', 27, 38, 28.5, 47, true, look)}
     ${jambe('jambe jg', 21, 38, 19.5, 47.5, false, look)}
-    ${torse(look)}
+    ${torse(look)}${habit(look)}
     ${a(look, 'dos') === 'sac' ? '<path d="M29.6 25.6 L28 36" stroke="#3f6b17" stroke-width="1.2"/>' : ''}
     ${cou(a(look, 'cou'))}
     ${bras('bras bg', ...pBras, false, look)}
@@ -287,7 +314,11 @@ export function train(look) {
  * Marqueur complet selon l'état : véhicule, pose au repos ou bonhomme.
  * Renvoie { html, cls, taille: [w, h], ancre: [x, y] }.
  */
-export function marqueur(look, { mode, bouge, arrive, immobile }) {
+export function marqueur(look, etat) {
+  const m = marqueurBrut(look, etat);
+  return { ...m, html: habiller(m.html, look) };
+}
+function marqueurBrut(look, { mode, bouge, arrive, immobile }) {
   if (mode === 'train') return { html: `<div class="fig-bh">${traineeVehicule(a(look, 'traineeTrain'))}${train(look)}</div>`, cls: 'rail', taille: [60, 43], ancre: [30, 38] };
   if (mode === 'avion') return { html: `<div class="fig-bh">${traineeVehicule(a(look, 'traineeAvion'))}${avion(look)}</div>`, cls: 'air', taille: [56, 46], ancre: [28, 40] };
   if (mode === 'mer') return { html: bateau(look), cls: 'mer', taille: [54, 49], ancre: [27, 41] };
@@ -300,6 +331,9 @@ export const renommerIds = (html, p) => html.replace(/id="bh-/g, `id="${p}-`).re
 
 /** La mascotte dans chaque onglet : elle marche quand tu travailles, lit dans la bibliothèque, regarde tes stats. */
 export function mascotteOnglet(look, onglet, travaille) {
+  return habiller(mascotteBrute(look, onglet, travaille), look);
+}
+function mascotteBrute(look, onglet, travaille) {
   if (onglet === 'bibliotheque') return pose(look, 'livre').replace('fig-bh repos', 'fig-bh repos lit');
   if (onglet === 'stats') {
     const tableau = `<rect x="38" y="14" width="22" height="18" rx="2" fill="#fbfaf6" stroke="#9a948a" stroke-width=".8"/><rect x="42" y="24" width="3" height="5" fill="#3b8ff0"/><rect x="47" y="20" width="3" height="9" fill="#5fc35a"/><rect x="52" y="17" width="3" height="12" fill="#f2a330"/><path d="M49 32 v16 M44 48 h10" stroke="#7a4f24" stroke-width="1.4"/>`;
@@ -307,3 +341,43 @@ export function mascotteOnglet(look, onglet, travaille) {
   }
   return figure(look, travaille ? 'marche' : 'accueil');
 }
+
+// ——— Couleurs (gratuites) : du bonhomme et des cheveux ———
+export const COULEURS = {
+  rouge: null, rose: 330, violet: 270, bleu: 215, turquoise: 180, vert: 135, jaune: 50, orange: 25,
+  marron: 'marron', noir: 'noir', blanc: 'blanc', or: 'or',
+};
+export const COULEURS_CHEVEUX = { brun: ['#4a2a12', '#6b3d1c', '#8a5428'], noir: ['#1a1716', '#2e2a28', '#4a4440'], blond: ['#c99a2e', '#e2b84a', '#f5d77a'], roux: ['#a8441a', '#cf5e24', '#e8834a'], chatain: ['#6b4423', '#8a5a34', '#a8774a'], gris: ['#8a8680', '#aaa59e', '#cfcac2'], rose: ['#c2255c', '#e64980', '#f783ac'], bleu: ['#1c4fa8', '#3b74d8', '#74a8f0'] };
+
+function hexHsl(h) {
+  const r = parseInt(h.slice(0, 2), 16) / 255, g = parseInt(h.slice(2, 4), 16) / 255, b = parseInt(h.slice(4, 6), 16) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+  const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+  return [s, l];
+}
+function hslHex(h, s, l) {
+  const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = l - c / 2;
+  const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return [r, g, b].map((v) => Math.round((v + m) * 255).toString(16).padStart(2, '0')).join('');
+}
+/** Recolore le bonhomme (ses rouges seulement) dans la teinte choisie. */
+export function teinter(html, couleur) {
+  const t = COULEURS[couleur];
+  if (!t) return html;
+  return html.replace(new RegExp(`#(${ROUGES.join('|')})`, 'gi'), (_, h) => {
+    const [s, l] = hexHsl(h.toLowerCase());
+    if (t === 'noir') return `#${hslHex(0, 0, l * 0.42)}`;
+    if (t === 'blanc') return `#${hslHex(40, 0.12, 0.62 + l * 0.38)}`;
+    if (t === 'marron') return `#${hslHex(24, s * 0.55, l * 0.72)}`;
+    if (t === 'or') return `#${hslHex(44, Math.min(1, s * 0.95), Math.min(0.92, l * 1.05 + 0.08))}`;
+    return `#${hslHex(t, s, l)}`;
+  });
+}
+const CHEV_BASE = ['#4a2a12', '#6b3d1c', '#8a5428'];
+export function coiffer(html, couleur) {
+  const c = COULEURS_CHEVEUX[couleur];
+  if (!c || couleur === 'brun') return html;
+  return CHEV_BASE.reduce((h, base, i) => h.split(base).join(c[i]), html);
+}
+/** Applique les couleurs choisies à un rendu. */
+export const habiller = (html, look) => coiffer(teinter(html, look?.couleur), look?.couleurCheveux);

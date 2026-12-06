@@ -452,3 +452,6 @@ body.fond-biblio .onglets button.actif{color:#fff}
 .bh .bouche-actif{display:none}
 .perso.avance .bh .bouche-actif,.bh.accueil .bouche-actif{display:inline}
 .perso.avance .bh .bouche-calme,.bh.accueil .bouche-calme{display:none}
+.pastilles-b{display:flex;flex-wrap:wrap;gap:8px}
+.pastille-b{width:34px;height:34px;min-height:0;padding:0;border-radius:50%;border:2px solid rgba(0,0,0,.12)}
+.pastille-b.choisi{outline:2.5px solid var(--ink);outline-offset:2px}
