@@ -8,6 +8,8 @@ import { REGLAGES_DEFAUT, esc } from '../defauts.js';
 import { rendreChrono, majChrono } from './ecran-chrono.js';
 import { rendreStats } from './ecran-stats.js';
 import { rendreBiblio } from './ecran-biblio.js';
+import { rendreBoutique } from './ecran-boutique.js';
+import { figure, renommerIds } from './apparence.js';
 import { rendreVoyage, majVoyage, majAutres, infosPartage } from './ecran-voyage.js';
 import { creerPartage } from '../partage.js';
 import { rendreReglages } from './reglages.js';
@@ -22,7 +24,7 @@ const S = {
   recu: false, onglet: 'chrono', jourVu: null, store: null, gardeFouVu: new Set(), defautsEcrits: false, ui: {},
 };
 
-const lireOnglet = () => { const h = location.hash.slice(1); return ['chrono', 'minuteur', 'stats', 'bibliotheque', 'voyage', 'reglages'].includes(h) ? h : 'chrono'; };
+const lireOnglet = () => { const h = location.hash.slice(1); return ['chrono', 'minuteur', 'stats', 'bibliotheque', 'voyage', 'boutique', 'reglages'].includes(h) ? h : 'chrono'; };
 
 function ctx() {
   const maintenant = Date.now();
@@ -36,7 +38,7 @@ function ctx() {
     nom: (id) => parId.get(id)?.nom || 'Matière supprimée',
     couleur: (id) => parId.get(id)?.couleur || '#888780',
     duree: (ms) => formatDuree(ms / 60e3),
-    voyages: S.donnees.voyages || null, confirme: !!S.donnees.confirme, partage: S.partage || null, partageErreur: S.partageErreur || '',
+    voyages: S.donnees.voyages || null, boutique: S.donnees.boutique || { achats: [], porte: {} }, confirme: !!S.donnees.confirme, partage: S.partage || null, partageErreur: S.partageErreur || '',
     nouvelId, appliquer: (w) => S.store.appliquer(w), ui: S.ui, rafraichir: rendre, deconnecter: () => S.deconnecter?.(),
   };
 }
@@ -80,6 +82,19 @@ function basculerTheme() {
   rendre();
 }
 
+// La mascotte arrive en marchant sur l'écran d'ouverture, avec ses cosmétiques, puis fait signe.
+function mascotte() {
+  const bloc = document.querySelector('#ouverture .ouv-bloc');
+  if (!bloc) return;
+  let look = {};
+  try { look = JSON.parse(localStorage.getItem('chrono.look') || '{}'); } catch {}
+  let m = bloc.querySelector('.ouv-mascotte');
+  if (!m) { m = document.createElement('div'); m.className = 'ouv-mascotte'; bloc.prepend(m); }
+  m.innerHTML = renommerIds(`<div class="perso avance mascotte-marche">${figure(look, 'marche')}</div>`, 'bm');
+  setTimeout(() => { m.innerHTML = renommerIds(`<div class="perso">${figure(look, 'accueil')}</div>`, 'bm'); }, 1450);
+}
+mascotte();
+
 function fermerOuverture() {
   const o = document.getElementById('ouverture');
   if (!o || o.classList.contains('fin')) return;
@@ -93,6 +108,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) { cacheDepuis = Date.now(); return; }
   if (o && cacheDepuis && Date.now() - cacheDepuis > 10 * 60e3) {
     window.__nouvellePhrase?.();
+    mascotte();
     o.classList.remove('fin', 'cache');
     setTimeout(fermerOuverture, 2400);
   }
@@ -111,7 +127,7 @@ function rendre() {
       <div class="top" style="justify-content:flex-end;margin-bottom:0;gap:2px"><button class="icone" data-a="theme" aria-label="${sombre() ? 'Passer en mode clair' : 'Passer en mode sombre'}" title="${sombre() ? 'Mode clair' : 'Mode sombre'}">${sombre() ? ICONES.soleil : ICONES.lune}</button><button class="icone" data-a="reglages" aria-label="Réglages" title="Réglages">${ICONES.reglages}</button></div>
       ${reseau}<div id="ecran"></div></div>
     <nav class="onglets">
-      ${[['chrono', 'Chrono'], ['minuteur', 'Minuteur'], ['stats', 'Stats'], ['bibliotheque', 'Biblio'], ['voyage', 'Voyage']].map(([id, t]) => `<button data-a="onglet" data-id="${id}" class="${S.onglet === id ? 'actif' : ''}">${t}</button>`).join('')}
+      ${[['chrono', 'Chrono'], ['minuteur', 'Minuteur'], ['stats', 'Stats'], ['bibliotheque', 'Biblio'], ['voyage', 'Voyage'], ['boutique', 'Boutique']].map(([id, t]) => `<button data-a="onglet" data-id="${id}" class="${S.onglet === id ? 'actif' : ''}">${t}</button>`).join('')}
     </nav>`;
   const ecran = racine.querySelector('#ecran');
   if (S.onglet === 'chrono') rendreChrono(ecran, c);
@@ -119,6 +135,7 @@ function rendre() {
   else if (S.onglet === 'bibliotheque') rendreBiblio(ecran, c);
   else if (S.onglet === 'minuteur') rendreMinuteur(ecran, c, lancerProg);
   else if (S.onglet === 'voyage') rendreVoyage(ecran, c);
+  else if (S.onglet === 'boutique') rendreBoutique(ecran, c);
   else rendreReglages(ecran, c);
   verifierGardeFou(c);
 }
@@ -176,7 +193,7 @@ async function synchroPartage() {
     } else {
       const infos = infosPartage(ctx());
       if (infos) {
-        const cle = JSON.stringify([infos.nom, infos.trajet, infos.pos.map((x) => x.toFixed(3)), Math.round(infos.km24), infos.chemin?.reste?.length, infos.travaille]);
+        const cle = JSON.stringify([infos.nom, infos.trajet, infos.pos.map((x) => x.toFixed(3)), Math.round(infos.km24), infos.chemin?.reste?.length, infos.travaille, infos.look]);
         const force = Date.now() - dernierPartage.t > 30 * 60e3;
         if (cle !== dernierPartage.cle || force) {
           // le trajet complet n'est renvoyé que s'il a changé (ou toutes les 30 min)
@@ -265,6 +282,7 @@ function lancerAvec(db, uid) {
     S.recu = true;
     if (d.confirme && !d.reglages && !S.defautsEcrits) { S.defautsEcrits = true; S.store.appliquer([{ op: 'set', cle: 'reglages', valeur: REGLAGES_DEFAUT }]); }
     rendre();
+    try { if (d.boutique) localStorage.setItem('chrono.look', JSON.stringify(d.boutique.porte || {})); } catch {}
     if (d.confirme && !S.premierPartage) { S.premierPartage = true; setTimeout(synchroPartage, 1500); }
     else if (d.confirme) { clearTimeout(S.minuteurPartage); S.minuteurPartage = setTimeout(synchroPartage, 1200); }
   });

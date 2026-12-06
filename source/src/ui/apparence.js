@@ -1,0 +1,274 @@
+// Dessin du bonhomme (vu de trois quarts du dessus) et de tous ses cosmétiques, à pied, au repos et dans les véhicules.
+// Les couleurs des cosmétiques évitent volontairement les rouges du bonhomme : `bleuir` ne recolore que lui.
+
+export const DEFS = `<defs>
+  <radialGradient id="bh-tete" cx="38%" cy="28%" r="78%"><stop offset="0" stop-color="#ffb3bb"/><stop offset=".22" stop-color="#ff5b6d"/><stop offset=".62" stop-color="#df1d37"/><stop offset="1" stop-color="#8d0719"/></radialGradient>
+  <radialGradient id="bh-corps" cx="35%" cy="22%" r="85%"><stop offset="0" stop-color="#ff7a88"/><stop offset=".5" stop-color="#e0213a"/><stop offset="1" stop-color="#8a0618"/></radialGradient>
+  <radialGradient id="bh-epaules" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#ff8f9b"/><stop offset="1" stop-color="#e0263e"/></radialGradient>
+  <linearGradient id="bh-membre" x1="0" x2="1"><stop offset="0" stop-color="#ff5d6e"/><stop offset=".55" stop-color="#d51b34"/><stop offset="1" stop-color="#8f0a1d"/></linearGradient>
+  <linearGradient id="bh-coque" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5d6e"/><stop offset=".6" stop-color="#d41a33"/><stop offset="1" stop-color="#7d0616"/></linearGradient>
+  <linearGradient id="bh-pont" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6e3c4"/><stop offset="1" stop-color="#d9b98a"/></linearGradient>
+  <linearGradient id="bh-or" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff1b8"/><stop offset=".5" stop-color="#f2b705"/><stop offset="1" stop-color="#a86b00"/></linearGradient>
+  <radialGradient id="bh-ombre"><stop offset="0" stop-color="#000" stop-opacity=".45"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs>`;
+
+const ROUGES = ['7d0616', '8a0618', '8a0a1c', '8d0719', '8f0a1d', '930b1f', '9c0c20', 'a10e23', 'c4142d', 'd41a33', 'd51b34', 'd81d36', 'df1d37', 'e0213a', 'e0263e', 'ff5b6d', 'ff5d6e', 'ff7a88', 'ff8f9b', 'ffb3bb', 'b8112a'];
+/** Même figure en bleu (pour les autres) : seul le bonhomme change de couleur, pas ses cosmétiques. */
+export const bleuir = (svg) => svg.replace(/bh-/g, 'bb-').replace(new RegExp(`#(${ROUGES.join('|')})`, 'g'), (_, h) => `#${h.slice(4)}${h.slice(2, 4)}${h.slice(0, 2)}`);
+
+const a = (look, slot) => look?.[slot];
+const etoile = (x, y, r, c) => `<path d="M${x} ${y - r} L${x + r * 0.25} ${y - r * 0.25} L${x + r} ${y} L${x + r * 0.25} ${y + r * 0.25} L${x} ${y + r} L${x - r * 0.25} ${y + r * 0.25} L${x - r} ${y} L${x - r * 0.25} ${y - r * 0.25} Z" fill="${c}"/>`;
+
+// ——— Tête (repère : centre 24,15, rayon 10) ———
+function chapeau(id) {
+  switch (id) {
+    case 'casquette': return `<path d="M14.5 12 Q16 3 24 3 Q32 3 33.5 12 Q24 9 14.5 12 Z" fill="#2f6fc0"/><path d="M14.5 12 Q24 9 33.5 12" stroke="#1d4f94" stroke-width="1.4" fill="none"/><path d="M29 11 Q37 10 39 13 Q34 14 30 13.5 Z" fill="#1d4f94"/><circle cx="24" cy="3.4" r="1" fill="#1d4f94"/>`;
+    case 'bandana': return `<path d="M14.3 11 Q24 4 33.7 11 L33.4 13.6 Q24 8.5 14.6 13.6 Z" fill="#3a86d8"/>${[18, 22, 26, 30].map((x, i) => `<circle cx="${x}" cy="${9.6 - (i % 2)}" r=".6" fill="#fff"/>`).join('')}<path d="M14.5 12.5 L10.5 16 L13.5 15.6 L12 18.5 L15.5 14 Z" fill="#2c6cb4"/>`;
+    case 'bonnet': return `<path d="M14 13 Q13.5 1.5 24 1.5 Q34.5 1.5 34 13 Z" fill="#1f9a72"/><path d="M13.6 11.2 Q24 8 34.4 11.2 L34.4 14 Q24 11 13.6 14 Z" fill="#0e5c45"/>${[17, 20, 23, 26, 29].map((x) => `<path d="M${x} 3.5 v6" stroke="#2cb488" stroke-width=".7"/>`).join('')}<circle cx="24" cy="1.2" r="2.6" fill="#e4f6ee"/>`;
+    case 'paille': return `<ellipse cx="24" cy="9.5" rx="16" ry="5.2" fill="#f3c96b"/><ellipse cx="24" cy="9.5" rx="16" ry="5.2" fill="none" stroke="#c8952e" stroke-width=".6"/><path d="M16.5 9.5 Q16.5 1.5 24 1.5 Q31.5 1.5 31.5 9.5 Z" fill="#eab550"/><path d="M16.6 7.4 Q24 5.4 31.4 7.4 L31.5 9.3 Q24 7.4 16.5 9.3 Z" fill="#3b6fd8"/>`;
+    case 'beret': return `<ellipse cx="22.5" cy="7.5" rx="11" ry="5" fill="#2a2724"/><ellipse cx="21" cy="6" rx="5" ry="1.8" fill="#4a4540" opacity=".6"/><path d="M23 2.6 v-2" stroke="#2a2724" stroke-width="1.4" stroke-linecap="round"/>`;
+    case 'hautforme': return `<ellipse cx="24" cy="9.2" rx="13" ry="3.6" fill="#1f1d1b"/><path d="M17 9 L17.5 -6 Q24 -8 30.5 -6 L31 9 Q24 11 17 9 Z" fill="#2a2724"/><path d="M17.4 4.5 Q24 6.3 30.6 4.5 L30.8 7.4 Q24 9.2 17.2 7.4 Z" fill="#6c3fb5"/><ellipse cx="24" cy="-6.4" rx="6.5" ry="1.8" fill="#3a3632"/><path d="M19 -4 v9" stroke="#55504a" stroke-width=".8"/>`;
+    case 'fleurs': return `<path d="M14.6 9.5 Q24 3 33.4 9.5" stroke="#5c9a2a" stroke-width="1.6" fill="none"/>${[[15.5, 9.3, '#f28cb1'], [19, 6.3, '#ffd36b'], [23, 5, '#f5b3c9'], [27, 5.2, '#ffffff'], [31, 6.8, '#f28cb1'], [33, 9.4, '#ffd36b']].map(([x, y, c]) => `<g>${[0, 72, 144, 216, 288].map((r) => `<ellipse cx="${x}" cy="${y - 1.5}" rx=".9" ry="1.5" fill="${c}" transform="rotate(${r} ${x} ${y})"/>`).join('')}<circle cx="${x}" cy="${y}" r=".7" fill="#f2a30f"/></g>`).join('')}`;
+    case 'couronne': return `<path d="M15 9.5 L15.6 0.5 L19.5 5.2 L24 -1.5 L28.5 5.2 L32.4 0.5 L33 9.5 Q24 11.8 15 9.5 Z" fill="url(#bh-or)" stroke="#a86b00" stroke-width=".5"/><circle cx="24" cy="6.5" r="1.4" fill="#3b6fd8"/><circle cx="19" cy="7.6" r="1" fill="#2f9e44"/><circle cx="29" cy="7.6" r="1" fill="#2f9e44"/>${[15.6, 24, 32.4].map((x, i) => `<circle cx="${x}" cy="${[0.5, -1.5, 0.5][i]}" r="1" fill="#fff6cf"/>`).join('')}`;
+    case 'aureole': return `<g class="flotte"><ellipse cx="24" cy="-1.5" rx="9" ry="2.8" fill="none" stroke="url(#bh-or)" stroke-width="2"/><ellipse cx="24" cy="-1.5" rx="9" ry="2.8" fill="none" stroke="#fff6cf" stroke-width=".6" opacity=".9"/></g>`;
+    default: return '';
+  }
+}
+function traits(look) {
+  let s = '';
+  const yeux = a(look, 'yeux');
+  if (yeux) {
+    s += yeux === 'clin'
+      ? `<g class="cligne"><ellipse cx="20.6" cy="16.6" rx="1.35" ry="1.8" fill="#1c1917"/><ellipse cx="27.4" cy="16.6" rx="1.35" ry="1.8" fill="#1c1917"/><circle cx="21" cy="16" r=".45" fill="#fff"/><circle cx="27.8" cy="16" r=".45" fill="#fff"/></g>`
+      : `<ellipse cx="20.6" cy="16.6" rx="1.3" ry="1.7" fill="#1c1917"/><ellipse cx="27.4" cy="16.6" rx="1.3" ry="1.7" fill="#1c1917"/><circle cx="21" cy="16" r=".45" fill="#fff"/><circle cx="27.8" cy="16" r=".45" fill="#fff"/>`;
+  }
+  if (a(look, 'sourcils')) s += `<path d="M18.8 13.9 Q20.6 12.8 22.2 13.7 M25.8 13.7 Q27.4 12.8 29.2 13.9" stroke="#4a1a10" stroke-width=".9" fill="none" stroke-linecap="round"/>`;
+  if (a(look, 'joues')) s += `<ellipse cx="18.4" cy="19.4" rx="1.9" ry="1.1" fill="#ffb0c0" opacity=".85"/><ellipse cx="29.6" cy="19.4" rx="1.9" ry="1.1" fill="#ffb0c0" opacity=".85"/>`;
+  if (a(look, 'nez')) s += `<path d="M24 17.4 Q25.6 19.4 24 20" stroke="#7a0a1a" stroke-width=".9" fill="none" stroke-linecap="round"/>`;
+  const bouche = a(look, 'bouche');
+  if (bouche === 'expressif') s += `<path d="M20.4 20.8 Q24 25.2 27.6 20.8 Z" fill="#4a1010"/><path d="M21.6 21.3 Q24 22.2 26.4 21.3" stroke="#fff" stroke-width=".7" fill="none"/>`;
+  else if (bouche) s += `<path d="M21 21 Q24 23.6 27 21" stroke="#4a1010" stroke-width="1" fill="none" stroke-linecap="round"/>`;
+  if (a(look, 'barbe')) s += `<path d="M15.2 17.5 Q16 26.5 24 26.5 Q32 26.5 32.8 17.5 Q30 22.6 24 22.6 Q18 22.6 15.2 17.5 Z" fill="#5a3214"/><path d="M21.4 22.2 Q24 23.6 26.6 22.2" stroke="#f4dcc6" stroke-width=".7" fill="none"/>`;
+  return s;
+}
+function cheveux(id) {
+  if (id === 'cheveux') return `<path d="M14.2 13 Q14 4.5 24 4.6 Q34 4.5 33.8 13 Q30.5 8.6 24 9.2 Q17.5 8.6 14.2 13 Z" fill="#4a2a12"/><path d="M18 6.8 Q22 5.6 26 6.4" stroke="#6b3d1c" stroke-width=".7" fill="none"/>`;
+  if (id === 'boucles') return [[15.2, 11.5], [16.6, 7.6], [19.6, 5.2], [23.4, 4.3], [27.4, 4.8], [30.6, 7], [32.6, 10.6], [21.5, 7.8], [26, 7.4]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.6" fill="#6b3d1c"/><circle cx="${x - 0.7}" cy="${y - 0.8}" r=".9" fill="#8a5428"/>`).join('');
+  return '';
+}
+function lunettes(id) {
+  if (id === 'lunettes') return `<circle cx="20.6" cy="16.6" r="2.6" fill="#ffffff" fill-opacity=".25" stroke="#2a2724" stroke-width=".8"/><circle cx="27.4" cy="16.6" r="2.6" fill="#ffffff" fill-opacity=".25" stroke="#2a2724" stroke-width=".8"/><path d="M23.2 16.4 h1.6 M18 16 L14.6 14.8 M30 16 L33.4 14.8" stroke="#2a2724" stroke-width=".8"/>`;
+  if (id === 'soleil') return `<path d="M17.4 14.8 H30.6 V16.6 Q30.6 19.4 28 19.4 H26.8 Q24.8 19.4 24.6 17 Q24.4 19.4 22.2 19.4 H20.8 Q17.4 19.4 17.4 16.6 Z" fill="#1c1b1a"/><path d="M18.6 15.6 L20.4 17.6" stroke="#6aa8ff" stroke-width=".7" opacity=".8"/><path d="M17.4 15.2 L14.4 14.4 M30.6 15.2 L33.6 14.4" stroke="#1c1b1a" stroke-width=".9"/>`;
+  return '';
+}
+/** La tête seule, avec ses cosmétiques (sert aussi pour les poses et le bateau). */
+export function tete(look) {
+  return `${a(look, 'oreilles') ? `<ellipse cx="13.6" cy="15.6" rx="2" ry="3" fill="#c4142d"/><ellipse cx="34.4" cy="15.6" rx="2" ry="3" fill="#9c0c20"/>` : ''}
+    <circle cx="24" cy="15" r="10" fill="url(#bh-tete)"/>
+    <ellipse cx="20.5" cy="10" rx="3.6" ry="2.2" fill="#fff" opacity=".55" transform="rotate(-25 20.5 10)"/>
+    ${cheveux(a(look, 'cheveux'))}${traits(look)}${lunettes(a(look, 'visage'))}${chapeau(a(look, 'tete'))}`;
+}
+
+// ——— Corps ———
+const jambe = (cls, hx, hy, fx, fy, fond, look) => {
+  const j = a(look, 'jambes'), p = a(look, 'pieds');
+  const pant = j === 'jean' ? `<path d="M${hx} ${hy} L${fx} ${fy - 0.8}" stroke="${fond ? '#203d66' : '#2d5591'}" stroke-width="6" stroke-linecap="round"/>`
+    : j === 'short' ? `<path d="M${hx} ${hy} L${hx + (fx - hx) * 0.45} ${hy + (fy - hy) * 0.45}" stroke="${fond ? '#2c6a3a' : '#3b8a4c'}" stroke-width="6.4" stroke-linecap="butt"/>` : '';
+  const pied = p === 'baskets'
+    ? `<ellipse cx="${fx + 1.8}" cy="${fy + 0.7}" rx="4.2" ry="2.5" fill="${fond ? '#d9d6cf' : '#ffffff'}" stroke="#9a948a" stroke-width=".5"/><path d="M${fx - 0.6} ${fy + 0.4} h4" stroke="#3b6fd8" stroke-width=".9"/>`
+    : `<ellipse cx="${fx + 1.6}" cy="${fy + 0.6}" rx="3.6" ry="2.2" fill="${fond ? '#8a0a1c' : '#c4142d'}"/>`;
+  return `<g class="${cls}"><path d="M${hx} ${hy} L${fx} ${fy}" stroke="${fond ? '#9c0c20' : 'url(#bh-membre)'}" stroke-width="5.2" stroke-linecap="round"/>${pant}${pied}</g>`;
+};
+const bras = (cls, sx, sy, mx, my, fond, look) => {
+  const ep = a(look, 'physique') === 'colosse' ? 6 : a(look, 'physique') === 'muscle' ? 5.2 : 4.2;
+  const doigts = a(look, 'mains') ? [-1, 0, 1].map((k) => `<path d="M${mx} ${my} l${1.2 * k} 2.6" stroke="${fond ? '#930b1f' : '#d81d36'}" stroke-width="1" stroke-linecap="round"/>`).join('') : '';
+  const biceps = ep > 4.2 ? `<ellipse cx="${sx + (mx - sx) * 0.35}" cy="${sy + (my - sy) * 0.35}" rx="${ep * 0.62}" ry="${ep * 0.75}" fill="${fond ? '#a10e23' : '#e0263e'}"/>` : '';
+  return `<g class="${cls}"><path d="M${sx} ${sy} L${mx} ${my}" stroke="${fond ? '#a10e23' : 'url(#bh-membre)'}" stroke-width="${ep}" stroke-linecap="round"/>${biceps}<circle cx="${mx}" cy="${my}" r="2.4" fill="${fond ? '#930b1f' : '#d81d36'}"/>${doigts}</g>`;
+};
+function dosArriere(id) {
+  if (id === 'cape') return `<path class="cape-bh" d="M15.6 26 L32.4 26 L38 47 Q24 51 10 47 Z" fill="#5b3cc4"/><path d="M15.6 26 L32.4 26 L35 36 Q24 39 13 36 Z" fill="#7454e0" opacity=".5"/>`;
+  if (id === 'ailes') return `<g class="ailes-bh"><path d="M17 29 Q2 18 0 32 Q6 30 5 37 Q11 33 17 35 Z" fill="#fbfaf6" stroke="#cfc8b8" stroke-width=".6"/><path d="M31 29 Q46 18 48 32 Q42 30 43 37 Q37 33 31 35 Z" fill="#fbfaf6" stroke="#cfc8b8" stroke-width=".6"/><path d="M4 26 Q10 27 14 31 M44 26 Q38 27 34 31" stroke="#e3ddd0" stroke-width=".7" fill="none"/></g>`;
+  if (id === 'sac') return `<rect x="29" y="25.5" width="9" height="12" rx="3" fill="#5e8f2a"/><rect x="30.3" y="30.5" width="6.4" height="4.5" rx="1.4" fill="#3f6b17"/>`;
+  return '';
+}
+function cou(id) {
+  if (id === 'noeud') return `<path d="M24 26.4 L19.6 24.4 L19.6 28.4 Z M24 26.4 L28.4 24.4 L28.4 28.4 Z" fill="#2a2470"/><circle cx="24" cy="26.4" r="1.1" fill="#4c43b8"/>`;
+  if (id === 'echarpe') return `<path d="M15.8 25 Q24 29.4 32.2 25 L32.2 28 Q24 32 15.8 28 Z" fill="#f2a330"/><rect x="26.6" y="27" width="3.2" height="9" rx="1.2" fill="#d4881a"/><path d="M27 34 h2.4 M27 35.4 h2.4" stroke="#b56f0c" stroke-width=".4"/>`;
+  return '';
+}
+function torse(look) {
+  const ph = a(look, 'physique');
+  if (ph === 'colosse') return `<path d="M13 27 Q12.5 42 24 42.5 Q35.5 42 35 27 Z" fill="url(#bh-corps)"/><ellipse cx="24" cy="26.5" rx="12" ry="5.4" fill="url(#bh-epaules)"/><path d="M19 31 Q21.5 33.4 24 31.4 Q26.5 33.4 29 31 M21 35.5 h6 M21.2 38 h5.6" stroke="#8a0618" stroke-width=".7" fill="none" opacity=".6"/>`;
+  if (ph === 'muscle') return `<path d="M14.2 27 Q13.8 41.5 24 42 Q34.2 41.5 33.8 27 Z" fill="url(#bh-corps)"/><ellipse cx="24" cy="26.5" rx="10.6" ry="5" fill="url(#bh-epaules)"/><path d="M19.5 31 Q21.8 33 24 31.3 Q26.2 33 28.5 31" stroke="#8a0618" stroke-width=".6" fill="none" opacity=".55"/>`;
+  return `<path d="M15.5 27 Q15 41 24 41.5 Q33 41 32.5 27 Z" fill="url(#bh-corps)"/><ellipse cx="24" cy="26.5" rx="9.2" ry="4.6" fill="url(#bh-epaules)"/>`;
+}
+function epaule(id) {
+  if (id !== 'perroquet') return '';
+  return `<g class="perroquet-bh"><ellipse cx="32" cy="21" rx="2.6" ry="3.6" fill="#3f9a2a"/><circle cx="32.4" cy="17.4" r="2.2" fill="#e8402a"/><path d="M34.4 17.4 l2 .6 l-1.8 1 Z" fill="#f2a330"/><circle cx="32.8" cy="16.9" r=".45" fill="#1c1917"/><path d="M31 24 l-.8 4.4 l1.8 -2.6 l1 3 l.2 -4.6" fill="#3a86d8"/></g>`;
+}
+
+/** Le bonhomme complet. pose : 'marche' ou 'accueil' (bras tendu). */
+export function bonhomme(look, pose = 'marche') {
+  const pBras = pose === 'accueil' ? [17, 27, 9, 30] : [17, 27, 14, 37.5];
+  return `<svg class="bh ${pose}" viewBox="0 0 48 58" width="40" height="48" aria-hidden="true">${DEFS}
+  <ellipse cx="24" cy="50" rx="14" ry="5.5" fill="url(#bh-ombre)"/>
+  <g class="corps-bh">
+    ${dosArriere(a(look, 'dos'))}
+    ${bras('bras bd', 30.5, 27, 34, 37, true, look)}
+    ${jambe('jambe jd', 27, 38, 28.5, 47, true, look)}
+    ${jambe('jambe jg', 21, 38, 19.5, 47.5, false, look)}
+    ${torse(look)}
+    ${a(look, 'dos') === 'sac' ? '<path d="M29.6 25.6 L28 36" stroke="#3f6b17" stroke-width="1.2"/>' : ''}
+    ${cou(a(look, 'cou'))}
+    ${bras('bras bg', ...pBras, false, look)}
+    <ellipse cx="24" cy="24.6" rx="5" ry="2.3" fill="#7d0616" opacity=".35"/>
+    ${tete(look)}
+    ${epaule(a(look, 'compagnon'))}
+  </g></svg>`;
+}
+
+// ——— Compagnons (à côté, derrière le bonhomme) ———
+export function compagnon(id) {
+  const s = {
+    chat: `<ellipse cx="14" cy="20" rx="8" ry="5" fill="#f0a23a"/><circle cx="6.5" cy="15" r="4.6" fill="#f5b04a"/><path d="M3.4 12.4 L3.8 8 L6.6 11 M9.6 12.4 L9.2 8 L6.6 11" fill="#f5b04a"/><path d="M21.5 18 Q27 14 25 8" stroke="#f0a23a" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="5" cy="14.6" r=".7" fill="#1c1917"/><circle cx="8" cy="14.6" r=".7" fill="#1c1917"/><path d="M9 21 v4 M18 21 v4" stroke="#d4881a" stroke-width="2" stroke-linecap="round"/>`,
+    chien: `<ellipse cx="15" cy="19" rx="9" ry="5.6" fill="#b8782e"/><circle cx="6" cy="13.5" r="5.2" fill="#c98a3c"/><ellipse cx="3" cy="13.5" rx="2" ry="4" fill="#8a5420"/><ellipse cx="2.2" cy="15.6" rx="1.4" ry="1.1" fill="#1c1917"/><circle cx="6" cy="12.6" r=".75" fill="#1c1917"/><path d="M23.6 16.6 Q28 12 26 9" stroke="#b8782e" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M9 23 v3.6 M20 23 v3.6" stroke="#8a5420" stroke-width="2.2" stroke-linecap="round"/>`,
+    renard: `<ellipse cx="14" cy="19" rx="8.5" ry="5" fill="#e06a2a"/><path d="M1 15 L8 9.6 L11 16 Z" fill="#e06a2a"/><path d="M5 11.2 L5.6 5.4 L8.4 10 M8.6 11 L11 6 L11 12" fill="#e06a2a"/><path d="M1 15 L5 15.2 L4 16.6 Z" fill="#fff"/><circle cx="6" cy="13" r=".7" fill="#1c1917"/><path d="M21.6 17 Q31 12 28 4 Q26 9 22 12 Z" fill="#e06a2a"/><path d="M27.6 5 Q29 7.4 28 9" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><path d="M8 22 v4 M19 22 v4" stroke="#a8461a" stroke-width="2" stroke-linecap="round"/>`,
+    dragon: `<ellipse cx="15" cy="20" rx="8.6" ry="6" fill="#1f9a72"/><circle cx="6" cy="13" r="5.2" fill="#26b083"/><path d="M3.6 9.4 l-1 -4 l2.6 2.6 M7.6 8.6 l.6 -4.4 l1.6 3.6" stroke="#0e5c45" stroke-width="1.2" fill="none"/><circle cx="5" cy="12.4" r=".8" fill="#04342c"/><path class="flammes-dragon" d="M1.4 14.6 Q-4 14 -6 11 Q-2 16 1.6 15.8 Z" fill="#f2a330"/><path class="aile-dragon" d="M12 16 Q18 4 24 10 Q20 12 18 17 Z" fill="#5dcaa5"/><path d="M23 22 Q30 23 29 16" stroke="#1f9a72" stroke-width="2.6" fill="none" stroke-linecap="round"/>`,
+  }[id];
+  if (!s) return '';
+  return `<svg class="compagnon-bh" viewBox="-7 0 37 28" width="30" height="23" aria-hidden="true"><ellipse cx="13" cy="26" rx="10" ry="2.4" fill="#000" opacity=".22"/><g class="saute-bh">${s}</g></svg>`;
+}
+
+// ——— Traînées ———
+export function traineePied(id) {
+  if (!id) return '';
+  const parts = {
+    empreintes: [0, 1, 2, 3].map((i) => `<ellipse cx="${30 - i * 8}" cy="${i % 2 ? 44 : 40}" rx="2.4" ry="1.3" fill="#6b645c" opacity="${0.55 - i * 0.12}"/>`).join(''),
+    poussiere: [[30, 42, 3.4], [22, 40, 2.8], [15, 43, 2.2], [9, 40, 1.6]].map(([x, y, r], i) => `<circle class="p${i}" cx="${x}" cy="${y}" r="${r}" fill="#d8d2c4"/>`).join(''),
+    petales: [[30, 34], [22, 40], [15, 30], [8, 38], [3, 28]].map(([x, y], i) => `<ellipse class="p${i % 4}" cx="${x}" cy="${y}" rx="2.2" ry="1.2" transform="rotate(${i * 40} ${x} ${y})" fill="${i % 2 ? '#f28cb1' : '#f9c4d6'}"/>`).join(''),
+    etincelles: [[30, 32, 3], [22, 40, 2.4], [15, 30, 2.6], [8, 38, 2], [3, 30, 1.6]].map(([x, y, r], i) => `<g class="p${i % 4}">${etoile(x, y, r, '#ffd84a')}</g>`).join(''),
+    arcenciel: ['#ff5e57', '#ffa53a', '#ffd84a', '#5fc35a', '#3b8ff0', '#8a6cf0'].map((c, i) => `<path d="M0 ${30 + i * 2.2} Q18 ${26 + i * 2.2} 34 ${31 + i * 2.2}" stroke="${c}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`).join(''),
+  }[id];
+  return parts ? `<svg class="trainee-bh trainee-${id}" viewBox="0 0 36 50" width="30" height="42" aria-hidden="true">${parts}</svg>` : '';
+}
+
+/** Marqueur à pied : bonhomme + compagnon + traînée, dans un seul bloc. */
+export function figure(look, pose = 'marche') {
+  const pet = a(look, 'compagnon') !== 'perroquet' ? compagnon(a(look, 'compagnon')) : '';
+  return `<div class="fig-bh">${traineePied(a(look, 'traineePied'))}${pet}${bonhomme(look, pose)}</div>`;
+}
+
+// ——— Poses au repos (le bonhomme assis/allongé, sa tête garde ses cosmétiques) ———
+const teteA = (look, x, y, s) => `<g transform="translate(${x} ${y}) scale(${s}) translate(-24 -15)">${tete(look)}</g>`;
+const assis = (look, x, y) => `<g transform="translate(${x} ${y})"><path d="M-2 0 h9 v7" stroke="#9c0c20" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M1 0 h9 v7" stroke="url(#bh-membre)" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="-6" y="-12" width="12" height="13" rx="5.5" fill="url(#bh-corps)"/><path d="M4 -9 l5 6" stroke="url(#bh-membre)" stroke-width="3.4" stroke-linecap="round"/>${teteA(look, 0, -18, 0.75)}</g>`;
+const allonge = (look, x, y, rot = 0) => `<g transform="translate(${x} ${y}) rotate(${rot})"><rect x="-1" y="-4" width="18" height="8" rx="4" fill="url(#bh-corps)"/><path d="M16 -2 h8 M16 2 h8" stroke="url(#bh-membre)" stroke-width="3.6" stroke-linecap="round"/>${teteA(look, -6, -1, 0.72)}</g>`;
+export function pose(look, id) {
+  const scene = {
+    assis: `${assis(look, 30, 44)}`,
+    livre: `${assis(look, 30, 44)}<g transform="rotate(-12 38 34)"><rect x="33" y="30" width="11" height="8" rx="1" fill="#2f6fc0"/><path d="M38.5 30 v8" stroke="#e6f1fb" stroke-width=".8"/><path d="M34.5 32 h3 M34.5 34 h3 M39.5 32 h3" stroke="#bcd6f5" stroke-width=".5"/></g>`,
+    fauteuil: `<rect x="16" y="22" width="28" height="26" rx="6" fill="#8a3a1c"/><rect x="18" y="24" width="24" height="10" rx="4" fill="#a8502a"/><rect x="12" y="32" width="8" height="16" rx="3" fill="#6e2a12"/><rect x="40" y="32" width="8" height="16" rx="3" fill="#6e2a12"/>${assis(look, 30, 44)}<path d="M17 48 v4 M43 48 v4" stroke="#3a160a" stroke-width="2.2"/>`,
+    hamac: `<path d="M6 6 Q4 26 8 54 M58 6 Q60 26 56 54" stroke="#7a4f24" stroke-width="2.6"/><path d="M6 8 q-6 -6 -9 -1 M6 8 q6 -8 12 -3 M58 8 q6 -6 9 -1 M58 8 q-6 -8 -12 -3" stroke="#4f8f2a" stroke-width="2.6" fill="none"/><path class="balance-hamac" d="M8 28 Q32 48 56 28" stroke="#f2a330" stroke-width="5.4" fill="none"/>${allonge(look, 22, 34, 10)}`,
+    transat: `<path d="M44 6 Q58 6 64 18 H24 Q30 6 44 6 Z" fill="#3b8ff0"/><path d="M31 18 Q36 9 44 6 Q41 12 39 18 M50 18 Q48 10 44 6 Q52 10 57 18" fill="#fbfaf6"/><path d="M44 6 V54" stroke="#9a948a" stroke-width="1.4"/><path d="M6 50 L18 34 L40 46" stroke="#f2a330" stroke-width="4.4" fill="none" stroke-linejoin="round"/>${allonge(look, 14, 36, 28)}<path d="M6 50 v5 M38 46 v8" stroke="#b56f0c" stroke-width="1.8"/>`,
+    feu: `<path d="M48 54 l6 -4 l6 4 Z" fill="#7a4f24"/><path class="flamme-feu" d="M54 50 q-6 -8 0 -16 q6 8 0 16 Z" fill="#f2a330"/><path class="flamme-feu" d="M54 50 q-3 -5 0 -9 q3 4 0 9 Z" fill="#ffd84a"/>${assis(look, 26, 46)}<g transform="rotate(-30 34 36)"><ellipse cx="34" cy="38" rx="5.6" ry="4" fill="#c98a3c"/><circle cx="34" cy="38" r="1.3" fill="#4a2a12"/><path d="M38 37 L48 37" stroke="#4a2a12" stroke-width="1.6"/></g>`,
+    nuage: `<g class="flotte"><path d="M6 46 q0 -10 10 -10 q2 -10 14 -8 q6 -8 16 -2 q12 -2 14 8 q8 2 6 12 Z" fill="#fbfaf6" stroke="#ddd8cc"/>${allonge(look, 22, 34, 0)}<path d="M52 16 h4 l-4 4 h4 M58 8 h3 l-3 3 h3" stroke="#7a68e0" stroke-width="1.2" fill="none"/></g>`,
+  }[id];
+  if (!scene) return '';
+  return `<div class="fig-bh repos"><svg class="bh pose-bh" viewBox="0 0 64 58" width="56" height="51" aria-hidden="true">${DEFS}<ellipse cx="32" cy="52" rx="22" ry="5" fill="url(#bh-ombre)"/>${scene}</svg></div>`;
+}
+
+// ——— Véhicules ———
+export function bateau(look) {
+  const d = a(look, 'bateau');
+  const coque = d === 'bateau-bois' ? '#8a5a2a' : d === 'bateau-galion' ? 'url(#bh-or)' : d === 'bateau-pirate' ? '#4a4540' : 'url(#bh-coque)';
+  const voile = d === 'bateau-pirate' ? '#1f1d1b' : '#fffdf8';
+  const decoVoile = d === 'bateau-rayee' ? `<path d="M35 13 L42 13 M35 19 L46 19 M35 25 L48.5 25" stroke="#3a86d8" stroke-width="2.4"/>`
+    : d === 'bateau-pirate' ? `<circle cx="41" cy="18" r="2.6" fill="#fff"/><path d="M37.6 23 l7 3 M44.6 23 l-7 3" stroke="#fff" stroke-width="1.2"/>`
+    : d === 'bateau-arcenciel' ? ['#ff5e57', '#ffa53a', '#ffd84a', '#5fc35a', '#3b8ff0'].map((c, i) => `<path d="M34.6 ${11 + i * 4.4} Q42 ${14 + i * 4.4} ${44 + i * 1.2} ${12 + i * 4.4}" stroke="${c}" stroke-width="2.6" fill="none"/>`).join('') : '';
+  const decoCoque = d === 'bateau-bois' ? `<path d="M8 37 Q32 44 58 35 M10 41 Q32 47 55 39" stroke="#b07a3e" stroke-width=".9" fill="none"/>`
+    : d === 'bateau-galion' ? `${[16, 24, 32, 40, 48].map((x) => `<circle cx="${x}" cy="40.5" r="1.3" fill="#3a2406"/>`).join('')}<path d="M7 36.5 Q32 43 58 35" stroke="#fff1b8" stroke-width="1" fill="none"/>` : '';
+  const pet = a(look, 'compagnon') === 'perroquet' ? '' : '';
+  return `<svg class="bh bateau-bh" viewBox="0 0 64 58" width="54" height="49" aria-hidden="true">${DEFS}
+  <ellipse cx="32" cy="47" rx="27" ry="7" fill="url(#bh-ombre)"/>
+  <path class="vagues-bh" d="M2 50c4 0 4-2 8-2s4 2 8 2 4-2 8-2 4 2 8 2 4-2 8-2 4 2 8 2 4-2 8-2 4 2 8 2" fill="none" stroke="#e8f4fd" stroke-width="1.8" stroke-linecap="round" opacity=".9"/>
+  <g class="houle-bh">
+    <path d="M5 33 Q8 47 32 47 Q54 47 60 31 Z" fill="${coque}"/>${decoCoque}
+    <path d="M5 33 Q30 20 60 31 Q56 41 32 41 Q10 41 5 33 Z" fill="url(#bh-pont)"/>
+    <path d="M5 33 Q30 20 60 31" fill="none" stroke="#ff8f9b" stroke-width="1.6" stroke-linecap="round" opacity="${d ? 0.3 : 1}"/>
+    <path d="M32 36 L33 5" stroke="#7a4f24" stroke-width="2" stroke-linecap="round"/>
+    <path d="M34 7 Q49 18 50 31 L34 34 Z" fill="${voile}"/>${decoVoile}
+    <path d="M31 9 Q20 20 20 33 L31 35 Z" fill="${d === 'bateau-pirate' ? '#2a2724' : '#efe6d6'}"/>
+    ${d === 'bateau-pirate' ? '<path d="M33 5 l6 2 l-6 2 Z" fill="#1f1d1b"/>' : ''}
+    ${teteA(look, 44, 35, 0.52)}${pet}
+  </g></svg>`;
+}
+
+export function avion(look) {
+  const d = a(look, 'avion');
+  const coque = d === 'avion-requin' ? '#6c6862' : d === 'avion-constellation' ? '#2a2470' : d === 'avion-or' ? 'url(#bh-or)' : 'url(#bh-coque)';
+  const deco = {
+    'avion-damier': [[44, 19], [48, 23], [52, 19], [40, 23]].map(([x, y]) => `<rect x="${x}" y="${y}" width="4" height="4" fill="#fff" opacity=".9"/>`).join(''),
+    'avion-eclair': `<path d="M14 24 L24 19.5 L22 22.5 L36 18 L28 23.5 L30 21.5 L16 25.5 Z" fill="#ffd84a"/>`,
+    'avion-requin': `<path d="M52 23 Q58 25.5 61 22 Q58 27 52 26 Z" fill="#fff"/><path d="M53 23.6 l1 1.6 l1 -1.6 l1 1.6 l1 -1.6 l1 1.6" stroke="#1c1917" stroke-width=".6" fill="none"/><circle cx="54" cy="19.6" r="1" fill="#1c1917"/>`,
+    'avion-constellation': [[14, 20], [20, 24], [27, 19.5], [35, 24], [44, 20]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r=".9" fill="#ffd84a"/>`).join('') + `<path d="M14 20 L20 24 L27 19.5 L35 24 L44 20" stroke="#ffd84a" stroke-width=".4" fill="none"/>`,
+    'avion-or': `<path d="M8 22 H58" stroke="#fff6cf" stroke-width="1.2" opacity=".9"/>`,
+  }[d] || '';
+  const tr = a(look, 'traineeAvion');
+  const trainee = tr === 'blanche' ? `<path class="fil-bh" d="M-22 21 H5 M-22 23.4 H5" stroke="#fbfaf6" stroke-width="1.8" stroke-linecap="round" opacity=".9"/>`
+    : tr === 'tricolore' ? `<path class="fil-bh" d="M-24 19.6 H5" stroke="#2f5fbf" stroke-width="2"/><path class="fil-bh" d="M-24 22 H5" stroke="#fbfaf6" stroke-width="2"/><path class="fil-bh" d="M-24 24.4 H5" stroke="#ef3b3b" stroke-width="2"/>`
+    : tr === 'etoiles' ? `<g class="fil-bh">${[[-18, 20, 2.4], [-10, 25, 2], [-3, 19, 1.6], [-24, 25, 1.4]].map(([x, y, r]) => etoile(x, y, r, '#ffd84a')).join('')}</g>` : '';
+  return `<svg class="bh avion-bh" viewBox="${tr ? '-26 0 90 52' : '0 0 64 52'}" width="${tr ? 79 : 56}" height="46" aria-hidden="true" style="${tr ? 'margin-left:-23px' : ''}">${DEFS}
+  <ellipse class="ombre-av" cx="32" cy="47" rx="16" ry="3.5" fill="url(#bh-ombre)"/>
+  <g class="vol-bh">${trainee}
+    <path d="M27 24 L14 38 Q12 41 16 40 L36 27 Z" fill="${d === 'avion-or' ? '#c98a12' : d === 'avion-requin' ? '#4e4a45' : d === 'avion-constellation' ? '#1d1858' : '#b8112a'}"/>
+    <path d="M10 22 L4 13 Q3 11 6 12 L16 20 Z" fill="${d === 'avion-or' ? '#c98a12' : d === 'avion-requin' ? '#4e4a45' : d === 'avion-constellation' ? '#1d1858' : '#b8112a'}"/>
+    <path d="M6 22 Q6 17 13 17 L50 17 Q60 18 61 22 Q60 26 50 27 L13 27 Q6 27 6 22 Z" fill="${coque}"/>${deco}
+    <path d="M12 19.2 L50 19.2 Q57 19.6 59 21" fill="none" stroke="#ffffff" stroke-width="1.2" stroke-linecap="round" opacity=".45"/>
+    <path d="M27 20 L40 6 Q42 3 44 5 L36 21 Z" fill="${d ? coque : 'url(#bh-corps)'}"/>
+    <path d="M52 19.5 Q57 20 58.5 22 L52 22 Z" fill="#cfe7f7"/>
+    ${[20, 26, 32, 38, 44].map((x) => `<circle cx="${x}" cy="21.8" r="1.2" fill="#fde8ea"/>`).join('')}
+    <ellipse cx="5.5" cy="22" rx="1.4" ry="2.4" fill="#ffd8a8" class="flamme"/>
+  </g></svg>`;
+}
+
+export function train(look) {
+  const d = a(look, 'train');
+  const coque = d === 'train-nuit' ? '#2a2470' : d === 'train-orient' ? '#163a74' : 'url(#bh-coque)';
+  const deco = {
+    'train-rayures': `<path d="M6 30 H66" stroke="#fff" stroke-width="2.2"/><path d="M6 33 H66" stroke="#fff" stroke-width="1"/>`,
+    'train-flammes': `<path d="M8 35 q5 -10 9 -2 q4 -12 9 -2 q4 -9 8 0 q4 -7 6 2 Z" fill="#f2a330"/><path d="M10 35 q4 -7 7 -1 q4 -8 7 0 q3 -5 5 1 Z" fill="#ffd84a"/>`,
+    'train-tricolore': `<path d="M6 26 H66 V29.6 H6 Z" fill="#fbfaf6"/><path d="M6 29.6 H66 V33.4 H6 Z" fill="#2f5fbf"/>`,
+    'train-nuit': [[12, 29], [20, 32], [28, 28.6], [38, 32], [48, 29], [58, 32]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1" fill="#ffd84a"/>`).join('') + etoile(34, 30.5, 1.8, '#fff6cf'),
+    'train-orient': `<path d="M6 26 H66 M6 32.6 H66" stroke="url(#bh-or)" stroke-width="1.6"/><path d="M33 29.3 l2.4 -1.8 l2.4 1.8 l-2.4 1.8 Z" fill="#f2b705"/>`,
+  }[d] || '<path d="M6 27 H66" stroke="#fbf9f4" stroke-width="2.2"/>';
+  const tr = a(look, 'traineeTrain');
+  const trainee = tr === 'vapeur' ? `<g class="vapeur-bh">${[[4, 6, 4], [-2, 2, 3.2], [-7, -1, 2.4]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#e6e2d8"/>`).join('')}</g>`
+    : tr === 'rails' ? `<g class="fil-bh">${[[2, 38, 1.6], [-3, 35, 1.3], [-6, 40, 1.1]].map(([x, y, r]) => etoile(x, y, r, '#ffa53a')).join('')}</g>`
+    : tr === 'comete' ? `<path class="fil-bh" d="M-16 24 Q-4 17 6 24 Q-4 31 -16 24 Z" fill="#7fb8f5" opacity=".85"/><path class="fil-bh" d="M-14 20 Q-2 16 6 21" stroke="#cfe5ff" stroke-width="1.4" fill="none"/>` : '';
+  return `<svg class="bh train-bh" viewBox="${tr ? '-18 -6 88 56' : '0 0 70 50'}" width="${tr ? 75 : 60}" height="${tr ? 48 : 43}" aria-hidden="true" style="${tr ? 'margin-left:-15px;margin-top:-5px' : ''}">${DEFS}
+  <ellipse cx="35" cy="44" rx="30" ry="4" fill="url(#bh-ombre)"/>
+  <g class="rails-bh"><path d="M2 41 H68" stroke="#6b645c" stroke-width="1.6"/>${[6, 16, 26, 36, 46, 56, 66].map((x) => `<path d="M${x} 39 v4" stroke="#8a8278" stroke-width="2"/>`).join('')}</g>
+  ${trainee}
+  <g class="roule-bh">
+    <path d="M6 16 Q6 10 13 10 L52 10 Q64 11 66 24 L66 32 Q66 36 62 36 L10 36 Q6 36 6 32 Z" fill="${coque}"/>
+    <path d="M10 12 L52 12 Q61 13 63.5 21" fill="none" stroke="#ffffff" stroke-width="1.4" stroke-linecap="round" opacity=".45"/>
+    <path d="M55 15 Q61.5 16.5 63.6 23 L55 23 Z" fill="#cfe7f7"/>
+    ${[12, 22, 32, 42].map((x) => `<rect x="${x}" y="16" width="7" height="7" rx="1.5" fill="#cfe7f7"/>`).join('')}
+    ${deco}
+    <circle cx="16" cy="37.5" r="3.2" fill="#3b3631"/><circle cx="28" cy="37.5" r="3.2" fill="#3b3631"/>
+    <circle cx="46" cy="37.5" r="3.2" fill="#3b3631"/><circle cx="58" cy="37.5" r="3.2" fill="#3b3631"/>
+  </g></svg>`;
+}
+
+/**
+ * Marqueur complet selon l'état : véhicule, pose au repos ou bonhomme.
+ * Renvoie { html, cls, taille: [w, h], ancre: [x, y] }.
+ */
+export function marqueur(look, { mode, bouge, arrive, immobile }) {
+  if (mode === 'train') return { html: train(look), cls: 'rail', taille: [60, 43], ancre: [30, 38] };
+  if (mode === 'avion') return { html: avion(look), cls: 'air', taille: [56, 46], ancre: [28, 40] };
+  if (mode === 'mer') return { html: bateau(look), cls: 'mer', taille: [54, 49], ancre: [27, 41] };
+  if (!bouge && !arrive && a(look, 'pose')) return { html: pose(look, a(look, 'pose')), cls: 'repos', taille: [56, 51], ancre: [28, 44] };
+  return { html: figure(look, arrive || immobile ? 'accueil' : 'marche'), cls: '', taille: [40, 48], ancre: [20, 41] };
+}
+
+/** Identifiants de dégradés propres à un bloc (un SVG masqué plus haut dans la page rendrait sinon les dégradés invisibles). */
+export const renommerIds = (html, p) => html.replace(/id="bh-/g, `id="${p}-`).replace(/url\(#bh-/g, `url(#${p}-`);

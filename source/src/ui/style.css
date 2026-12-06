@@ -47,8 +47,9 @@ input,select{min-height:44px;border-radius:10px;border:1px solid var(--line);bac
 .ligne .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ligne .d{font-variant-numeric:tabular-nums;white-space:nowrap}
 .lien{border:0;background:transparent;color:var(--muted);text-decoration:underline;padding:0 4px}
-.onglets{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom);z-index:5}
-.onglets button{border:0;border-radius:0;background:transparent;min-height:58px;font-size:14px;color:var(--muted)}
+.onglets{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(6,1fr);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+.onglets button{border:0;border-radius:0;background:transparent;min-height:58px;font-size:12.5px;padding:0 2px;color:var(--muted);letter-spacing:-.1px}
+@media (min-width:700px){.onglets button{font-size:14px}}
 .onglets button.actif{color:var(--ink);font-weight:600}
 .voile{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:10}
 .feuille{background:var(--bg);width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));display:grid;gap:12px;max-height:92vh;overflow:auto}
@@ -269,7 +270,7 @@ body.fond-biblio .onglets button.actif{color:#fff}
 .perso{background:none;border:0}
 .perso svg{display:block;overflow:visible;filter:drop-shadow(0 2px 2px rgba(0,0,0,.3))}
 .bh .jambe,.bh .bras,.bh .corps-bh,.bh .houle-bh,.bh .vagues-bh{transform-box:view-box}
-.perso.gauche svg{transform:scaleX(-1)}
+.perso.gauche > svg,.perso.gauche .fig-bh{transform:scaleX(-1)}
 .bh .jg{transform-origin:21px 38px}.bh .jd{transform-origin:27px 38px}
 .bh .bg{transform-origin:17px 27px}.bh .bd{transform-origin:30.5px 27px}
 .bh .corps-bh{transform-origin:24px 48px}
@@ -357,3 +358,83 @@ body.fond-biblio .onglets button.actif{color:#fff}
 .leaflet-tooltip.nom-autre.actif{background:rgba(47,158,68,.95)}
 .point-actif{display:inline-block;width:8px;height:8px;border-radius:50%;background:#2f9e44;margin-left:4px;vertical-align:middle;box-shadow:0 0 0 3px rgba(47,158,68,.25)}
 .option-v:first-child[data-i="0"]{border-color:var(--ink)}
+
+/* Cosmétiques */
+.fig-bh{position:relative;width:100%;height:100%}
+.fig-bh > .bh{position:absolute;left:0;top:0}
+.fig-bh.repos > .bh{position:static}
+.compagnon-bh{position:absolute;left:-24px;bottom:2px;overflow:visible}
+.trainee-bh{position:absolute;left:-26px;top:4px;overflow:visible;opacity:0;transition:opacity .4s}
+.perso.avance .trainee-bh{opacity:1}
+.perso.avance .trainee-bh .p0{animation:part 1.1s ease-out infinite}
+.perso.avance .trainee-bh .p1{animation:part 1.1s ease-out .25s infinite}
+.perso.avance .trainee-bh .p2{animation:part 1.1s ease-out .5s infinite}
+.perso.avance .trainee-bh .p3{animation:part 1.1s ease-out .75s infinite}
+.trainee-bh *{transform-box:fill-box;transform-origin:center}
+@keyframes part{0%{opacity:0;transform:scale(.4)}30%{opacity:1}100%{opacity:0;transform:scale(1.3) translateX(-3px)}}
+.saute-bh{transform-box:view-box;transform-origin:13px 26px}
+.perso.avance .saute-bh{animation:saute .35s ease-in-out infinite alternate}
+@keyframes saute{from{transform:translateY(0)}to{transform:translateY(-2.5px)}}
+.bh .cligne{transform-box:fill-box;transform-origin:center;animation:cligne 4s infinite}
+@keyframes cligne{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+.bh .flotte{transform-box:view-box;animation:flotte 2.6s ease-in-out infinite alternate}
+@keyframes flotte{from{transform:translateY(0)}to{transform:translateY(-1.5px)}}
+.bh .perroquet-bh{transform-box:fill-box;transform-origin:bottom;animation:perroquet 1.8s ease-in-out infinite alternate}
+@keyframes perroquet{from{transform:rotate(-6deg)}to{transform:rotate(6deg)}}
+.bh .ailes-bh{transform-box:view-box;transform-origin:24px 30px}
+.perso.avance .bh .ailes-bh{animation:ailes .45s ease-in-out infinite alternate}
+@keyframes ailes{from{transform:scaleX(1)}to{transform:scaleX(.82)}}
+.bh .cape-bh{transform-box:view-box;transform-origin:24px 26px}
+.perso.avance .bh .cape-bh{animation:cape .7s ease-in-out infinite alternate}
+@keyframes cape{from{transform:skewX(4deg)}to{transform:skewX(-6deg)}}
+.bh .flamme-feu{transform-box:fill-box;transform-origin:bottom;animation:feu .5s ease-in-out infinite alternate}
+@keyframes feu{from{transform:scaleY(1)}to{transform:scaleY(.8)}}
+.bh .balance-hamac{transform-box:view-box;transform-origin:32px 10px}
+.bh .fil-bh{animation:fil .6s ease-in-out infinite alternate}
+@keyframes fil{from{opacity:.65}to{opacity:1}}
+.perso.rail.avance .vapeur-bh circle{animation:part 1.2s ease-out infinite;transform-box:fill-box;transform-origin:center}
+.perso.rail.avance .vapeur-bh circle:nth-child(2){animation-delay:.4s}
+.perso.rail.avance .vapeur-bh circle:nth-child(3){animation-delay:.8s}
+.compagnon-bh .flammes-dragon{animation:fil .4s infinite alternate}
+.compagnon-bh .aile-dragon{transform-box:fill-box;transform-origin:bottom left}
+.perso.avance .compagnon-bh .aile-dragon{animation:ailes .3s infinite alternate}
+
+/* Boutique */
+.boutique{display:grid;gap:12px}
+.solde-b .cf-v{display:flex;align-items:center;gap:8px}
+.solde-b .cf-v .piece{width:26px;height:26px}
+.piece{vertical-align:-3px}
+.scene-b{position:relative;height:250px;border-radius:16px;border:1px solid var(--line);overflow:hidden;background:#e9e2d0}
+.sol-b{position:absolute;inset:0;background:linear-gradient(#cfe6f2 0 45%,#d8ceb4 45%)}
+.sol-b.mer{background:linear-gradient(#cfe6f2 0 40%,#9fcfe6 40%)}
+.sol-b.avion{background:linear-gradient(#bfe0f6,#e6f3fb)}
+.sol-b.train{background:linear-gradient(#cfe6f2 0 45%,#cfc6ac 45%)}
+.vitrine-b{position:absolute;left:50%;top:52%;transform:translate(-50%,-50%) scale(3.2);transform-origin:center}
+.vitrine-b.repos{transform:translate(-50%,-50%) scale(2.6)}
+.vitrine-b.air,.vitrine-b.mer,.vitrine-b.rail{transform:translate(-50%,-50%) scale(2.5)}
+.essai-b{position:absolute;left:12px;top:10px;display:flex;gap:6px;align-items:center;font-size:14px;background:rgba(255,255,255,.75);padding:4px 10px;border-radius:999px;color:#1c1917}
+.modes-b{position:absolute;left:8px;right:8px;bottom:8px;display:flex;gap:4px;justify-content:center;flex-wrap:wrap}
+.modes-b button{font-size:12px;padding:4px 10px;min-height:0;background:rgba(255,255,255,.8);color:#1c1917;border-color:transparent}
+.modes-b button.actif{background:#1c1917;color:#fff}
+.action-b{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.gros-b{flex:1;min-height:48px;font-size:16px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.gros-b.achat{background:#1c1917;color:#fff;border-color:#1c1917}
+.gros-b[aria-disabled=true]{opacity:.6}
+.grille-b{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.carte-b{display:grid;justify-items:center;gap:2px;padding:8px 6px 10px;border-radius:14px;text-align:center;background:var(--card);border:1px solid var(--line);min-height:0}
+.carte-b.choisi{outline:2px solid var(--ink)}
+.carte-b > div{width:90px;height:70px;position:relative;display:grid;place-items:center;overflow:hidden;border-radius:10px}
+.carte-b.commun > div{background:#efece4}.carte-b.rare > div{background:#e3eefb}.carte-b.epique > div{background:#ece8fd}.carte-b.legendaire > div{background:#fbeed6}.carte-b.mythique > div{background:#fbe6ef}
+.vg-fig .fig-bh{width:40px;height:48px;transform:scale(1.25)}
+.vg-fig .fig-bh,.vg-pose .fig-bh{position:relative}
+.vg-pose .fig-bh{transform:scale(1.15)}
+.vg-mode > svg{transform:scale(1.1)}
+.nom-b{font-size:12.5px;line-height:1.25;min-height:31px;display:flex;align-items:center}
+.niv-b{font-size:10.5px;padding:1px 7px;border-radius:999px}
+.niv-b.commun{background:#efece4;color:#4a4640}.niv-b.rare{background:#dbe9fb;color:#16467e}.niv-b.epique{background:#e6e1fd;color:#3c3489}.niv-b.legendaire{background:#f9e5c0;color:#6b3f05}.niv-b.mythique{background:#f9dbe7;color:#72243e}
+.prix-b{font-size:12.5px;color:var(--muted);display:inline-flex;align-items:center;gap:3px;font-variant-numeric:tabular-nums}
+.prix-b .piece{width:14px;height:14px}
+#ouverture .ouv-mascotte{height:130px;display:flex;justify-content:center;align-items:flex-end;margin-bottom:14px}
+#ouverture .ouv-mascotte .perso{width:40px;height:48px;transform:scale(2.6);transform-origin:bottom center}
+@media(prefers-reduced-motion:no-preference){#ouverture .mascotte-marche{animation:arrive 1.45s ease-out both}}
+@keyframes arrive{from{transform:translateX(-60vw) scale(2.6)}to{transform:translateX(0) scale(2.6)}}

@@ -6,77 +6,8 @@ import { decoder, couper, etatTrajet, minutesTravaillees, trajetActif, debutProc
 import { compacterTrajet, etatAutre } from '../partage.js';
 import { construireVoyageObligatoire, chercherLieux, lieuProche, itineraires } from '../routage.js';
 
-// Petit bonhomme rouge façon figurine, vu de trois quarts du dessus (lumière en haut à gauche).
-const DEFS = `<defs>
-  <radialGradient id="bh-tete" cx="38%" cy="28%" r="78%"><stop offset="0" stop-color="#ffb3bb"/><stop offset=".22" stop-color="#ff5b6d"/><stop offset=".62" stop-color="#df1d37"/><stop offset="1" stop-color="#8d0719"/></radialGradient>
-  <radialGradient id="bh-corps" cx="35%" cy="22%" r="85%"><stop offset="0" stop-color="#ff7a88"/><stop offset=".5" stop-color="#e0213a"/><stop offset="1" stop-color="#8a0618"/></radialGradient>
-  <radialGradient id="bh-epaules" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#ff8f9b"/><stop offset="1" stop-color="#e0263e"/></radialGradient>
-  <linearGradient id="bh-membre" x1="0" x2="1"><stop offset="0" stop-color="#ff5d6e"/><stop offset=".55" stop-color="#d51b34"/><stop offset="1" stop-color="#8f0a1d"/></linearGradient>
-  <linearGradient id="bh-coque" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5d6e"/><stop offset=".6" stop-color="#d41a33"/><stop offset="1" stop-color="#7d0616"/></linearGradient>
-  <linearGradient id="bh-pont" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6e3c4"/><stop offset="1" stop-color="#d9b98a"/></linearGradient>
-  <radialGradient id="bh-ombre"><stop offset="0" stop-color="#000" stop-opacity=".45"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs>`;
-const jambe = (cls, hx, hy, fx, fy, fond) => `<g class="${cls}">
-  <path d="M${hx} ${hy} L${fx} ${fy}" stroke="${fond ? '#9c0c20' : 'url(#bh-membre)'}" stroke-width="5.2" stroke-linecap="round"/>
-  <ellipse cx="${fx + 1.6}" cy="${fy + 0.6}" rx="3.6" ry="2.2" fill="${fond ? '#8a0a1c' : '#c4142d'}"/></g>`;
-const bras = (cls, sx, sy, mx, my, fond) => `<g class="${cls}">
-  <path d="M${sx} ${sy} L${mx} ${my}" stroke="${fond ? '#a10e23' : 'url(#bh-membre)'}" stroke-width="4.2" stroke-linecap="round"/>
-  <circle cx="${mx}" cy="${my}" r="2.4" fill="${fond ? '#930b1f' : '#d81d36'}"/></g>`;
-const BONHOMME = (pose) => `<svg class="bh ${pose}" viewBox="0 0 48 58" width="40" height="48" aria-hidden="true">${DEFS}
-  <ellipse cx="24" cy="50" rx="14" ry="5.5" fill="url(#bh-ombre)"/>
-  <g class="corps-bh">
-    ${bras('bras bd', 30.5, 27, 34, 37, true)}
-    ${jambe('jambe jd', 27, 38, 28.5, 47, true)}
-    ${jambe('jambe jg', 21, 38, 19.5, 47.5, false)}
-    <path d="M15.5 27 Q15 41 24 41.5 Q33 41 32.5 27 Z" fill="url(#bh-corps)"/>
-    <ellipse cx="24" cy="26.5" rx="9.2" ry="4.6" fill="url(#bh-epaules)"/>
-    ${pose === 'accueil' ? bras('bras bg', 17, 27, 9, 30, false) : bras('bras bg', 17, 27, 14, 37.5, false)}
-    <ellipse cx="24" cy="24.6" rx="5" ry="2.3" fill="#7d0616" opacity=".35"/>
-    <circle cx="24" cy="15" r="10" fill="url(#bh-tete)"/>
-    <ellipse cx="20.5" cy="10" rx="3.6" ry="2.2" fill="#fff" opacity=".55" transform="rotate(-25 20.5 10)"/>
-  </g></svg>`;
-const BATEAU = `<svg class="bh bateau-bh" viewBox="0 0 64 58" width="54" height="49" aria-hidden="true">${DEFS}
-  <ellipse cx="32" cy="47" rx="27" ry="7" fill="url(#bh-ombre)"/>
-  <path class="vagues-bh" d="M2 50c4 0 4-2 8-2s4 2 8 2 4-2 8-2 4 2 8 2 4-2 8-2 4 2 8 2 4-2 8-2 4 2 8 2" fill="none" stroke="#e8f4fd" stroke-width="1.8" stroke-linecap="round" opacity=".9"/>
-  <g class="houle-bh">
-    <path d="M5 33 Q8 47 32 47 Q54 47 60 31 Z" fill="url(#bh-coque)"/>
-    <path d="M5 33 Q30 20 60 31 Q56 41 32 41 Q10 41 5 33 Z" fill="url(#bh-pont)"/>
-    <path d="M5 33 Q30 20 60 31" fill="none" stroke="#ff8f9b" stroke-width="1.6" stroke-linecap="round"/>
-    <ellipse cx="32" cy="36" rx="3" ry="1.4" fill="#5a3a1a" opacity=".5"/>
-    <path d="M32 36 L33 5" stroke="#7a4f24" stroke-width="2" stroke-linecap="round"/>
-    <path d="M34 7 Q49 18 50 31 L34 34 Z" fill="#fffdf8"/><path d="M34 7 Q49 18 50 31" fill="none" stroke="#e2dccf" stroke-width="1"/>
-    <path d="M31 9 Q20 20 20 33 L31 35 Z" fill="#efe6d6"/>
-    <circle cx="44" cy="35" r="5.2" fill="url(#bh-tete)"/><ellipse cx="42.4" cy="32.6" rx="1.8" ry="1.1" fill="#fff" opacity=".55"/>
-  </g></svg>`;
-
-const AVION = `<svg class="bh avion-bh" viewBox="0 0 64 52" width="56" height="46" aria-hidden="true">${DEFS}
-  <ellipse class="ombre-av" cx="32" cy="47" rx="16" ry="3.5" fill="url(#bh-ombre)"/>
-  <g class="vol-bh">
-    <path d="M27 24 L14 38 Q12 41 16 40 L36 27 Z" fill="#b8112a"/>
-    <path d="M10 22 L4 13 Q3 11 6 12 L16 20 Z" fill="#b8112a"/>
-    <path d="M6 22 Q6 17 13 17 L50 17 Q60 18 61 22 Q60 26 50 27 L13 27 Q6 27 6 22 Z" fill="url(#bh-coque)"/>
-    <path d="M12 19.2 L50 19.2 Q57 19.6 59 21" fill="none" stroke="#ff9aa6" stroke-width="1.4" stroke-linecap="round" opacity=".8"/>
-    <path d="M27 20 L40 6 Q42 3 44 5 L36 21 Z" fill="url(#bh-corps)"/>
-    <path d="M52 19.5 Q57 20 58.5 22 L52 22 Z" fill="#cfe7f7"/>
-    ${[20, 26, 32, 38, 44].map((x) => `<circle cx="${x}" cy="21.8" r="1.2" fill="#fde8ea"/>`).join('')}
-    <ellipse cx="5.5" cy="22" rx="1.4" ry="2.4" fill="#ffd8a8" class="flamme"/>
-  </g></svg>`;
-
-const TRAIN = `<svg class="bh train-bh" viewBox="0 0 70 50" width="60" height="43" aria-hidden="true">${DEFS}
-  <ellipse cx="35" cy="44" rx="30" ry="4" fill="url(#bh-ombre)"/>
-  <g class="rails-bh"><path d="M2 41 H68" stroke="#6b645c" stroke-width="1.6"/>${[6, 16, 26, 36, 46, 56, 66].map((x) => `<path d="M${x} 39 v4" stroke="#8a8278" stroke-width="2"/>`).join('')}</g>
-  <g class="roule-bh">
-    <path d="M6 16 Q6 10 13 10 L52 10 Q64 11 66 24 L66 32 Q66 36 62 36 L10 36 Q6 36 6 32 Z" fill="url(#bh-coque)"/>
-    <path d="M10 12 L52 12 Q61 13 63.5 21" fill="none" stroke="#ff9aa6" stroke-width="1.6" stroke-linecap="round" opacity=".8"/>
-    <path d="M55 15 Q61.5 16.5 63.6 23 L55 23 Z" fill="#cfe7f7"/>
-    ${[12, 22, 32, 42].map((x) => `<rect x="${x}" y="16" width="7" height="7" rx="1.5" fill="#cfe7f7"/>`).join('')}
-    <path d="M6 27 H66" stroke="#fbf9f4" stroke-width="2.2"/>
-    <circle cx="16" cy="37.5" r="3.2" fill="#3b3631"/><circle cx="28" cy="37.5" r="3.2" fill="#3b3631"/>
-    <circle cx="46" cy="37.5" r="3.2" fill="#3b3631"/><circle cx="58" cy="37.5" r="3.2" fill="#3b3631"/>
-  </g></svg>`;
-
-const ROUGES = ['7d0616', '8a0618', '8a0a1c', '8d0719', '8f0a1d', '930b1f', '9c0c20', 'a10e23', 'c4142d', 'd41a33', 'd51b34', 'd81d36', 'df1d37', 'e0213a', 'e0263e', 'ff5b6d', 'ff5d6e', 'ff7a88', 'ff8f9b', 'ffb3bb'];
-/** Même figurine en bleu, pour les autres voyageurs (identifiants de dégradés distincts). */
-const bleuir = (svg) => svg.replace(/bh-/g, 'bb-').replace(new RegExp(`#(${ROUGES.join('|')})`, 'g'), (_, h) => `#${h.slice(4)}${h.slice(2, 4)}${h.slice(0, 2)}`);
+import { marqueur, bleuir } from './apparence.js';
+import { pieces } from './ecran-boutique.js';
 
 const V = {
   carte: null, el: null, signature: null, route: null, fait: null, perso: null, etapes: [],
@@ -193,7 +124,6 @@ function placerPerso(t, et, ctx) {
   }
   V.ctx = ctx; V.t = t; V.et = et;
   V.fait = L.layerGroup(couches).addTo(V.carte);
-  const html = et.enTrain ? TRAIN : et.enVol ? AVION : et.enMer ? BATEAU : BONHOMME(et.arrive || et.immobile ? 'accueil' : 'marche');
   const pz = ctx.programme?.pauses?.at(-1);
   const travaille = !!ctx.enCours || (!!ctx.programme && !(pz && pz.a == null));
   const bouge = travaille && !et.arrive && !et.immobile;
@@ -202,13 +132,10 @@ function placerPerso(t, et, ctx) {
   const devant = couper(pts, Math.min(t.etapes[et.etape].km, et.fractionEtape * t.etapes[et.etape].km + 2))[0].at(-1);
   const derriere = cour.at(-2) || cour[0];
   const gauche = (devant[1] - derriere[1]) < -1e-6;
-  const icon = et.enTrain
-    ? L.divIcon({ className: `perso rail ${bouge ? 'avance' : ''} ${gauche ? 'gauche' : ''}`, html, iconSize: [60, 43], iconAnchor: [30, 38] })
-    : et.enVol
-    ? L.divIcon({ className: `perso air ${bouge ? 'avance' : ''} ${gauche ? 'gauche' : ''}`, html, iconSize: [56, 46], iconAnchor: [28, 40] })
-    : et.enMer
-    ? L.divIcon({ className: `perso mer ${bouge ? 'avance' : ''} ${gauche ? 'gauche' : ''}`, html, iconSize: [54, 49], iconAnchor: [27, 41] })
-    : L.divIcon({ className: `perso ${bouge ? 'avance' : ''} ${gauche ? 'gauche' : ''}`, html, iconSize: [40, 48], iconAnchor: [20, 41] });
+  const look = ctx.boutique?.porte || {};
+  const m = marqueur(look, { mode: et.enTrain ? 'train' : et.enVol ? 'avion' : et.enMer ? 'mer' : 'pied', bouge, arrive: et.arrive, immobile: et.immobile });
+  const html = m.html;
+  const icon = L.divIcon({ className: `perso ${m.cls} ${bouge ? 'avance' : ''} ${gauche ? 'gauche' : ''}`, html, iconSize: m.taille, iconAnchor: m.ancre });
   if (!V.perso) V.perso = L.marker(et.pos, { icon, zIndexOffset: 1000, keyboard: false }).addTo(V.carte);
   else { V.perso.setLatLng(et.pos); if (V.perso._html !== html + bouge + gauche) V.perso.setIcon(icon); }
   V.perso._html = html + bouge + gauche;
@@ -294,7 +221,7 @@ export function infosPartage(ctx) {
   const reste = et.arrive ? '' : encoder(simplifier(t.etapes.flatMap((x, i) => { const k = bornesEtape(t, i, et); return i < et.etape ? [] : couper(decoder(x.poly), k)[1]; }), 0.5));
   const pz = ctx.programme?.pauses?.at(-1);
   const travaille = !!ctx.enCours || (!!ctx.programme && !(pz && pz.a == null) && travailRestantMin(ctx.programme, ctx.maintenant) > 0);
-  return { travaille, minTotal: Math.round(total * 1000) / 1000, trajetActif: compacterTrajet(t), chemin: { fait, reste }, nom: nomPerso(ctx), trajet: t.nom, pos: et.pos, pct: et.pct, km24: kmEntre(ctx.voyages, total - r, total),
+  return { look: ctx.boutique?.porte || {}, travaille, minTotal: Math.round(total * 1000) / 1000, trajetActif: compacterTrajet(t), chemin: { fait, reste }, nom: nomPerso(ctx), trajet: t.nom, pos: et.pos, pct: et.pct, km24: kmEntre(ctx.voyages, total - r, total),
     etape: et.arrive ? `Arrivé : ${t.arrivee?.nom || ''}` : libelleEtape(t.etapes[et.etape]) };
 }
 
@@ -322,13 +249,11 @@ function chargerAutres(ctx) {
 function iconeAutre(a, et) {
   const mode = et?.enTrain ? 'train' : et?.enVol ? 'avion' : et?.enMer ? 'mer' : 'pied';
   const avance = a.travaille && et && !et.arrive;
-  const cle = `${mode}:${avance}:${a.gauche}`;
+  const cle = `${mode}:${avance}:${a.gauche}:${JSON.stringify(a.look || {})}`;
   if (a._cle === cle) return null;
   a._cle = cle;
-  const html = bleuir(mode === 'train' ? TRAIN : mode === 'avion' ? AVION : mode === 'mer' ? BATEAU : BONHOMME(et?.arrive ? 'accueil' : 'marche'));
-  const cls = `perso autre ${avance ? 'avance' : ''} ${a.gauche ? 'gauche' : ''} ${{ train: 'rail', avion: 'air', mer: 'mer', pied: '' }[mode]}`;
-  const taille = { train: [[60, 43], [30, 38]], avion: [[56, 46], [28, 40]], mer: [[54, 49], [27, 41]], pied: [[40, 48], [20, 41]] }[mode];
-  return L.divIcon({ className: cls, html, iconSize: taille[0], iconAnchor: taille[1] });
+  const m = marqueur(a.look || {}, { mode, bouge: avance, arrive: et?.arrive, immobile: false });
+  return L.divIcon({ className: `perso autre ${m.cls} ${avance ? 'avance' : ''} ${a.gauche ? 'gauche' : ''}`, html: bleuir(m.html), iconSize: m.taille, iconAnchor: m.ancre });
 }
 
 function dessinerAutres() {
@@ -437,6 +362,7 @@ export function rendreVoyage(zone, ctx) {
       <div class="barre-v" id="v-barre">${barre(t, et)}</div>
       <div class="ligne-v"><b id="v-pct">${ch['#v-pct']}</b><span id="v-km">${ch['#v-km']}</span><span id="v-reste">${ch['#v-reste']}</span></div>
       <div class="ligne-v"><span class="rouge-v"></span><span id="v-24h">${ch['#v-24h']}</span></div>
+      <div class="ligne-v"><span class="rouge-v" style="background:#f2b705"></span><span>${(() => { const pc = pieces(ctx); return et.arrive ? `Arrivé : tes pièces sont dans la boutique (${pc.solde.toLocaleString('fr-FR')} au total)` : `À l'arrivée : +${pc.enAttente.toLocaleString('fr-FR')} pièces pour la boutique`; })()}</span></div>
       <div class="ligne-v" id="v-prog-l" ${ch['#v-prog'] ? '' : 'hidden'}><span class="rouge-v" style="background:#2f9e44"></span><span id="v-prog">${ch['#v-prog']}</span></div>
       <p class="h" style="font-size:12px;margin:6px 0 0">Touche le chemin (ou passe la souris dessus) pour savoir dans combien de temps tu y seras.</p>
       ${t.approx ? '<p class="h" style="font-size:12px;margin:8px 0 0">Tracé approximatif (calcul à pied indisponible). <button class="petit" id="v-recalc">Recalculer</button></p>' : ''}

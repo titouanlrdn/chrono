@@ -3,8 +3,9 @@ const r = (x, n) => Math.round(x * 10 ** n) / 10 ** n;
 
 import { etatTrajet, decoder, encoder, simplifier } from './voyage.js';
 
-export function ligneVoyageur({ nom, trajet, pos, pct, km24, etape, chemin, travaille, minTotal, trajetActif }) {
+export function ligneVoyageur({ nom, trajet, pos, pct, km24, etape, chemin, travaille, minTotal, trajetActif, look }) {
   return {
+    ...(look ? { look } : {}),
     ...(chemin ? { chemin } : {}), ...(trajetActif ? { trajet_actif: trajetActif } : {}),
     ...(travaille !== undefined ? { travaille: !!travaille } : {}), ...(minTotal !== undefined ? { min_total: minTotal } : {}), nom: String(nom || 'Voyageur').slice(0, 30), trajet: trajet || null, pos: [r(pos[0], 4), r(pos[1], 4)], pct: r(pct || 0, 2), km_24h: r(km24 || 0, 1), etape: etape || null };
 }
@@ -17,7 +18,7 @@ export function creerPartage(client, uid) {
     },
     async lire() {
       const depuis = new Date(Date.now() - 60 * 86400e3).toISOString();
-      const { data, error } = await client.from('voyageurs').select('user_id, nom, trajet, pos, pct, km_24h, etape, maj, chemin, travaille, min_total, trajet_actif').neq('user_id', uid).gt('maj', depuis).limit(300);
+      const { data, error } = await client.from('voyageurs').select('user_id, nom, trajet, pos, pct, km_24h, etape, maj, chemin, travaille, min_total, trajet_actif, look').neq('user_id', uid).gt('maj', depuis).limit(300);
       if (error) throw error;
       return data || [];
     },
