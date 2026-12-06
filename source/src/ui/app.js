@@ -9,7 +9,7 @@ import { rendreChrono, majChrono } from './ecran-chrono.js';
 import { rendreStats } from './ecran-stats.js';
 import { rendreBiblio } from './ecran-biblio.js';
 import { rendreBoutique } from './ecran-boutique.js';
-import { figure, renommerIds } from './apparence.js';
+import { figure, renommerIds, mascotteOnglet } from './apparence.js';
 import { rendreVoyage, majVoyage, majAutres, infosPartage } from './ecran-voyage.js';
 import { creerPartage } from '../partage.js';
 import { rendreReglages } from './reglages.js';
@@ -115,6 +115,14 @@ document.addEventListener('visibilitychange', () => {
 });
 setTimeout(fermerOuverture, 2600);
 
+function mascotteHtml(c) {
+  if (S.onglet === 'voyage' || S.onglet === 'boutique') return '';
+  const pz = c.programme?.pauses?.at(-1);
+  const travaille = !!c.enCours || (!!c.programme && !(pz && pz.a == null));
+  const html = mascotteOnglet(c.boutique?.porte || {}, S.onglet, travaille);
+  return renommerIds(`<div class="mascotte-ong ${S.onglet}" aria-hidden="true"><div class="perso ${travaille && !['stats', 'bibliotheque'].includes(S.onglet) ? 'avance' : ''}">${html}</div></div>`, 'bo');
+}
+
 function rendre() {
   if (!S.recu) return;
   finirProgrammeSiTermine();
@@ -124,7 +132,7 @@ function rendre() {
   document.body.classList.toggle('fond-biblio', S.onglet === 'bibliotheque');
   majCouleurBarre();
   racine.innerHTML = `<div class="app ${large ? 'large' : ''} ${S.onglet === 'bibliotheque' ? 'page-biblio' : ''}">
-      <div class="top" style="justify-content:flex-end;margin-bottom:0;gap:2px"><button class="icone" data-a="theme" aria-label="${sombre() ? 'Passer en mode clair' : 'Passer en mode sombre'}" title="${sombre() ? 'Mode clair' : 'Mode sombre'}">${sombre() ? ICONES.soleil : ICONES.lune}</button><button class="icone" data-a="reglages" aria-label="Réglages" title="Réglages">${ICONES.reglages}</button></div>
+      <div class="top" style="justify-content:flex-end;margin-bottom:0;gap:2px">${mascotteHtml(c)}<button class="icone" data-a="theme" aria-label="${sombre() ? 'Passer en mode clair' : 'Passer en mode sombre'}" title="${sombre() ? 'Mode clair' : 'Mode sombre'}">${sombre() ? ICONES.soleil : ICONES.lune}</button><button class="icone" data-a="reglages" aria-label="Réglages" title="Réglages">${ICONES.reglages}</button></div>
       ${reseau}<div id="ecran"></div></div>
     <nav class="onglets">
       ${[['chrono', 'Chrono'], ['minuteur', 'Minuteur'], ['stats', 'Stats'], ['bibliotheque', 'Biblio'], ['voyage', 'Voyage'], ['boutique', 'Boutique']].map(([id, t]) => `<button data-a="onglet" data-id="${id}" class="${S.onglet === id ? 'actif' : ''}">${t}</button>`).join('')}

@@ -45,7 +45,7 @@ function traits(look) {
   if (a(look, 'joues')) s += `<ellipse cx="18.4" cy="19.4" rx="1.9" ry="1.1" fill="#ffb0c0" opacity=".85"/><ellipse cx="29.6" cy="19.4" rx="1.9" ry="1.1" fill="#ffb0c0" opacity=".85"/>`;
   if (a(look, 'nez')) s += `<path d="M24 17.4 Q25.6 19.4 24 20" stroke="#7a0a1a" stroke-width=".9" fill="none" stroke-linecap="round"/>`;
   const bouche = a(look, 'bouche');
-  if (bouche === 'expressif') s += `<path d="M20.4 20.8 Q24 25.2 27.6 20.8 Z" fill="#4a1010"/><path d="M21.6 21.3 Q24 22.2 26.4 21.3" stroke="#fff" stroke-width=".7" fill="none"/>`;
+  if (bouche === 'expressif') s += `<g class="bouche-actif"><path d="M20.4 20.8 Q24 25.2 27.6 20.8 Z" fill="#4a1010"/><path d="M21.6 21.3 Q24 22.2 26.4 21.3" stroke="#fff" stroke-width=".7" fill="none"/><path d="M18.6 14 Q20.6 12.4 22.4 13.4 M25.6 13.4 Q27.4 12.4 29.4 14" stroke="#4a1a10" stroke-width=".8" fill="none" stroke-linecap="round"/></g><g class="bouche-calme"><path d="M21.6 21.4 Q24 22.6 26.4 21.4" stroke="#4a1010" stroke-width=".9" fill="none" stroke-linecap="round"/>${yeux ? '<path class="paupieres" d="M19.1 16.1 Q20.6 15.2 22.1 16.1 L22.1 15 Q20.6 14 19.1 15 Z M25.9 16.1 Q27.4 15.2 28.9 16.1 L28.9 15 Q27.4 14 25.9 15 Z" fill="#c4142d"/>' : ''}</g>`;
   else if (bouche) s += `<path d="M21 21 Q24 23.6 27 21" stroke="#4a1010" stroke-width="1" fill="none" stroke-linecap="round"/>`;
   if (a(look, 'barbe')) s += `<path d="M15.2 17.5 Q16 26.5 24 26.5 Q32 26.5 32.8 17.5 Q30 22.6 24 22.6 Q18 22.6 15.2 17.5 Z" fill="#5a3214"/><path d="M21.4 22.2 Q24 23.6 26.6 22.2" stroke="#f4dcc6" stroke-width=".7" fill="none"/>`;
   return s;
@@ -183,7 +183,7 @@ export function figure(look, pose = 'marche') {
 }
 
 // ——— Poses au repos (le bonhomme assis/allongé, sa tête garde ses cosmétiques) ———
-const teteA = (look, x, y, s) => `<g transform="translate(${x} ${y}) scale(${s}) translate(-24 -15)">${tete(look)}</g>`;
+const teteA = (look, x, y, s) => `<g transform="translate(${x} ${y}) scale(${s}) translate(-24 -15)"><g class="tete-bh">${tete(look)}</g></g>`;
 const assis = (look, x, y) => `<g transform="translate(${x} ${y})"><path d="M-2 0 h9 v7" stroke="#9c0c20" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M1 0 h9 v7" stroke="url(#bh-membre)" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="-6" y="-12" width="12" height="13" rx="5.5" fill="url(#bh-corps)"/><path d="M4 -9 l5 6" stroke="url(#bh-membre)" stroke-width="3.4" stroke-linecap="round"/>${teteA(look, 0, -18, 0.75)}</g>`;
 const allonge = (look, x, y, rot = 0) => `<g transform="translate(${x} ${y}) rotate(${rot})"><rect x="-1" y="-4" width="18" height="8" rx="4" fill="url(#bh-corps)"/><path d="M16 -2 h8 M16 2 h8" stroke="url(#bh-membre)" stroke-width="3.6" stroke-linecap="round"/>${teteA(look, -6, -1, 0.72)}</g>`;
 export function pose(look, id) {
@@ -297,3 +297,13 @@ export function marqueur(look, { mode, bouge, arrive, immobile }) {
 
 /** Identifiants de dégradés propres à un bloc (un SVG masqué plus haut dans la page rendrait sinon les dégradés invisibles). */
 export const renommerIds = (html, p) => html.replace(/id="bh-/g, `id="${p}-`).replace(/url\(#bh-/g, `url(#${p}-`);
+
+/** La mascotte dans chaque onglet : elle marche quand tu travailles, lit dans la bibliothèque, regarde tes stats. */
+export function mascotteOnglet(look, onglet, travaille) {
+  if (onglet === 'bibliotheque') return pose(look, 'livre').replace('fig-bh repos', 'fig-bh repos lit');
+  if (onglet === 'stats') {
+    const tableau = `<rect x="38" y="14" width="22" height="18" rx="2" fill="#fbfaf6" stroke="#9a948a" stroke-width=".8"/><rect x="42" y="24" width="3" height="5" fill="#3b8ff0"/><rect x="47" y="20" width="3" height="9" fill="#5fc35a"/><rect x="52" y="17" width="3" height="12" fill="#f2a330"/><path d="M49 32 v16 M44 48 h10" stroke="#7a4f24" stroke-width="1.4"/>`;
+    return pose(look, 'assis').replace('<ellipse cx="32" cy="52"', tableau + '<ellipse cx="32" cy="52"').replace('fig-bh repos', 'fig-bh repos regarde');
+  }
+  return figure(look, travaille ? 'marche' : 'accueil');
+}
