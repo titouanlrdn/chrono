@@ -2,6 +2,7 @@
 export const VITESSE_KMH = 5;
 export const VITESSE_BATEAU_KMH = 25;
 export const VITESSE_AVION_KMH = 800;
+export const VITESSE_TRAIN_KMH = 200;
 
 /** Polyline encodée (format Google, 5 décimales). */
 export function encoder(points) {
@@ -70,6 +71,10 @@ export function etapeMarche(de, a, points) {
 export function etapeSejour(lieu, pos, dureeMin) {
   return { type: 'sejour', de: lieu, a: lieu, poly: encoder([pos]), km: 0, dureeMin };
 }
+export function etapeTrain(de, a, points) {
+  const km = longueurKm(points);
+  return { type: 'train', de, a, poly: encoder(points), km, dureeMin: (km / VITESSE_TRAIN_KMH) * 60 };
+}
 export function etapeAvion(de, a, points) {
   const km = longueurKm(points);
   return { type: 'avion', de, a, poly: encoder(points), km, dureeMin: (km / VITESSE_AVION_KMH) * 60 };
@@ -128,7 +133,7 @@ export function etatTrajet(trajet, minutes) {
       kmFaits += f * e.km;
       const arrive = dernier && minFaites >= total;
       return {
-        etape: i, fractionEtape: f, pos: pointA(pts, f * e.km), enMer: e.type === 'bateau' && !arrive, enVol: e.type === 'avion' && !arrive, immobile: e.type === 'sejour' && !arrive,
+        etape: i, fractionEtape: f, pos: pointA(pts, f * e.km), enMer: e.type === 'bateau' && !arrive, enVol: e.type === 'avion' && !arrive, enTrain: e.type === 'train' && !arrive, immobile: e.type === 'sejour' && !arrive,
         kmFaits, kmTotal, minFaites, minTotal: total, minRestantes: total - minFaites,
         pct: total ? (minFaites / total) * 100 : 100, arrive,
       };
@@ -243,10 +248,10 @@ export function minutesAuPoint(t, p) {
 
 /** Km parcourus depuis le tout début, séparés entre marche et bateau. */
 export function kmParType(voyages, minutes) {
-  const r = { pied: 0, bateau: 0, avion: 0 };
+  const r = { pied: 0, bateau: 0, avion: 0, train: 0 };
   for (const t of voyages?.trajets || []) {
     const et = etatTrajet(t, minutes);
-    t.etapes.forEach((e, i) => { r[e.type === 'bateau' || e.type === 'avion' ? e.type : 'pied'] += bornesEtape(t, i, et); });
+    t.etapes.forEach((e, i) => { r[['bateau', 'avion', 'train'].includes(e.type) ? e.type : 'pied'] += bornesEtape(t, i, et); });
   }
   return r;
 }

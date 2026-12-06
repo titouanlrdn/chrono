@@ -85,3 +85,16 @@ test('itinéraires : l\'avion est proposé en 3e option (aéroport le plus proch
   const pres = await itineraires([48.85, 2.31], { nom: 'Versailles', pos: [48.80, 2.13] }, { f: () => osrmEtapes([['walking', [[48.85, 2.31], [48.80, 2.13]]]]), reseau: reseauTest });
   assert.ok(!pres.some((o) => o.type === 'avion'));
 });
+
+test('itinéraires : train proposé entre deux gares, sans traversée en ferry', async () => {
+  const f = (u) => osrmEtapes([['driving', [[48.84, 2.37], [47, 4], [45.76, 4.86]]]]);
+  const opts = await itineraires([48.85, 2.31], { nom: 'Lyon', pos: [45.76, 4.83] }, { f, reseau: reseauTest });
+  const train = opts.find((o) => o.type === 'train');
+  assert.ok(train, 'option train');
+  assert.match(train.resume, /Paris-.*Lyon-Part-Dieu/);
+  assert.ok(train.etapes.some((e) => e.type === 'train'));
+  // vers la Corse : le trajet routier passe par un ferry, donc pas de train
+  const g = (u) => (/routed-car/.test(u) ? osrmEtapes([['driving', [[48.84, 2.37], [43.3, 5.38]]], ['ferry', [[43.3, 5.38], [41.92, 8.74]]]]) : osrmEtapes([['walking', [[1, 1], [1.01, 1.01]]]]));
+  const corse = await itineraires([48.85, 2.31], { nom: 'Ajaccio', pos: [41.92, 8.74] }, { f: g, reseau: reseauTest });
+  assert.ok(!corse.some((o) => o.type === 'train'));
+});

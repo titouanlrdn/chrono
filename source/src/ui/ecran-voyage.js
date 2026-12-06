@@ -60,6 +60,19 @@ const AVION = `<svg class="bh avion-bh" viewBox="0 0 64 52" width="56" height="4
     <ellipse cx="5.5" cy="22" rx="1.4" ry="2.4" fill="#ffd8a8" class="flamme"/>
   </g></svg>`;
 
+const TRAIN = `<svg class="bh train-bh" viewBox="0 0 70 50" width="60" height="43" aria-hidden="true">${DEFS}
+  <ellipse cx="35" cy="44" rx="30" ry="4" fill="url(#bh-ombre)"/>
+  <g class="rails-bh"><path d="M2 41 H68" stroke="#6b645c" stroke-width="1.6"/>${[6, 16, 26, 36, 46, 56, 66].map((x) => `<path d="M${x} 39 v4" stroke="#8a8278" stroke-width="2"/>`).join('')}</g>
+  <g class="roule-bh">
+    <path d="M6 16 Q6 10 13 10 L52 10 Q64 11 66 24 L66 32 Q66 36 62 36 L10 36 Q6 36 6 32 Z" fill="url(#bh-coque)"/>
+    <path d="M10 12 L52 12 Q61 13 63.5 21" fill="none" stroke="#ff9aa6" stroke-width="1.6" stroke-linecap="round" opacity=".8"/>
+    <path d="M55 15 Q61.5 16.5 63.6 23 L55 23 Z" fill="#cfe7f7"/>
+    ${[12, 22, 32, 42].map((x) => `<rect x="${x}" y="16" width="7" height="7" rx="1.5" fill="#cfe7f7"/>`).join('')}
+    <path d="M6 27 H66" stroke="#fbf9f4" stroke-width="2.2"/>
+    <circle cx="16" cy="37.5" r="3.2" fill="#3b3631"/><circle cx="28" cy="37.5" r="3.2" fill="#3b3631"/>
+    <circle cx="46" cy="37.5" r="3.2" fill="#3b3631"/><circle cx="58" cy="37.5" r="3.2" fill="#3b3631"/>
+  </g></svg>`;
+
 const ROUGES = ['7d0616', '8a0618', '8a0a1c', '8d0719', '8f0a1d', '930b1f', '9c0c20', 'a10e23', 'c4142d', 'd41a33', 'd51b34', 'd81d36', 'df1d37', 'e0213a', 'e0263e', 'ff5b6d', 'ff5d6e', 'ff7a88', 'ff8f9b', 'ffb3bb'];
 /** Même figurine en bleu, pour les autres voyageurs (identifiants de dégradés distincts). */
 const bleuir = (svg) => svg.replace(/bh-/g, 'bb-').replace(new RegExp(`#(${ROUGES.join('|')})`, 'g'), (_, h) => `#${h.slice(4)}${h.slice(2, 4)}${h.slice(0, 2)}`);
@@ -69,12 +82,12 @@ const V = {
   cadre: false, suivre: false, autres: [], autresT: 0, autresCouche: null, calcul: false, erreur: '', lieux: new Map(), lieuDemande: null, resultats: null, recherche: '',
 };
 
-const COULEUR_FAIT = { bateau: '#1f4fa8', avion: '#0c8599' };
+const COULEUR_FAIT = { bateau: '#1f4fa8', avion: '#0c8599', train: '#e67700' };
 const nomPerso = (ctx) => ctx.reglages.nomPersonnage || 'Le voyageur';
 const segs = (ctx) => segmentsParJour(ctx.blocs, ctx.enCours, ctx.maintenant);
 const minutesTotal = (ctx) => minutesTravaillees(segs(ctx));
 const recentes = (ctx) => minutesDepuis(segs(ctx), ctx.maintenant - 24 * 3600e3, ctx.maintenant);
-const libelleEtape = (e) => (e.type === 'avion' ? `Avion : ${e.de} → ${e.a}` : e.type === 'bateau' ? `Bateau : ${e.a ? `${e.de} → ${e.a}` : e.de}` : e.type === 'sejour' ? `Séjour à ${e.de}` : `À pied : ${e.de} → ${e.a}`);
+const libelleEtape = (e) => (e.type === 'train' ? `Train : ${e.de} → ${e.a}` : e.type === 'avion' ? `Avion : ${e.de} → ${e.a}` : e.type === 'bateau' ? `Bateau : ${e.a ? `${e.de} → ${e.a}` : e.de}` : e.type === 'sejour' ? `Séjour à ${e.de}` : `À pied : ${e.de} → ${e.a}`);
 /** Au mètre près : « 325,412 km ». */
 const kmM = (x) => `${(Math.floor(x * 1000) / 1000).toLocaleString('fr-FR', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} km`;
 const km = (x) => `${Math.round(x).toLocaleString('fr-FR')} km`;
@@ -102,7 +115,9 @@ function dessinerTrajet(t, trajets) {
   // points où l'on a changé de destination
   V.passes.forEach(({ etapes }) => { const p = etapes.at(-1)?.at(-1); if (p) L.circleMarker(p, { radius: 4, color: '#1c1917', weight: 2, fillColor: '#fbf9f4', fillOpacity: 1 }).addTo(V.route); });
   t.etapes.forEach((e, i) => {
-    L.polyline(V.etapes[i], e.type === 'avion'
+    L.polyline(V.etapes[i], e.type === 'train'
+      ? { color: '#e67700', weight: 3, opacity: 0.8, dashArray: '8 5', lineCap: 'butt' }
+      : e.type === 'avion'
       ? { color: '#0c8599', weight: 2.5, opacity: 0.75, dashArray: '10 8', lineCap: 'round' }
       : e.type === 'bateau'
       ? { color: '#1f4fa8', weight: 3, opacity: 0.7, dashArray: '2 8', lineCap: 'round' }
@@ -177,7 +192,7 @@ function placerPerso(t, et, ctx) {
   }
   V.ctx = ctx; V.t = t; V.et = et;
   V.fait = L.layerGroup(couches).addTo(V.carte);
-  const html = et.enVol ? AVION : et.enMer ? BATEAU : BONHOMME(et.arrive || et.immobile ? 'accueil' : 'marche');
+  const html = et.enTrain ? TRAIN : et.enVol ? AVION : et.enMer ? BATEAU : BONHOMME(et.arrive || et.immobile ? 'accueil' : 'marche');
   const pz = ctx.programme?.pauses?.at(-1);
   const travaille = !!ctx.enCours || (!!ctx.programme && !(pz && pz.a == null));
   const bouge = travaille && !et.arrive && !et.immobile;
@@ -186,7 +201,9 @@ function placerPerso(t, et, ctx) {
   const devant = couper(pts, Math.min(t.etapes[et.etape].km, et.fractionEtape * t.etapes[et.etape].km + 2))[0].at(-1);
   const derriere = cour.at(-2) || cour[0];
   const gauche = (devant[1] - derriere[1]) < -1e-6;
-  const icon = et.enVol
+  const icon = et.enTrain
+    ? L.divIcon({ className: `perso rail ${bouge ? 'avance' : ''} ${gauche ? 'gauche' : ''}`, html, iconSize: [60, 43], iconAnchor: [30, 38] })
+    : et.enVol
     ? L.divIcon({ className: `perso air ${bouge ? 'avance' : ''} ${gauche ? 'gauche' : ''}`, html, iconSize: [56, 46], iconAnchor: [28, 40] })
     : et.enMer
     ? L.divIcon({ className: `perso mer ${bouge ? 'avance' : ''} ${gauche ? 'gauche' : ''}`, html, iconSize: [54, 49], iconAnchor: [27, 41] })
@@ -206,13 +223,14 @@ function texteLieu(t, et) {
   if (et.enVol) return `En vol, entre ${e.de} et ${e.a}`;
   if (et.immobile) return `En séjour à ${e.de}`;
   if (et.minFaites === 0) return `Au départ : ${t.depart?.nom || e.de}`;
+  const pres = et.enTrain ? 'En train, près de ' : 'Près de ', entre = et.enTrain ? 'En train, entre' : 'Entre';
   const k = cleLieu(et.pos);
-  if (V.lieux.has(k)) return V.lieux.get(k) ? `Près de ${V.lieux.get(k)}` : `Entre ${e.de} et ${e.a}`;
+  if (V.lieux.has(k)) return V.lieux.get(k) ? `${pres}${V.lieux.get(k)}` : `${entre} ${e.de} et ${e.a}`;
   if (V.lieuDemande !== k) {
     V.lieuDemande = k;
-    lieuProche(et.pos).then((n) => { V.lieux.set(k, n); const z = document.querySelector('#v-lieu'); if (z && V.lieuDemande === k) z.textContent = n ? `Près de ${n}` : `Entre ${e.de} et ${e.a}`; });
+    lieuProche(et.pos).then((n) => { V.lieux.set(k, n); const z = document.querySelector('#v-lieu'); if (z && V.lieuDemande === k) z.textContent = n ? `${pres}${n}` : `${entre} ${e.de} et ${e.a}`; });
   }
-  return `Entre ${e.de} et ${e.a}`;
+  return `${entre} ${e.de} et ${e.a}`;
 }
 
 function barre(t, et) {
@@ -227,7 +245,7 @@ function chiffres(t, et, ctx) {
   const kmR = kmEntre(ctx.voyages, et.minFaites + t.debutMin - r, et.minFaites + t.debutMin);
   return {
     '#v-prog': (() => { const rp = ctx.programme ? travailRestantMin(ctx.programme, ctx.maintenant) : 0; if (!(rp > 0) || et.arrive) return ''; const f = etatTrajet(t, et.minFaites + t.debutMin + rp); return `À la fin du minuteur : +${km(f.kmFaits - et.kmFaits)} (${formatDuree(rp)} de travail)`; })(),
-    ...(() => { const k = kmParType(ctx.voyages, et.minFaites + t.debutMin); return { '#v-tot': kmM(k.pied + k.bateau + k.avion), '#v-tot-pied': kmM(k.pied), '#v-tot-mer': kmM(k.bateau), '#v-tot-air': kmM(k.avion) }; })(),
+    ...(() => { const k = kmParType(ctx.voyages, et.minFaites + t.debutMin); return { '#v-tot': kmM(k.pied + k.bateau + k.avion + k.train), '#v-tot-pied': kmM(k.pied), '#v-tot-train': kmM(k.train), '#v-tot-mer': kmM(k.bateau), '#v-tot-air': kmM(k.avion) }; })(),
     '#v-24h': r > 0 ? `${km(kmR)} sur les dernières 24 h (${formatDuree(r)} de travail)` : 'Rien sur les dernières 24 h',
     '#v-lieu': texteLieu(t, et),
     '#v-pct': `${et.pct.toFixed(1).replace('.', ',')} %`,
@@ -337,12 +355,12 @@ export function rendreVoyage(zone, ctx) {
   const ch = chiffres(t, et, ctx);
   const etapesHtml = t.etapes.map((e, i) => {
     const etat = et.arrive || i < et.etape ? 'fait' : i === et.etape ? 'cours' : '';
-    return `<li class="${etat}"><span class="pt ${e.type}"></span><span class="lib">${esc(libelleEtape(e))}</span><span class="h">${e.type === 'avion' ? km(e.km) + ' · ' + formatDuree(e.dureeMin) + ' de vol' : e.type === 'bateau' ? formatDuree(e.dureeMin) + ' en mer' : e.type === 'sejour' ? formatDuree(e.dureeMin) + ' sur place' : km(e.km) + ' · ' + formatDuree(e.dureeMin)}</span></li>`;
+    return `<li class="${etat}"><span class="pt ${e.type}"></span><span class="lib">${esc(libelleEtape(e))}</span><span class="h">${e.type === 'train' ? km(e.km) + ' · ' + formatDuree(e.dureeMin) + ' de train' : e.type === 'avion' ? km(e.km) + ' · ' + formatDuree(e.dureeMin) + ' de vol' : e.type === 'bateau' ? formatDuree(e.dureeMin) + ' en mer' : e.type === 'sejour' ? formatDuree(e.dureeMin) + ' sur place' : km(e.km) + ' · ' + formatDuree(e.dureeMin)}</span></li>`;
   }).join('');
   const passes = (voyages.trajets || []).slice(0, -1);
   const ouvert = et.arrive || V.formOuvert;
   const optionsHtml = V.options ? (V.options.length ? V.options.map((o, i) => `<div class="option-v" data-i="${i}">
-        <div><b>${o.type === 'pied' ? 'Itinéraire à pied' : o.type === 'avion' ? 'Itinéraire en avion' : 'Itinéraire avec bateau'}</b><span class="h">${esc(o.resume)}</span>
+        <div><b>${{ pied: 'Itinéraire à pied', avion: 'Itinéraire en avion', train: 'Itinéraire en train', bateau: 'Itinéraire avec bateau' }[o.type]}</b><span class="h">${esc(o.resume)}</span>
         <span class="h">${km(o.etapes.reduce((x, e) => x + e.km, 0))} · <b>${formatDuree(o.heures * 60)} de travail</b></span></div>
         <button data-choix="${i}" class="${i === 0 ? 'actif' : ''}">Choisir</button></div>`).join('') : '<p class="h">Aucun itinéraire trouvé vers ce lieu.</p>') : '';
   const suite = `<div class="cf ${et.arrive ? 'arrive-v' : ''} dest-v">
@@ -372,7 +390,7 @@ export function rendreVoyage(zone, ctx) {
     </div>
     <div class="cf total-v"><div class="cf-l">Distance totale parcourue</div>
       <div class="cf-v" id="v-tot">${ch['#v-tot']}</div>
-      <div class="ligne-v"><span>À pied <b id="v-tot-pied">${ch['#v-tot-pied']}</b></span><span>En bateau <b id="v-tot-mer">${ch['#v-tot-mer']}</b></span><span>En avion <b id="v-tot-air">${ch['#v-tot-air']}</b></span></div></div>
+      <div class="ligne-v"><span>À pied <b id="v-tot-pied">${ch['#v-tot-pied']}</b></span><span>En train <b id="v-tot-train">${ch['#v-tot-train']}</b></span><span>En bateau <b id="v-tot-mer">${ch['#v-tot-mer']}</b></span><span>En avion <b id="v-tot-air">${ch['#v-tot-air']}</b></span></div></div>
     <div class="outils-v"><button id="v-suivre" class="${V.suivre ? 'actif' : ''}">Suivre ${esc(nomPerso(ctx))}</button><button id="v-tout">Tout le trajet</button></div>
     <div id="v-place"></div>
     ${suite}
@@ -440,7 +458,7 @@ function dessinerApercu() {
   V.apercu?.remove(); V.apercu = null; V.apercuDe = V.options;
   if (!V.options?.length) return;
   const couches = [];
-  V.options.forEach((o) => o.etapes.forEach((e) => couches.push(L.polyline(densifier(decoder(e.poly)), { color: o.type === 'pied' ? '#7048e8' : o.type === 'avion' ? '#1098ad' : '#e8590c', weight: 4, opacity: 0.85, dashArray: e.type === 'bateau' ? '2 8' : e.type === 'avion' ? '10 8' : null, interactive: false }))));
+  V.options.forEach((o) => o.etapes.forEach((e) => couches.push(L.polyline(densifier(decoder(e.poly)), { color: { pied: '#7048e8', avion: '#1098ad', train: '#e67700', bateau: '#c2255c' }[o.type], weight: 4, opacity: 0.85, dashArray: e.type === 'bateau' ? '2 8' : e.type === 'avion' ? '10 8' : null, interactive: false }))));
   V.apercu = L.layerGroup(couches).addTo(V.carte);
   V.carte.fitBounds(L.latLngBounds(V.options.flatMap((o) => o.etapes.flatMap((e) => decoder(e.poly)))), { padding: [24, 24] });
 }

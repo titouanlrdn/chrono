@@ -346,3 +346,11 @@ body.fond-biblio .onglets button.actif{color:#fff}
 .perso.air.avance .avion-bh .vol-bh{animation-duration:1.6s}
 .perso.air:not(.avance) .avion-bh .flamme{opacity:.25}
 @keyframes vol{from{transform:translateY(0) rotate(-2deg)}to{transform:translateY(-3px) rotate(2deg)}}
+.barre-v .vb.train i{background:#e67700}
+.etapes-v .pt.train{border-color:#e67700}
+.etapes-v li.fait .pt.train{background:#e67700;border-color:#e67700}
+.train-bh .roule-bh,.train-bh .rails-bh{transform-box:view-box}
+.perso.rail.avance .train-bh .roule-bh{animation:roule .25s ease-in-out infinite alternate}
+.perso.rail.avance .train-bh .rails-bh{animation:rails .4s linear infinite}
+@keyframes roule{from{transform:translateY(0)}to{transform:translateY(-.8px)}}
+@keyframes rails{from{transform:translateX(0)}to{transform:translateX(-10px)}}

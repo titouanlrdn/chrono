@@ -1,6 +1,7 @@
 // Calcul des itinéraires (OSRM d'OpenStreetMap) et des noms de lieux (Nominatim), côté navigateur.
-import { decoder, simplifier, etapeMarche, etapeBateau, etapeAvion, arcGrandCercle, distanceKm, VITESSE_AVION_KMH, VOYAGE_OBLIGATOIRE } from './voyage.js';
+import { decoder, simplifier, etapeMarche, etapeBateau, etapeAvion, etapeTrain, arcGrandCercle, VITESSE_TRAIN_KMH, distanceKm, VITESSE_AVION_KMH, VOYAGE_OBLIGATOIRE } from './voyage.js';
 import { AEROPORTS } from './aeroports.js';
+import { GARES } from './gares.js';
 import { choisirPorts, creerReseau } from './mer.js';
 
 const SERVEURS = ['https://routing.openstreetmap.de/routed-foot/route/v1/foot/', 'https://routing.openstreetmap.de/routed-car/route/v1/driving/'];
@@ -127,6 +128,19 @@ export async function itineraires(depart, dest, { f = fetch, reseau, depNom = 'I
       opts.push({ type: 'bateau', etapes, heures: heuresDe(etapes), resume: `À pied jusqu'à ${c.p1.nom}, bateau jusqu'à ${c.p2.nom}, puis à pied`, approx: !m1 || !m2 });
     }
   } catch { /* réseau maritime indisponible */ }
+  const gr = choisirGares(depart, dest.pos);
+  if (gr) {
+    const voie = await routeVoie(gr.g1.pos, gr.g2.pos, f);
+    if (voie) {
+      const [m1, m2] = await Promise.all([routeDetaillee(depart, gr.g1.pos, f), routeDetaillee(gr.g2.pos, dest.pos, f)]);
+      const etapes = [
+        ...(m1 ? etapesDepuis(m1.parts, depNom, `la gare ${gr.g1.nom}`) : [etapeMarche(depNom, `la gare ${gr.g1.nom}`, [depart, gr.g1.pos])]),
+        etapeTrain(gr.g1.nom, gr.g2.nom, voie),
+        ...(m2 ? etapesDepuis(m2.parts, `la gare ${gr.g2.nom}`, dest.nom) : [etapeMarche(`la gare ${gr.g2.nom}`, dest.nom, [gr.g2.pos, dest.pos])]),
+      ];
+      opts.push({ type: 'train', etapes, heures: heuresDe(etapes), resume: `À pied jusqu'à la gare ${gr.g1.nom}, train jusqu'à ${gr.g2.nom}, puis à pied`, approx: !m1 || !m2 });
+    }
+  }
   const av = choisirAeroports(depart, dest.pos);
   if (av) {
     const [m1, m2] = await Promise.all([routeDetaillee(depart, av.a1.pos, f), routeDetaillee(av.a2.pos, dest.pos, f)]);
@@ -154,4 +168,34 @@ export function choisirAeroports(depart, arrivee, n = 3) {
     }
   }
   return best;
+}
+
+/** Meilleure paire de gares (marche × 1,3 à 5 km/h + train ≈ vol d'oiseau × 1,25 à 200 km/h). */
+export function choisirGares(depart, arrivee, n = 3) {
+  if (distanceKm(depart, arrivee) < 40) return null;
+  // une gare à moins de 200 km de chaque bout, sinon pas de train
+  const proches = (p) => GARES.map((x) => ({ ...x, d: distanceKm(p, x.pos) })).filter((x) => x.d < 200).sort((a, b) => a.d - b.d).slice(0, n);
+  let best = null;
+  for (const g1 of proches(depart)) {
+    for (const g2 of proches(arrivee)) {
+      const voie = distanceKm(g1.pos, g2.pos);
+      if (voie < 30) continue;
+      const h = (g1.d * 1.3) / 5 + (voie * 1.25) / VITESSE_TRAIN_KMH + (g2.d * 1.3) / 5;
+      if (!best || h < best.heures) best = { g1, g2, heures: h };
+    }
+  }
+  return best;
+}
+
+/** Tracé de la voie entre deux gares : on suit l'itinéraire routier (les voies longent les grands axes). Refusé s'il faut un ferry. */
+export async function routeVoie(a, b, f = fetch) {
+  try {
+    const r = await avecDelai(f(`${SERVEURS[1]}${a[1]},${a[0]};${b[1]},${b[0]}?overview=full&geometries=polyline&steps=true`), 40000);
+    if (!r.ok) return null;
+    const j = await r.json();
+    if (j.code !== 'Ok' || !j.routes?.length) return null;
+    const steps = j.routes[0].legs?.flatMap((l) => l.steps || []) || [];
+    if (steps.some((s) => s.mode === 'ferry')) return null;
+    return simplifier([a, ...decoder(j.routes[0].geometry), b], 0.05);
+  } catch { return null; }
 }
