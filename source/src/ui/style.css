@@ -337,3 +337,4 @@ body.fond-biblio .onglets button.actif{color:#fff}
 .option-v button.actif{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .dest-v #v-changer{width:100%}
 .ligne-v[hidden]{display:none}
+.total-v .cf-v{font-variant-numeric:tabular-nums}

@@ -218,3 +218,13 @@ export function minutesAuPoint(t, p) {
   return { etape: best.etape, minutes: best.minutes, distKm: Math.sqrt(best.d2) };
 }
 
+
+/** Km parcourus depuis le tout début, séparés entre marche et bateau. */
+export function kmParType(voyages, minutes) {
+  const r = { pied: 0, bateau: 0 };
+  for (const t of voyages?.trajets || []) {
+    const et = etatTrajet(t, minutes);
+    t.etapes.forEach((e, i) => { r[e.type === 'bateau' ? 'bateau' : 'pied'] += bornesEtape(t, i, et); });
+  }
+  return r;
+}

@@ -2,7 +2,7 @@ import L from 'leaflet';
 import { esc } from '../defauts.js';
 import { segmentsParJour, formatDuree } from '../temps.js';
 import { travailRestantMin } from '../programme.js';
-import { decoder, couper, etatTrajet, minutesTravaillees, trajetActif, debutProchainTrajet, etapeMarche, mettreANiveauObligatoire, minutesDepuis, bornesEtape, minutesAuPoint, densifier, tronquer, encoder, simplifier, VOYAGE_OBLIGATOIRE } from '../voyage.js';
+import { decoder, couper, etatTrajet, minutesTravaillees, trajetActif, debutProchainTrajet, etapeMarche, mettreANiveauObligatoire, minutesDepuis, bornesEtape, minutesAuPoint, densifier, tronquer, encoder, simplifier, kmParType, VOYAGE_OBLIGATOIRE } from '../voyage.js';
 import { construireVoyageObligatoire, chercherLieux, lieuProche, itineraires } from '../routage.js';
 
 // Petit bonhomme rouge façon figurine, vu de trois quarts du dessus (lumière en haut à gauche).
@@ -206,6 +206,7 @@ function chiffres(t, et, ctx) {
   const kmR = kmEntre(ctx.voyages, et.minFaites + t.debutMin - r, et.minFaites + t.debutMin);
   return {
     '#v-prog': (() => { const rp = ctx.programme ? travailRestantMin(ctx.programme, ctx.maintenant) : 0; if (!(rp > 0) || et.arrive) return ''; const f = etatTrajet(t, et.minFaites + t.debutMin + rp); return `À la fin du minuteur : +${km(f.kmFaits - et.kmFaits)} (${formatDuree(rp)} de travail)`; })(),
+    ...(() => { const k = kmParType(ctx.voyages, et.minFaites + t.debutMin); return { '#v-tot': km(k.pied + k.bateau), '#v-tot-pied': km(k.pied), '#v-tot-mer': km(k.bateau) }; })(),
     '#v-24h': r > 0 ? `${km(kmR)} sur les dernières 24 h (${formatDuree(r)} de travail)` : 'Rien sur les dernières 24 h',
     '#v-lieu': texteLieu(t, et),
     '#v-pct': `${et.pct.toFixed(1).replace('.', ',')} %`,
@@ -348,6 +349,9 @@ export function rendreVoyage(zone, ctx) {
       <p class="h" style="font-size:12px;margin:6px 0 0">Touche le chemin (ou passe la souris dessus) pour savoir dans combien de temps tu y seras.</p>
       ${t.approx ? '<p class="h" style="font-size:12px;margin:8px 0 0">Tracé approximatif (calcul à pied indisponible). <button class="petit" id="v-recalc">Recalculer</button></p>' : ''}
     </div>
+    <div class="cf total-v"><div class="cf-l">Distance totale parcourue</div>
+      <div class="cf-v" id="v-tot">${ch['#v-tot']}</div>
+      <div class="ligne-v"><span>À pied <b id="v-tot-pied">${ch['#v-tot-pied']}</b></span><span>En bateau <b id="v-tot-mer">${ch['#v-tot-mer']}</b></span></div></div>
     <div class="outils-v"><button id="v-suivre" class="${V.suivre ? 'actif' : ''}">Suivre ${esc(nomPerso(ctx))}</button><button id="v-tout">Tout le trajet</button></div>
     <div id="v-place"></div>
     ${suite}

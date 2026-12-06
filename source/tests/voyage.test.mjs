@@ -170,3 +170,14 @@ test('densifier : même tracé, points tous les 2 km au plus', () => {
   assert.ok(d.length >= 56);
   assert.ok(Math.abs(longueurKm(d) - longueurKm([[45, 2], [46, 2]])) < 1e-6);
 });
+
+import { kmParType } from '../src/voyage.js';
+test('compteur total : km à pied et en bateau, tous trajets confondus', () => {
+  const t1 = { id: 'a', debutMin: 0, etapes: [etapeMarche('A', 'B', [[45, 2], [46, 2]]), etapeBateau('B', 'C', [[46, 2], [46, 4]])] };
+  const fin1 = t1.etapes.reduce((s, e) => s + e.dureeMin, 0);
+  const t2 = { id: 'b', debutMin: fin1, etapes: [etapeMarche('C', 'D', [[46, 4], [47, 4]])] };
+  const r = kmParType({ trajets: [t1, t2] }, fin1 + t2.etapes[0].dureeMin / 2);
+  assert.equal(Math.round(r.pied), Math.round(t1.etapes[0].km + t2.etapes[0].km / 2));
+  assert.equal(Math.round(r.bateau), Math.round(t1.etapes[1].km));
+  assert.deepEqual(kmParType(null, 100), { pied: 0, bateau: 0 });
+});
