@@ -28,7 +28,7 @@ test('achats : solde, déjà possédé, pas assez de pièces, porté tout de sui
   assert.match(acheter(b, 'couronne', 100).erreur, /Pas assez/);
   const r = acheter(b, 'casquette', 100);
   b = r.boutique;
-  assert.equal(solde(b, 100), 20);
+  assert.equal(solde(b, 100), 100 - ITEMS.casquette.prix);
   assert.equal(b.porte.tete, 'casquette');
   assert.match(acheter(b, 'casquette', 1000).erreur, /déjà/);
   b = acheter(b, 'bonnet', 1000).boutique;
