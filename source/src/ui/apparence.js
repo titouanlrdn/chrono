@@ -463,12 +463,50 @@ export function mascotteOnglet(look, onglet, travaille) {
   return habiller(mascotteBrute(look, onglet, travaille), look);
 }
 function mascotteBrute(look, onglet, travaille) {
-  if (onglet === 'bibliotheque') return pose(look, 'livre').replace('fig-bh repos', 'fig-bh repos lit');
-  if (onglet === 'stats') {
-    const tableau = `<rect x="38" y="14" width="22" height="18" rx="2" fill="#fbfaf6" stroke="#9a948a" stroke-width=".8"/><rect x="42" y="24" width="3" height="5" fill="#3b8ff0"/><rect x="47" y="20" width="3" height="9" fill="#5fc35a"/><rect x="52" y="17" width="3" height="12" fill="#f2a330"/><path d="M49 32 v16 M44 48 h10" stroke="#7a4f24" stroke-width="1.4"/>`;
-    return pose(look, 'assis').replace('<ellipse cx="32" cy="52"', tableau + '<ellipse cx="32" cy="52"').replace('fig-bh repos', 'fig-bh repos regarde');
-  }
+  if (onglet === 'bibliotheque') return lectureCheminee(look);
+  if (onglet === 'stats') return bureau(look);
   return figure(look, travaille ? 'marche' : 'accueil');
+}
+
+/** Stats : assis à son bureau, il écrit (le bras bouge, la tête suit). */
+function bureau(look) {
+  return `<div class="fig-bh repos scene-bureau"><svg class="bh" viewBox="0 0 80 58" width="80" height="58" aria-hidden="true">${DEFS}
+    <ellipse cx="40" cy="54" rx="30" ry="3.4" fill="url(#bh-ombre)"/>
+    <rect x="31" y="14" width="18" height="22" rx="4" fill="#5c3d2e"/><rect x="33" y="16" width="14" height="18" rx="3" fill="#7a5240"/>
+    <rect x="33" y="22" width="14" height="14" rx="6" fill="url(#bh-corps)"/>
+    <path d="M34.6 26 L30.4 36" stroke="#a10e23" stroke-width="3.2" stroke-linecap="round"/>
+    <g class="ecrit"><path d="M45.4 26 L49 35.4" stroke="url(#bh-membre)" stroke-width="3.2" stroke-linecap="round"/><circle cx="49" cy="35.4" r="1.9" fill="#d81d36"/><path d="M49.6 35.6 L53.4 31" stroke="#2f5fbf" stroke-width="1.2" stroke-linecap="round"/></g>
+    <g transform="translate(40 15) scale(.72) translate(-24 -15)"><g class="tete-bh">${tete(look)}</g></g>
+    <path d="M8 36 H72 V39 H8 Z" fill="#a8754a"/><path d="M8 36 H72" stroke="#c9945f" stroke-width="1"/><rect x="11" y="39" width="58" height="14" fill="#8a5a36"/><path d="M40 39 V53" stroke="#6e4426" stroke-width="1"/><circle cx="34" cy="46" r=".9" fill="#e2c08a"/><circle cx="46" cy="46" r=".9" fill="#e2c08a"/>
+    <path d="M43 35.6 L58 34.6 L59 36 L44 37 Z" fill="#fbfaf6"/><path d="M46 35.6 h9 M46.4 36.4 h7" stroke="#b9b4ad" stroke-width=".35"/>
+    <rect x="18" y="31" width="6" height="5" rx="1" fill="#3b8ff0"/><rect x="19" y="27.6" width="6" height="3.4" rx="1" fill="#f2a330"/>
+    <path d="M64 36 V24 L60 20" stroke="#4a4540" stroke-width="1.2" fill="none"/><path d="M56 21 L62 17 L64 22 Z" fill="#2f9e44"/><path class="lumiere" d="M58 22 L54 36 L66 36 Z" fill="#fff3bf" opacity=".45"/>
+  </svg></div>`;
+}
+
+/** Bibliothèque : tout petit à côté d'une cheminée, il lit un livre aussi grand que ceux des étagères. */
+function lectureCheminee(look) {
+  return `<div class="fig-bh repos scene-cheminee"><svg class="bh" viewBox="0 0 116 70" width="116" height="70" aria-hidden="true">${DEFS}
+    <ellipse cx="62" cy="66" rx="50" ry="3.4" fill="url(#bh-ombre)"/>
+    <path d="M2 66 V18 H46 V66 H38 V36 Q24 26 10 36 V66 Z" fill="#8a8178"/>${[[2, 18], [14, 18], [26, 18], [38, 18], [2, 30], [38, 30], [2, 44], [38, 44], [2, 56], [38, 56]].map(([x, y]) => `<rect x="${x}" y="${y}" width="${x === 38 ? 8 : 12}" height="${y === 18 ? 12 : 12}" fill="none" stroke="#6e665e" stroke-width=".6"/>`).join('')}
+    <rect x="0" y="14" width="48" height="5" rx="1" fill="#5c3d2e"/>
+    <path d="M10 66 V36 Q24 26 38 36 V66 Z" fill="#2a1e18"/>
+    <path d="M14 64 h20" stroke="#5a3a14" stroke-width="2.4"/><path d="M16 62 l16 -2 M16 60 l16 2" stroke="#7a4f24" stroke-width="1.8"/>
+    <path class="flamme-feu" d="M24 60 q-7 -9 0 -19 q7 9 0 19 Z" fill="#f2a330"/><path class="flamme-feu f2" d="M19 61 q-4 -6 0 -12 q4 6 0 12 Z" fill="#ff8a3a"/><path class="flamme-feu f3" d="M29 61 q-4 -6 0 -12 q4 6 0 12 Z" fill="#ff8a3a"/><path class="flamme-feu" d="M24 60 q-3.6 -5 0 -10 q3.6 5 0 10 Z" fill="#ffe680"/>
+    <g class="tete-lit">
+      <g transform="translate(72 60)"><path d="M-3.4 0 Q-9 1 -10 4 Q-7.6 6.6 1.6 6" stroke="#9c0c20" stroke-width="4.2" fill="none" stroke-linecap="round"/><path d="M3.4 0 Q9 1 10 4 Q7.6 6.6 -1.6 6" stroke="url(#bh-membre)" stroke-width="4.2" fill="none" stroke-linecap="round"/>
+      <rect x="-7" y="-12.5" width="14" height="14" rx="6" fill="url(#bh-corps)"/>
+      <g transform="translate(0 -19) scale(.75) translate(-24 -15)"><g class="tete-bh">${tete(look)}</g></g></g>
+    </g>
+    <g class="gros-livre">
+      <path d="M58 41 L86 39 L87 67 L59 68 Z" fill="#6b2f1a"/><path d="M86 39 L89 41 L89.6 66.4 L87 67 Z" fill="#f3ead6"/>
+      <path d="M58 41 L86 39" stroke="#8a4426" stroke-width="1.4"/>
+      <path d="M61 46 L83.6 44.6 M61.3 62 L84 61" stroke="#d4a64a" stroke-width="1.4"/>
+      <rect x="64" y="50" width="16" height="7" rx="1" fill="none" stroke="#d4a64a" stroke-width=".8" transform="rotate(-2.5 72 53.5)"/>
+      <path d="M66.4 53.4 h11" stroke="#d4a64a" stroke-width=".7"/>
+    </g>
+    <circle cx="58.6" cy="42.4" r="2" fill="#930b1f"/><circle cx="85.6" cy="40.6" r="2" fill="#d81d36"/>
+  </svg></div>`;
 }
 
 // ——— Couleurs (gratuites) : du bonhomme et des cheveux ———

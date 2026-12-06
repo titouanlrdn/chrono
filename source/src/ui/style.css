@@ -440,7 +440,20 @@ body.fond-biblio .onglets button.actif{color:#fff}
 /* Mascotte dans les onglets */
 .mascotte-ong{margin-right:auto;height:72px;width:96px;position:relative;pointer-events:none}
 .mascotte-ong .perso{position:absolute;left:20px;bottom:0;width:40px;height:48px;transform:scale(1.45);transform-origin:bottom left}
-.mascotte-ong.stats .perso,.mascotte-ong.bibliotheque .perso{width:56px;height:51px;left:2px;transform:scale(1.35)}
+.mascotte-ong.stats{width:124px}.mascotte-ong.bibliotheque{width:150px}
+.mascotte-ong.stats .perso{width:80px;height:58px;left:2px;transform:scale(1.2)}
+.mascotte-ong.bibliotheque .perso{width:116px;height:70px;left:0;transform:scale(1.02)}
+.scene-bureau .ecrit{transform-box:view-box;transform-origin:45.4px 26px;animation:ecrit .5s ease-in-out infinite alternate}
+@keyframes ecrit{from{transform:rotate(-6deg)}to{transform:rotate(5deg) translateX(.6px)}}
+.scene-bureau .tete-bh{transform-box:view-box;transform-origin:24px 22px;animation:penche 3.4s ease-in-out infinite}
+@keyframes penche{0%,100%{transform:rotate(6deg) translateY(1px)}50%{transform:rotate(10deg) translateY(1.6px)}}
+.scene-cheminee .tete-lit{animation:leve 7s ease-in-out infinite}
+@keyframes leve{0%,58%,92%,100%{transform:translateY(0)}66%,84%{transform:translateY(-8px)}}
+.scene-cheminee .tete-bh{transform-box:view-box;transform-origin:24px 22px;animation:regardeAutour 7s ease-in-out infinite}
+@keyframes regardeAutour{0%,66%,84%,100%{transform:rotate(0)}72%{transform:rotate(-8deg)}78%{transform:rotate(6deg)}}
+.scene-cheminee .f2{animation-delay:.2s}.scene-cheminee .f3{animation-delay:.35s}
+.scene-cheminee .lueur{animation:lueur 1.6s ease-in-out infinite alternate}
+@keyframes lueur{from{opacity:.1}to{opacity:.24}}
 .mascotte-ong .fig-bh{width:100%;height:100%}
 .mascotte-ong .compagnon-bh{left:-14px}
 .fig-bh.regarde .tete-bh{transform-box:view-box;transform-origin:24px 22px;animation:regarde 3.2s ease-in-out infinite}
