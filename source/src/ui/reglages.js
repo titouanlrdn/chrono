@@ -43,7 +43,7 @@ export function rendreReglages(el, ctx) {
     <p class="erreur" id="r-imp-msg" role="status"></p>
     <div class="sous">Application</div>
     <p class="h" style="font-size:13px;margin:0 0 8px">Version du ${esc(typeof __VERSION__ !== 'undefined' ? __VERSION__ : 'dev')}</p>
-    <button id="r-maj">Forcer la mise à jour</button>
+    <div style="display:flex;align-items:center;gap:10px"><button id="r-maj">Forcer la mise à jour</button><span class="h" style="font-size:13px">${typeof __NUMERO__ !== 'undefined' && __NUMERO__ ? 'Version ' + esc(__NUMERO__) : ''}</span></div>
     <div class="sous">Compte</div>
     <button id="r-deco">Se déconnecter</button>
     <button id="r-retour" style="margin-top:18px;width:100%">Retour au chrono</button>
