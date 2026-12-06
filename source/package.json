@@ -1,1 +1,1 @@
-{"name":"appli-chrono","private":true,"type":"module","scripts":{"test":"node --test tests/*.test.mjs","build":"node build.mjs"},"devDependencies":{"esbuild":"^0.28.2"},"dependencies":{"@supabase/supabase-js":"^2.119.2","leaflet":"^1.9.4"}}
+{"name":"appli-chrono","private":true,"type":"module","scripts":{"test":"node --test tests/*.test.mjs","build":"node build.mjs"},"devDependencies":{"esbuild":"^0.28.2"},"dependencies":{"@supabase/supabase-js":"^2.119.2","leaflet":"^1.9.4","leaflet-polylineoffset":"^1.1.1"}}
