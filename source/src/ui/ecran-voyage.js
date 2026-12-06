@@ -61,6 +61,8 @@ const segs = (ctx) => segmentsParJour(ctx.blocs, ctx.enCours, ctx.maintenant);
 const minutesTotal = (ctx) => minutesTravaillees(segs(ctx));
 const recentes = (ctx) => minutesDepuis(segs(ctx), ctx.maintenant - 24 * 3600e3, ctx.maintenant);
 const libelleEtape = (e) => (e.type === 'bateau' ? `Bateau : ${e.a ? `${e.de} → ${e.a}` : e.de}` : e.type === 'sejour' ? `Séjour à ${e.de}` : `À pied : ${e.de} → ${e.a}`);
+/** Au mètre près : « 325,412 km ». */
+const kmM = (x) => `${(Math.floor(x * 1000) / 1000).toLocaleString('fr-FR', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} km`;
 const km = (x) => `${Math.round(x).toLocaleString('fr-FR')} km`;
 /** Km parcourus entre deux instants (en minutes de travail cumulées), tous trajets confondus. */
 const kmEntre = (voyages, a, b) => (voyages?.trajets || []).reduce((x, tr) => x + etatTrajet(tr, b).kmFaits - etatTrajet(tr, a).kmFaits, 0);
@@ -206,7 +208,7 @@ function chiffres(t, et, ctx) {
   const kmR = kmEntre(ctx.voyages, et.minFaites + t.debutMin - r, et.minFaites + t.debutMin);
   return {
     '#v-prog': (() => { const rp = ctx.programme ? travailRestantMin(ctx.programme, ctx.maintenant) : 0; if (!(rp > 0) || et.arrive) return ''; const f = etatTrajet(t, et.minFaites + t.debutMin + rp); return `À la fin du minuteur : +${km(f.kmFaits - et.kmFaits)} (${formatDuree(rp)} de travail)`; })(),
-    ...(() => { const k = kmParType(ctx.voyages, et.minFaites + t.debutMin); return { '#v-tot': km(k.pied + k.bateau), '#v-tot-pied': km(k.pied), '#v-tot-mer': km(k.bateau) }; })(),
+    ...(() => { const k = kmParType(ctx.voyages, et.minFaites + t.debutMin); return { '#v-tot': kmM(k.pied + k.bateau), '#v-tot-pied': kmM(k.pied), '#v-tot-mer': kmM(k.bateau) }; })(),
     '#v-24h': r > 0 ? `${km(kmR)} sur les dernières 24 h (${formatDuree(r)} de travail)` : 'Rien sur les dernières 24 h',
     '#v-lieu': texteLieu(t, et),
     '#v-pct': `${et.pct.toFixed(1).replace('.', ',')} %`,
