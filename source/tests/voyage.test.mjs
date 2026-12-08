@@ -209,3 +209,10 @@ test('train : 200 km/h, compté à part', () => {
   assert.equal(etatTrajet(t, tr.dureeMin / 2).enTrain, true);
   assert.ok(Math.abs(kmParType({ trajets: [t] }, 1e9).train - tr.km) < 1e-6);
 });
+
+test('toursTerre : distance rapportée à la circonférence équatoriale', async () => {
+  const { toursTerre } = await import('../src/voyage.js');
+  assert.equal(toursTerre(40075.017), 1);
+  assert.equal(toursTerre(0), 0);
+  assert.ok(Math.abs(toursTerre(1000) - 0.0249532) < 1e-6);
+});

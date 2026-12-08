@@ -3,7 +3,7 @@ import 'leaflet-polylineoffset';
 import { esc } from '../defauts.js';
 import { segmentsParJour, formatDuree } from '../temps.js';
 import { travailRestantMin } from '../programme.js';
-import { decoder, couper, etatTrajet, minutesTravaillees, trajetActif, debutProchainTrajet, etapeMarche, mettreANiveauObligatoire, minutesDepuis, bornesEtape, minutesAuPoint, densifier, tronquer, encoder, simplifier, kmParType, VOYAGE_OBLIGATOIRE } from '../voyage.js';
+import { decoder, couper, etatTrajet, minutesTravaillees, trajetActif, debutProchainTrajet, etapeMarche, mettreANiveauObligatoire, minutesDepuis, bornesEtape, minutesAuPoint, densifier, tronquer, encoder, simplifier, kmParType, toursTerre, VOYAGE_OBLIGATOIRE } from '../voyage.js';
 import { compacterTrajet, etatAutre } from '../partage.js';
 import { construireVoyageObligatoire, chercherLieux, lieuProche, itineraires } from '../routage.js';
 
@@ -190,6 +190,19 @@ function chiffres(t, et, ctx) {
 }
 
 /** Mise à jour légère, chaque seconde pendant le travail. Renvoie false si un rendu complet est nécessaire. */
+function texteTours(ctx) {
+  const k = kmParType(ctx.voyages, minutesTotal(ctx));
+  return toursTerre(k.pied + k.bateau + k.avion + k.train).toLocaleString('fr-FR', { minimumFractionDigits: 10, maximumFractionDigits: 10 });
+}
+
+/** Rafraîchi à chaque image : les dernières décimales défilent pendant qu'on travaille. */
+export function majTours(zone, ctx) {
+  const n = zone.querySelector('#v-tours');
+  if (!n) return;
+  const txt = texteTours(ctx);
+  if (n.textContent !== txt) n.textContent = txt;
+}
+
 export function majVoyage(zone, ctx) {
   const t = trajetActif(ctx.voyages);
   if (!t || !V.carte || !zone.querySelector('#v-pct')) return false;
@@ -380,7 +393,7 @@ export function rendreVoyage(zone, ctx) {
       ${t.approx ? '<p class="h" style="font-size:12px;margin:8px 0 0">Tracé approximatif (calcul à pied indisponible). <button class="petit" id="v-recalc">Recalculer</button></p>' : ''}
     </div>
     <div class="cf total-v"><div class="cf-l">Distance totale parcourue</div>
-      <div class="cf-v" id="v-tot">${ch['#v-tot']}</div>
+      <div class="tot-tours"><div class="cf-v" id="v-tot">${ch['#v-tot']}</div><div class="tours-v"><b id="v-tours">${texteTours(ctx)}</b> tour de la Terre</div></div>
       <div class="ligne-v"><span>À pied <b id="v-tot-pied">${ch['#v-tot-pied']}</b></span><span>En train <b id="v-tot-train">${ch['#v-tot-train']}</b></span><span>En bateau <b id="v-tot-mer">${ch['#v-tot-mer']}</b></span><span>En avion <b id="v-tot-air">${ch['#v-tot-air']}</b></span></div></div>
     <div class="outils-v"><button id="v-suivre" class="${V.suivre ? 'actif' : ''}">Suivre ${esc(nomPerso(ctx))}</button><button id="v-tout">Tout le trajet</button></div>
     <div id="v-place"></div>

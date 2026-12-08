@@ -255,3 +255,8 @@ export function kmParType(voyages, minutes) {
   }
   return r;
 }
+
+/** Circonférence de la Terre à l'équateur, en km. */
+export const TOUR_TERRE_KM = 40075.017;
+/** Nombre de tours de la Terre correspondant à une distance en km. */
+export const toursTerre = (km) => km / TOUR_TERRE_KM;

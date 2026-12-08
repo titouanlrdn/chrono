@@ -10,7 +10,7 @@ import { rendreStats } from './ecran-stats.js';
 import { rendreBiblio } from './ecran-biblio.js';
 import { rendreBoutique } from './ecran-boutique.js';
 import { figure, renommerIds, mascotteOnglet, habiller } from './apparence.js';
-import { rendreVoyage, majVoyage, majAutres, infosPartage } from './ecran-voyage.js';
+import { rendreVoyage, majVoyage, majAutres, majTours, infosPartage } from './ecran-voyage.js';
 import { creerPartage } from '../partage.js';
 import { rendreReglages } from './reglages.js';
 import { dialogueBloc, dialogueGardeFou, dialogueOuvert, dialoguePerdu } from './dialogues.js';
@@ -218,7 +218,9 @@ async function synchroPartage() {
 }
 let dernierEnvoi = 0;
 
+let dernierTours = 0;
 function tic(t) {
+  if (t - dernierTours > 40 && S.recu && S.onglet === 'voyage' && (S.donnees.etat.enCours || S.donnees.etat.programme)) { dernierTours = t; const z = racine.querySelector('#ecran'); if (z) majTours(z, ctx()); }
   if (t - dernierTic > 1000) {
     dernierTic = t;
     if (S.recu && S.donnees.etat.programme) finirProgrammeSiTermine();
