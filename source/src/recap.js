@@ -67,6 +67,11 @@ const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);
 const vers = (a, b, f) => a + (b - a) * f;
 const versAngle = (a, b, f) => { const d = ((((b - a) % 360) + 540) % 360) - 180; return a + d * f; };
 
+/** Vitesse de défilement relative dans la vidéo (la marche vaut 1). */
+const VITESSE_VIDEO = { marche: 1, bateau: 3, train: 5, avion: 20 };
+/** À pied, km parcourus par seconde de vidéo. */
+const KM_PAR_SECONDE = 25;
+const FPS_PLAN = 30;
 const zMinSuivi = (hauteur) => Math.log2(hauteur / 512) + 0.6;
 
 /** Vue d'ensemble : centre et zoom qui montrent tout le chemin. */
@@ -84,9 +89,23 @@ export function vueEnsemble(chemin, largeur = 720, hauteur = 1280) {
  * Plan de la vidéo, image par image : minute de travail atteinte et caméra (centre, zoom, cap, inclinaison).
  * Intro (vue d'ensemble → caméra qui suit), suivi du tracé, puis retour à la vue d'ensemble.
  */
-export function planVideo(chemin, minFin, { intro = 60, suivi = 600, fin = 120, largeur = 720, hauteur = 1280, inclinaison = 55 } = {}) {
+export function planVideo(chemin, minFin, { intro = 60, suivi, fin = 120, largeur = 720, hauteur = 1280, inclinaison = 55 } = {}) {
   const m0 = chemin[0].m, mF = Math.max(m0, Math.min(minFin, chemin.at(-1).m));
-  const ms = Array.from({ length: suivi }, (_, i) => vers(m0, mF, suivi > 1 ? i / (suivi - 1) : 1));
+  // « distance vidéo » : chaque km compte selon le transport, pour que l'avion ne passe pas en un éclair
+  // ni la marche en une éternité ; la vidéo dure entre 15 s et 1 min au total
+  const poids = [0];
+  for (let j = 1; j < chemin.length; j++) poids.push(poids[j - 1] + (chemin[j].k - chemin[j - 1].k) / (VITESSE_VIDEO[chemin[j].type] || 1));
+  const poidsA = (m) => { const t = teteAuMinute(chemin, m), a = chemin[t.i], b = chemin[t.i + 1]; return !b || b.m <= a.m ? poids[t.i] : poids[t.i] + ((m - a.m) / (b.m - a.m)) * (poids[t.i + 1] - poids[t.i]); };
+  const W = poidsA(mF);
+  if (suivi == null) suivi = Math.round(FPS_PLAN * Math.max(15 - (intro + fin) / FPS_PLAN, Math.min(60 - (intro + fin) / FPS_PLAN, W / KM_PAR_SECONDE)));
+  const minuteDuPoids = (w) => {
+    let lo = 0, hi = chemin.length - 1;
+    if (w <= 0) return chemin[0].m;
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (poids[mid] <= w) lo = mid; else hi = mid; }
+    const a = chemin[lo], b = chemin[hi], d = poids[hi] - poids[lo];
+    return Math.min(mF, d > 0 ? a.m + ((w - poids[lo]) / d) * (b.m - a.m) : b.m);
+  };
+  const ms = Array.from({ length: suivi }, (_, i) => (W > 0 ? minuteDuPoids((W * i) / Math.max(1, suivi - 1)) : vers(m0, mF, suivi > 1 ? i / (suivi - 1) : 1)));
   const tetes = ms.map((m) => teteAuMinute(chemin, m));
   const at = (i) => tetes[Math.max(0, Math.min(suivi - 1, i))];
   const portee = lisser(tetes.map((_, i) => at(i + 75).k - at(i - 45).k), 45);

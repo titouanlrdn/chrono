@@ -59,3 +59,22 @@ test('cheminMinute : longitudes continues d’un trajet à l’autre (tour du mo
   const c = cheminMinute(v);
   for (let i = 1; i < c.length; i++) assert.ok(Math.abs(c[i].p[1] - c[i - 1].p[1]) < 30, `saut en ${i}`);
 });
+
+test('planVideo : vitesse selon le transport (l’avion défile plus vite que la marche) et 1 min maximum', async () => {
+  const { planVideo } = await import('../src/recap.js');
+  const { etapeAvion, arcGrandCercle } = await import('../src/voyage.js');
+  const a = [48, 2], b = [47.91, 2], c2 = [21, 2];
+  const marche = etapeMarche('A', 'B', [a, b]); // ~10 km, 2 h
+  const vol = etapeAvion('B', 'C', arcGrandCercle(b, c2)); // ~3000 km, 3 h 45
+  const c = cheminMinute({ trajets: [{ debutMin: 0, etapes: [marche, vol] }] });
+  const p = planVideo(c, 1e9, { intro: 0, fin: 0 });
+  const aPied = p.filter((f) => f.m < marche.dureeMin).length, enVol = p.length - aPied;
+  const vitesse = (vol.km / enVol) / (marche.km / aPied);
+  assert.ok(vitesse > 5 && vitesse < 50, `l'avion défile ${vitesse.toFixed(0)} fois plus vite que la marche`);
+  // un très long voyage tient en une minute
+  const long = cheminMinute({ trajets: [{ debutMin: 0, etapes: [etapeMarche('A', 'Z', [[60, 0], [-40, 0]])] }] });
+  assert.ok(planVideo(long, 1e9).length <= 60 * 30);
+  // un tout petit voyage dure quand même un moment
+  const court = cheminMinute({ trajets: [{ debutMin: 0, etapes: [etapeMarche('A', 'B', [[48, 2], [48.01, 2]])] }] });
+  assert.ok(planVideo(court, 1e9).length >= 15 * 30);
+});
