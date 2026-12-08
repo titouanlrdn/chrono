@@ -475,3 +475,6 @@ body.fond-biblio .onglets button.actif{color:#fff}
 .tot-tours{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .tours-v{font-size:13px;color:var(--doux,#777)}
 .tours-v b{font-variant-numeric:tabular-nums;font-size:15px;color:inherit}
+.vr-barre{height:10px;border-radius:5px;background:rgba(0,0,0,.08);overflow:hidden}
+#vr-rempli{height:100%;width:0;background:#e0213a;transition:width .2s}
+a.bouton{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 16px;color:inherit}

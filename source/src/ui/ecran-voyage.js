@@ -9,6 +9,8 @@ import { construireVoyageObligatoire, chercherLieux, lieuProche, itineraires } f
 
 import { marqueur, bleuir, couleurTrace } from './apparence.js';
 import { pieces } from './ecran-boutique.js';
+import { cheminMinute } from '../recap.js';
+import { fabriquerVideo, videoPossible } from './video-recap.js';
 
 const V = {
   carte: null, el: null, signature: null, route: null, fait: null, perso: null, etapes: [],
@@ -394,7 +396,8 @@ export function rendreVoyage(zone, ctx) {
     </div>
     <div class="cf total-v"><div class="cf-l">Distance totale parcourue</div>
       <div class="tot-tours"><div class="cf-v" id="v-tot">${ch['#v-tot']}</div><div class="tours-v"><b id="v-tours">${texteTours(ctx)}</b> tour de la Terre</div></div>
-      <div class="ligne-v"><span>À pied <b id="v-tot-pied">${ch['#v-tot-pied']}</b></span><span>En train <b id="v-tot-train">${ch['#v-tot-train']}</b></span><span>En bateau <b id="v-tot-mer">${ch['#v-tot-mer']}</b></span><span>En avion <b id="v-tot-air">${ch['#v-tot-air']}</b></span></div></div>
+      <div class="ligne-v"><span>À pied <b id="v-tot-pied">${ch['#v-tot-pied']}</b></span><span>En train <b id="v-tot-train">${ch['#v-tot-train']}</b></span><span>En bateau <b id="v-tot-mer">${ch['#v-tot-mer']}</b></span><span>En avion <b id="v-tot-air">${ch['#v-tot-air']}</b></span></div>
+      <button class="petit" id="v-video" style="margin-top:10px">Vidéo récap du voyage</button></div>
     <div class="outils-v"><button id="v-suivre" class="${V.suivre ? 'actif' : ''}">Suivre ${esc(nomPerso(ctx))}</button><button id="v-tout">Tout le trajet</button></div>
     <div id="v-place"></div>
     <div class="legende-v">${(() => { const c = couleurTrace(ctx.boutique?.porte); return `<span><svg width="26" height="10"><path d="M1 5 H25" stroke="${c}" stroke-width="3.4"/></svg>À pied</span><span><svg width="26" height="10"><path d="M1 5 H25" stroke="${c}" stroke-width="7" stroke-dasharray="1.6 4.4"/><path d="M1 5 H25" stroke="${c}" stroke-width="1.8"/></svg>Train</span><span><svg width="26" height="10"><path d="M1 5 Q4 1 7 5 T13 5 T19 5 T25 5" stroke="${c}" stroke-width="2.2" fill="none"/></svg>Bateau</span><span><svg width="26" height="10"><path d="M2 5 H25" stroke="${c}" stroke-width="3.4" stroke-dasharray="0.1 6.5" stroke-linecap="round"/></svg>Avion</span><span><svg width="26" height="10"><path d="M1 5 H25" stroke="#ffd43b" stroke-width="8" opacity=".7"/></svg>Dernières 24 h</span>`; })()}</div>
@@ -452,6 +455,7 @@ export function rendreVoyage(zone, ctx) {
       ctx.appliquer([{ op: 'set', cle: 'voyages', valeur: { ...voyages, trajets: [...avant, nouveau] } }]);
     });
   }
+  zone.querySelector('#v-video')?.addEventListener('click', () => ouvrirVideo(ctx));
   zone.querySelector('#v-changer')?.addEventListener('click', () => { V.formOuvert = true; ctx.rafraichir(); setTimeout(() => document.querySelector('#v-dest')?.focus(), 50); });
   zone.querySelector('#v-annuler')?.addEventListener('click', () => { V.formOuvert = false; V.options = null; V.resultats = null; V.recherche = ''; V.apercu?.remove(); V.apercu = null; ctx.rafraichir(); });
   brancherNom(zone, ctx);
@@ -511,4 +515,46 @@ function brancherNom(zone, ctx) {
   };
   ok.onclick = valider;
   zone.querySelector('#v-nom').onkeydown = (e) => { if (e.key === 'Enter') valider(); };
+}
+
+/** Fenêtre de fabrication de la vidéo récap : progression, puis aperçu, enregistrement ou partage. */
+function ouvrirVideo(ctx) {
+  const voile = document.createElement('div');
+  voile.className = 'voile';
+  voile.innerHTML = `<div class="feuille" role="dialog" aria-modal="true"><h2 style="margin:0">Vidéo récap</h2><div id="vr-corps"></div></div>`;
+  document.body.appendChild(voile);
+  const corps = voile.querySelector('#vr-corps');
+  let annule = false, url = null;
+  const fermer = () => { annule = true; if (url) URL.revokeObjectURL(url); voile.remove(); };
+  const chemin = cheminMinute(ctx.voyages);
+  if (!videoPossible()) { corps.innerHTML = '<p>Ce navigateur ne sait pas fabriquer de vidéo. Mets-le à jour (iPhone : iOS 16.4 ou plus récent).</p><button id="vr-ok">Fermer</button>'; corps.querySelector('#vr-ok').onclick = fermer; return; }
+  if (chemin.length < 2) { corps.innerHTML = '<p>Pas encore de chemin parcouru.</p><button id="vr-ok">Fermer</button>'; corps.querySelector('#vr-ok').onclick = fermer; return; }
+  corps.innerHTML = `<p class="h" style="margin:0 0 10px;font-size:13px">Vidéo de 26 secondes : la carte en relief suit ton chemin, avec la date et le temps de travail qui défilent. Garde cette page ouverte pendant la fabrication (une à quelques minutes).</p>
+    <div class="vr-barre"><div id="vr-rempli"></div></div><p id="vr-etat" class="h" style="font-size:13px">Chargement de la carte…</p><button id="vr-stop" class="petit">Annuler</button>`;
+  corps.querySelector('#vr-stop').onclick = fermer;
+  const debut = Date.now();
+  fabriquerVideo({
+    chemin, segments: segs(ctx), minFin: minutesTotal(ctx), couleur: couleurTrace(ctx.boutique?.porte), nom: nomPerso(ctx),
+    annule: () => annule,
+    progres: (f) => {
+      const r = corps.querySelector('#vr-rempli'), e = corps.querySelector('#vr-etat');
+      if (r) r.style.width = `${(f * 100).toFixed(1)} %`.replace(' ', '');
+      if (e) { const s = ((Date.now() - debut) / 1000) * (1 / f - 1); e.textContent = `Fabrication… ${Math.floor(f * 100)} %${f > 0.03 ? ` · encore ${s < 60 ? `${Math.ceil(s)} s` : `${Math.ceil(s / 60)} min`}` : ''}`; }
+    },
+  }).then((blob) => {
+    if (annule) return;
+    url = URL.createObjectURL(blob);
+    const nomFichier = `recap-voyage-${new Date().toISOString().slice(0, 10)}.mp4`;
+    const fichier = new File([blob], nomFichier, { type: 'video/mp4' });
+    const partage = navigator.canShare?.({ files: [fichier] });
+    corps.innerHTML = `<video src="${url}" controls playsinline autoplay muted loop style="width:100%;max-height:60vh;border-radius:12px;background:#000"></video>
+      <div class="deux" style="margin-top:10px">${partage ? '<button id="vr-part">Enregistrer ou partager</button>' : ''}<a class="bouton" id="vr-tel" href="${url}" download="${nomFichier}">Télécharger</a></div>
+      <button id="vr-ok" class="petit" style="margin-top:8px">Fermer</button>`;
+    corps.querySelector('#vr-ok').onclick = fermer;
+    corps.querySelector('#vr-part')?.addEventListener('click', () => navigator.share({ files: [fichier], title: 'Mon voyage' }).catch(() => {}));
+  }).catch((e) => {
+    if (annule) return;
+    corps.innerHTML = `<p class="erreur">${esc(e?.message || 'La vidéo n’a pas pu être fabriquée.')}</p><button id="vr-ok">Fermer</button>`;
+    corps.querySelector('#vr-ok').onclick = fermer;
+  });
 }
