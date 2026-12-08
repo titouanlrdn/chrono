@@ -5,7 +5,7 @@ import { segmentsParJour, formatDuree } from '../temps.js';
 import { travailRestantMin } from '../programme.js';
 import { decoder, couper, etatTrajet, minutesTravaillees, trajetActif, debutProchainTrajet, etapeMarche, mettreANiveauObligatoire, minutesDepuis, bornesEtape, minutesAuPoint, densifier, tronquer, encoder, simplifier, kmParType, toursTerre, morceauxCarte, posCarte, VOYAGE_OBLIGATOIRE } from '../voyage.js';
 import { compacterTrajet, etatAutre } from '../partage.js';
-import { construireVoyageObligatoire, chercherLieux, lieuProche, itineraires } from '../routage.js';
+import { construireVoyageObligatoire, chercherLieux, lieuProche, itineraires, combinerItineraires } from '../routage.js';
 
 import { marqueur, bleuir, couleurTrace } from './apparence.js';
 import { pieces } from './ecran-boutique.js';
@@ -14,7 +14,7 @@ import { fabriquerVideo, videoPossible } from './video-recap.js';
 
 const V = {
   carte: null, el: null, signature: null, route: null, fait: null, perso: null, etapes: [],
-  cadre: false, suivre: false, autres: [], autresT: 0, autresCouche: null, calcul: false, erreur: '', lieux: new Map(), lieuDemande: null, resultats: null, recherche: '',
+  cadre: false, suivre: false, autres: [], autresT: 0, autresCouche: null, calcul: false, erreur: '', lieux: new Map(), lieuDemande: null, resultats: null, recherche: '', liste: [],
 };
 
 const COULEUR_FAIT = { bateau: '#1f4fa8', avion: '#0c8599', train: '#e67700' };
@@ -372,11 +372,13 @@ export function rendreVoyage(zone, ctx) {
   const suite = `<div class="cf ${et.arrive ? 'arrive-v' : ''} dest-v">
       ${et.arrive ? `<div class="cf-l">${esc(nomPerso(ctx))} est arrivé</div><div class="cf-v" style="font-size:20px">${esc(t.arrivee?.nom || '')}</div>` : ''}
       ${ouvert ? `<div class="sous" ${et.arrive ? '' : 'style="margin-top:0"'}>Nouvelle destination</div>
-      <p class="h" style="margin:0 0 8px;font-size:13px">${esc(nomPerso(ctx))} repart de là où il est. Tout le chemin déjà fait est gardé.</p>
-      <form id="v-form" class="deux"><input id="v-dest" placeholder="Ville, adresse, lieu…" value="${esc(V.recherche)}" maxlength="120"><button type="submit">Chercher</button></form>
+      <p class="h" style="margin:0 0 8px;font-size:13px">${esc(nomPerso(ctx))} repart de là où il est. Tout le chemin déjà fait est gardé. Ajoute ta destination, et des étapes si tu veux : il passera par chacune, dans l'ordre de la liste.</p>
+      ${V.liste.length ? `<ol class="liste-v">${V.liste.map((l, i) => `<li><span class="num">${i + 1}</span><span class="lib"><b>${esc(l.nom)}</b><span class="h">${i === V.liste.length - 1 ? 'Destination' : 'Étape'}</span></span>${i ? `<button class="petit" data-monter="${i}" aria-label="Monter ${esc(l.nom)}">Monter</button>` : ''}<button class="petit" data-suppr="${i}" aria-label="Retirer ${esc(l.nom)}">Retirer</button></li>`).join('')}</ol>` : ''}
+      <form id="v-form" class="deux"><input id="v-dest" placeholder="${V.liste.length ? 'Ajouter un lieu…' : 'Ville, adresse, lieu…'}" value="${esc(V.recherche)}" maxlength="120"><button type="submit">Chercher</button></form>
       <div id="v-res">${!V.options && V.resultats ? (V.resultats.length ? V.resultats.map((r, i) => `<button class="res" data-r="${i}"><b>${esc(r.nom)}</b><span class="h">${esc(r.detail)}</span></button>`).join('') : '<p class="h">Aucun lieu trouvé.</p>') : ''}</div>
-      ${V.options ? `<div class="sous">Vers ${esc(V.choixLieu?.nom || '')}</div><div class="options-v">${optionsHtml}</div>` : ''}
-      <p class="erreur" id="v-msg" role="status">${V.calcul ? 'Calcul des itinéraires…' : esc(V.erreur)}</p>
+      ${V.liste.length && !V.options && !V.calcul ? `<button id="v-calculer">Calculer l'itinéraire${V.liste.length > 1 ? ` (${V.liste.length - 1} étape${V.liste.length > 2 ? 's' : ''})` : ''}</button>` : ''}
+      ${V.options ? `<div class="sous">Vers ${esc(V.choixLieu?.nom || '')}${V.via?.length ? ` par ${esc(V.via.join(', '))}` : ''}</div><div class="options-v">${optionsHtml}</div>` : ''}
+      <p class="erreur" id="v-msg" role="status">${V.calcul ? esc(V.calculTexte || 'Calcul des itinéraires…') : esc(V.erreur)}</p>
       ${et.arrive ? '' : '<button id="v-annuler" class="petit">Garder la destination actuelle</button>'}`
     : '<button id="v-changer">Changer de destination</button>'}
     </div>`;
@@ -434,15 +436,35 @@ export function rendreVoyage(zone, ctx) {
       try { V.resultats = await chercherLieux(V.recherche); V.erreur = ''; } catch { V.resultats = null; V.erreur = 'Recherche impossible pour l\'instant.'; }
       ctx.rafraichir();
     };
-    zone.querySelectorAll('[data-r]').forEach((b) => b.onclick = async () => {
-      const r = V.resultats[+b.dataset.r];
+    zone.querySelectorAll('[data-r]').forEach((b) => b.onclick = () => {
+      V.liste = [...V.liste, V.resultats[+b.dataset.r]];
+      V.resultats = null; V.recherche = ''; V.options = null; V.erreur = '';
+      ctx.rafraichir();
+      setTimeout(() => document.querySelector('#v-dest')?.focus(), 50);
+    });
+    const listeChangee = () => { V.options = null; V.apercu?.remove(); V.apercu = null; V.erreur = ''; ctx.rafraichir(); };
+    zone.querySelectorAll('[data-suppr]').forEach((b) => b.onclick = () => { V.liste = V.liste.filter((_, i) => i !== +b.dataset.suppr); listeChangee(); });
+    zone.querySelectorAll('[data-monter]').forEach((b) => b.onclick = () => { const i = +b.dataset.monter, l = [...V.liste]; [l[i - 1], l[i]] = [l[i], l[i - 1]]; V.liste = l; listeChangee(); });
+    zone.querySelector('#v-calculer')?.addEventListener('click', async () => {
+      const liste = V.liste;
       const total = minutesTotal(ctx);
       const ici = posCarte(etatTrajet(t, total).pos);
-      V.calcul = true; V.erreur = ''; V.choixLieu = r; V.options = null; ctx.rafraichir();
-      const depNom = (await lieuProche(ici)) || 'Point de départ';
-      let opts = [];
-      try { opts = await itineraires(ici, r, { depNom: depNom.split(' (')[0] }); } catch { V.erreur = 'Calcul impossible pour l\'instant. Vérifie ta connexion.'; }
-      V.calcul = false; V.options = opts; V.depNom = depNom.split(' (')[0];
+      V.calcul = true; V.erreur = ''; V.choixLieu = liste.at(-1); V.via = liste.slice(0, -1).map((l) => l.nom); V.options = null; V.calculTexte = 'Calcul de l\'itinéraire…'; ctx.rafraichir();
+      const depNom = ((await lieuProche(ici)) || 'Point de départ').split(' (')[0];
+      const parTroncon = [];
+      let de = ici, deNom = depNom, opts = [];
+      try {
+        for (let i = 0; i < liste.length; i++) {
+          if (liste.length > 1) { V.calculTexte = `Calcul de l'itinéraire : tronçon ${i + 1} sur ${liste.length} (vers ${liste[i].nom})…`; const m = document.querySelector('#v-msg'); if (m) m.textContent = V.calculTexte; }
+          const o = await itineraires(de, liste[i], { depNom: deNom });
+          if (!o.length) { V.erreur = `Aucun itinéraire trouvé vers ${liste[i].nom}.`; break; }
+          parTroncon.push(o);
+          de = liste[i].pos; deNom = liste[i].nom;
+        }
+        if (parTroncon.length === liste.length) opts = combinerItineraires(parTroncon, liste.map((l) => l.nom));
+      } catch { V.erreur = 'Calcul impossible pour l\'instant. Vérifie ta connexion.'; }
+      if (V.liste !== liste) return;
+      V.calcul = false; V.options = V.erreur ? null : opts; V.depNom = depNom;
       ctx.rafraichir();
     });
     zone.querySelectorAll('[data-choix]').forEach((b) => b.onclick = () => {
@@ -451,14 +473,14 @@ export function rendreVoyage(zone, ctx) {
       const coupe = tronquer(t, total);
       const avant = [...voyages.trajets.slice(0, -1), coupe];
       const ici = posCarte(etatTrajet(t, total).pos);
-      const nouveau = { id: ctx.nouvelId(), nom: `${V.depNom} → ${r.nom}`, debutMin: debutProchainTrajet({ trajets: avant }), depart: { nom: V.depNom, pos: ici }, arrivee: { nom: r.nom, pos: r.pos }, approx: !!o.approx, etapes: o.etapes };
-      V.resultats = null; V.recherche = ''; V.options = null; V.choixLieu = null; V.formOuvert = false; V.apercu?.remove(); V.apercu = null; V.cadre = false;
+      const nouveau = { id: ctx.nouvelId(), nom: `${V.depNom} → ${r.nom}${V.via?.length ? ` par ${V.via.join(', ')}` : ''}`, via: V.via?.length ? V.liste.slice(0, -1).map((l) => ({ nom: l.nom, pos: l.pos })) : undefined, debutMin: debutProchainTrajet({ trajets: avant }), depart: { nom: V.depNom, pos: ici }, arrivee: { nom: r.nom, pos: r.pos }, approx: !!o.approx, etapes: o.etapes };
+      V.resultats = null; V.recherche = ''; V.options = null; V.choixLieu = null; V.liste = []; V.via = null; V.formOuvert = false; V.apercu?.remove(); V.apercu = null; V.cadre = false;
       ctx.appliquer([{ op: 'set', cle: 'voyages', valeur: { ...voyages, trajets: [...avant, nouveau] } }]);
     });
   }
   zone.querySelector('#v-video')?.addEventListener('click', () => ouvrirVideo(ctx));
   zone.querySelector('#v-changer')?.addEventListener('click', () => { V.formOuvert = true; ctx.rafraichir(); setTimeout(() => document.querySelector('#v-dest')?.focus(), 50); });
-  zone.querySelector('#v-annuler')?.addEventListener('click', () => { V.formOuvert = false; V.options = null; V.resultats = null; V.recherche = ''; V.apercu?.remove(); V.apercu = null; ctx.rafraichir(); });
+  zone.querySelector('#v-annuler')?.addEventListener('click', () => { V.formOuvert = false; V.options = null; V.liste = []; V.via = null; V.resultats = null; V.recherche = ''; V.apercu?.remove(); V.apercu = null; ctx.rafraichir(); });
   brancherNom(zone, ctx);
 }
 

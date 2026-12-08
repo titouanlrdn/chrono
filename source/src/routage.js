@@ -235,3 +235,25 @@ export async function routeVoie(a, b, f = fetch) {
     return simplifier([a, ...decoder(j.routes[0].geometry), b], 0.05);
   } catch { return null; }
 }
+
+/**
+ * Trajet avec étapes : `parTroncon[i]` = les itinéraires proposés pour le tronçon i (vers `noms[i]`).
+ * Renvoie le plus rapide (le meilleur de chaque tronçon), puis un itinéraire par mode présent sur tous les tronçons.
+ */
+export function combinerItineraires(parTroncon, noms) {
+  if (parTroncon.length === 1) return parTroncon[0];
+  if (parTroncon.some((o) => !o.length)) return [];
+  const assembler = (type, choix) => ({
+    type,
+    etapes: choix.flatMap((o) => o.etapes),
+    heures: choix.reduce((x, o) => x + o.heures, 0),
+    approx: choix.some((o) => o.approx),
+    resume: choix.map((o, i) => `${i ? 'Puis vers' : 'Vers'} ${noms[i]} : ${o.resume.replace(/^./, (c) => c.toLowerCase())}`).join(' · '),
+  });
+  const opts = [assembler('rapide', parTroncon.map((os) => os.reduce((m, o) => (o.heures < m.heures ? o : m))))];
+  for (const type of ['pied', 'train', 'avion', 'bateau']) {
+    const choix = parTroncon.map((os) => os.find((o) => o.type === type));
+    if (choix.every(Boolean)) opts.push(assembler(type, choix));
+  }
+  return opts;
+}

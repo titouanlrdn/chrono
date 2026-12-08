@@ -117,3 +117,20 @@ test('itineraires : un départ sur une copie du monde (-358°) est ramené sur l
   assert.ok(urls.length > 0);
   assert.ok(urls.every((u) => !u.includes('-357')), urls[0]);
 });
+
+test('combinerItineraires : un itinéraire par mode en enchaînant les étapes, et le plus rapide étape par étape', async () => {
+  const { combinerItineraires } = await import('../src/routage.js');
+  const e = (n) => ({ type: 'marche', de: n, a: n + '2', km: 1, dureeMin: 12 });
+  const leg1 = [{ type: 'pied', etapes: [e('a')], heures: 10, resume: 'p1' }, { type: 'train', etapes: [e('b')], heures: 3, resume: 't1' }];
+  const leg2 = [{ type: 'pied', etapes: [e('c')], heures: 5, resume: 'p2' }, { type: 'avion', etapes: [e('d')], heures: 2, resume: 'v2', approx: true }];
+  const r = combinerItineraires([leg1, leg2], ['Lyon', 'Rome']);
+  assert.deepEqual(r.map((o) => o.type), ['rapide', 'pied']);
+  assert.equal(r[0].heures, 5);
+  assert.deepEqual(r[0].etapes.map((x) => x.de), ['b', 'd']);
+  assert.equal(r[0].approx, true);
+  assert.equal(r[1].heures, 15);
+  assert.match(r[1].resume, /Lyon/);
+  assert.deepEqual(combinerItineraires([leg1, []], ['Lyon', 'Rome']), []);
+  // une seule étape : les options d'origine, telles quelles
+  assert.deepEqual(combinerItineraires([leg1], ['Lyon']), leg1);
+});

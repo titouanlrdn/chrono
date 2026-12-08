@@ -478,3 +478,10 @@ body.fond-biblio .onglets button.actif{color:#fff}
 .vr-barre{height:10px;border-radius:5px;background:rgba(0,0,0,.08);overflow:hidden}
 #vr-rempli{height:100%;width:0;background:#e0213a;transition:width .2s}
 a.bouton{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 16px;color:inherit}
+.liste-v{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:6px}
+.liste-v li{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.liste-v .num{width:24px;height:24px;border-radius:12px;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-size:13px;font-weight:700;flex:none}
+.liste-v .lib{flex:1;display:grid;min-width:0}
+.liste-v .lib b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.liste-v button{min-height:34px;padding:0 10px;font-size:13px}
+#v-calculer{width:100%;margin-top:8px}
