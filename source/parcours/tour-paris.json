@@ -1,0 +1,23 @@
+{ "nom": "Tour de Paris (boulevards des Maréchaux)", "pied": true, "boucle": true, "lieux": [
+  { "nom": "Porte Maillot", "pos": [48.8781, 2.2830], "q": "Porte Maillot, Paris" },
+  { "nom": "Porte de Champerret", "pos": [48.8857, 2.2925], "q": "Porte de Champerret, Paris" },
+  { "nom": "Porte de Clichy", "pos": [48.8945, 2.3135], "q": "Porte de Clichy, Paris" },
+  { "nom": "Porte de Saint-Ouen", "pos": [48.8975, 2.3290], "q": "Porte de Saint-Ouen, Paris" },
+  { "nom": "Porte de la Chapelle", "pos": [48.8985, 2.3590], "q": "Porte de la Chapelle, Paris" },
+  { "nom": "Porte de la Villette", "pos": [48.8975, 2.3858], "q": "Porte de la Villette, Paris" },
+  { "nom": "Porte de Pantin", "pos": [48.8885, 2.3925], "q": "Porte de Pantin, Paris" },
+  { "nom": "Porte des Lilas", "pos": [48.8770, 2.4065], "q": "Porte des Lilas, Paris" },
+  { "nom": "Porte de Bagnolet", "pos": [48.8645, 2.4085], "q": "Porte de Bagnolet, Paris" },
+  { "nom": "Porte de Vincennes", "pos": [48.8470, 2.4110], "q": "Porte de Vincennes, Paris" },
+  { "nom": "Porte Dorée", "pos": [48.8355, 2.4060], "q": "Porte Dorée, Paris" },
+  { "nom": "Porte de Charenton", "pos": [48.8325, 2.3990], "q": "Porte de Charenton, Paris" },
+  { "nom": "Porte d'Ivry", "pos": [48.8215, 2.3690], "q": "Porte d'Ivry, Paris" },
+  { "nom": "Porte d'Italie", "pos": [48.8190, 2.3595], "q": "Porte d'Italie, Paris" },
+  { "nom": "Porte d'Orléans", "pos": [48.8235, 2.3255], "q": "Porte d'Orléans, Paris" },
+  { "nom": "Porte de Vanves", "pos": [48.8275, 2.3055], "q": "Porte de Vanves, Paris" },
+  { "nom": "Porte de Versailles", "pos": [48.8325, 2.2875], "q": "Porte de Versailles, Paris" },
+  { "nom": "Pont du Garigliano", "pos": [48.8390, 2.2700], "q": "Pont du Garigliano, Paris" },
+  { "nom": "Porte d'Auteuil", "pos": [48.8480, 2.2580], "q": "Porte d'Auteuil, Paris" },
+  { "nom": "Porte de la Muette", "pos": [48.8620, 2.2690], "q": "Porte de la Muette, Paris" },
+  { "nom": "Porte Dauphine", "pos": [48.8715, 2.2770], "q": "Porte Dauphine, Paris" }
+] }

@@ -485,3 +485,13 @@ a.bouton{display:inline-flex;align-items:center;justify-content:center;text-deco
 .liste-v .lib b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .liste-v button{min-height:34px;padding:0 10px;font-size:13px}
 #v-calculer{width:100%;margin-top:8px}
+.parcours-v{display:flex;align-items:center;gap:10px;padding:10px 12px;margin-bottom:8px;border-radius:12px;background:var(--ink);color:var(--bg)}
+.parcours-v>div{flex:1;display:grid}
+.parcours-v .h{color:inherit;opacity:.7;font-size:12px}
+.parcours-v b{font-size:17px}
+.code-v{margin:8px 0 4px}
+.code-v summary{cursor:pointer;font-size:14px;color:var(--muted,#777)}
+.code-v textarea{font:12px ui-monospace,monospace;resize:vertical;min-height:44px;border-radius:12px;border:1px solid var(--line);padding:8px;background:var(--card);color:inherit;width:100%;box-sizing:border-box}
+.parcours-v button{background:transparent;color:inherit;border:1px solid currentColor;opacity:.85}
+.points-v{margin-bottom:8px}
+.points-v summary{cursor:pointer;font-size:14px;color:var(--muted,#777);margin-bottom:6px}

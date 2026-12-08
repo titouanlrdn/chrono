@@ -134,3 +134,32 @@ test('combinerItineraires : un itinéraire par mode en enchaînant les étapes, 
   // une seule étape : les options d'origine, telles quelles
   assert.deepEqual(combinerItineraires([leg1], ['Lyon']), leg1);
 });
+
+test('marcheParcours : chemin à pied ; ligne droite si le serveur échoue ou fait un détour énorme', async () => {
+  const { marcheParcours } = await import('../src/routage.js');
+  const { encoder } = await import('../src/voyage.js');
+  const a = [-21.134, 55.471], b = [-21.1, 55.442];
+  const ko = async () => ({ ok: false });
+  assert.deepEqual((await marcheParcours(a, b, ko)).points, [a, b]);
+  assert.equal((await marcheParcours(a, b, ko)).approx, true);
+  const detour = async () => ({ ok: true, json: async () => ({ code: 'Ok', routes: [{ geometry: encoder([a, [-20.5, 55.0], b]) }] }) });
+  assert.equal((await marcheParcours(a, b, detour)).approx, true);
+  const bon = async () => ({ ok: true, json: async () => ({ code: 'Ok', routes: [{ geometry: encoder([a, [-21.12, 55.46], b]) }] }) });
+  const r = await marcheParcours(a, b, bon);
+  assert.equal(r.approx, false);
+  assert.ok(r.points.length >= 3);
+});
+
+test('avecParcours : chaque façon d’aller au départ, suivie du parcours à pied', async () => {
+  const { avecParcours } = await import('../src/routage.js');
+  const e = (n, km) => ({ type: 'marche', de: n, a: n, km, dureeMin: km * 12 });
+  const aller = [{ type: 'rapide', etapes: [e('x', 10)], heures: 2, resume: 'Train' }, { type: 'pied', etapes: [e('y', 50)], heures: 10, resume: 'À pied' }];
+  const r = avecParcours(aller, [e('p1', 5), e('p2', 5)], 'Tour de Paris');
+  assert.equal(r.length, 2);
+  assert.equal(r[0].etapes.length, 3);
+  assert.equal(r[0].heures, 4);
+  assert.match(r[0].resume, /Tour de Paris/);
+  const sur = avecParcours(null, [e('p1', 5)], 'Tour de Paris');
+  assert.equal(sur.length, 1);
+  assert.equal(sur[0].type, 'pied');
+});

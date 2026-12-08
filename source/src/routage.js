@@ -257,3 +257,34 @@ export function combinerItineraires(parTroncon, noms) {
   }
   return opts;
 }
+
+/**
+ * Tronçon d'un parcours à pied (trail, marathon…) : chemin piéton d'OSRM ; s'il n'y en a pas,
+ * ou s'il fait un détour énorme (montagne sans route), ligne droite approximative.
+ */
+export async function marcheParcours(a, b, f = fetch) {
+  const vol = distanceKm(a, b);
+  try {
+    const r = await avecDelai(f(`${SERVEURS[0]}${a[1]},${a[0]};${b[1]},${b[0]}?overview=full&geometries=polyline`), 30000);
+    if (r.ok) {
+      const j = await r.json();
+      const pts = j.code === 'Ok' && j.routes?.length ? decoder(j.routes[0].geometry) : [];
+      if (pts.length >= 2) {
+        const chemin = [a, ...pts, b];
+        let km = 0;
+        for (let i = 1; i < chemin.length; i++) km += distanceKm(chemin[i - 1], chemin[i]);
+        if (km <= Math.max(3 * vol, vol + 3)) return { points: simplifier(chemin, 0.02), approx: false };
+      }
+    }
+  } catch { /* ligne droite */ }
+  return { points: [a, b], approx: true };
+}
+
+/** Chaque façon d'aller au départ du parcours (ou aucune si on y est), suivie du parcours lui-même. */
+export function avecParcours(aller, etapesParcours, nom) {
+  const kmP = etapesParcours.reduce((x, e) => x + e.km, 0);
+  const hP = etapesParcours.reduce((x, e) => x + e.dureeMin, 0) / 60;
+  const parcours = { etapes: etapesParcours, heures: hP };
+  if (!aller) return [{ type: 'pied', ...parcours, resume: `${nom} : ${Math.round(kmP)} km à pied` }];
+  return aller.map((o) => ({ ...o, etapes: [...o.etapes, ...etapesParcours], heures: o.heures + hP, resume: `${o.resume}, puis ${nom} à pied (${Math.round(kmP)} km)` }));
+}

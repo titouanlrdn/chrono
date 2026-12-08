@@ -1,0 +1,15 @@
+{ "nom": "Diagonale des Fous (Grand Raid de La Réunion)", "pied": true, "lieux": [
+  { "nom": "Départ : Saint-Pierre (Ravine Blanche)", "pos": [-21.3335, 55.4600], "q": "Ravine Blanche, Saint-Pierre, La Réunion" },
+  { "nom": "Notre-Dame de la Paix", "pos": [-21.2560, 55.5930], "q": "Notre-Dame de la Paix, Le Tampon" },
+  { "nom": "Piton Textor", "pos": [-21.2120, 55.5980], "q": "Piton Textor, La Réunion" },
+  { "nom": "Mare à Boue", "pos": [-21.1780, 55.5530], "q": "Mare à Boue, La Réunion" },
+  { "nom": "Cilaos", "pos": [-21.1340, 55.4710], "q": "Cilaos, La Réunion" },
+  { "nom": "Col du Taïbit", "pos": [-21.1080, 55.4570], "q": "Col du Taïbit" },
+  { "nom": "Marla (Mafate)", "pos": [-21.1000, 55.4420], "q": "Marla, La Possession" },
+  { "nom": "Roche Plate (Mafate)", "pos": [-21.0770, 55.3970], "q": "Roche Plate, Mafate" },
+  { "nom": "Grand Place (Mafate)", "pos": [-21.0540, 55.4300], "q": "Grand Place, Mafate" },
+  { "nom": "Deux Bras", "pos": [-21.0000, 55.4130], "q": "Deux Bras, La Possession" },
+  { "nom": "Dos d'Âne", "pos": [-20.9800, 55.3850], "q": "Dos d'Âne, La Possession" },
+  { "nom": "Le Colorado", "pos": [-20.9120, 55.4280], "q": "Colorado, Saint-Denis, La Réunion" },
+  { "nom": "Arrivée : stade de la Redoute (Saint-Denis)", "pos": [-20.8930, 55.4400], "q": "Stade de la Redoute, Saint-Denis" }
+] }
