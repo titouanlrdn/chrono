@@ -28,3 +28,10 @@ test('code d’itinéraire : refuse un code abîmé', () => {
   assert.throws(() => decoderCode('bonjour'), /code/i);
   assert.throws(() => decoderCode('CHRONO-abcd'), /code/i);
 });
+
+test('code d’itinéraire : défi « toutes les rues »', () => {
+  const c = encoderCode({ nom: 'Toutes les rues de Versailles', defi: 'rues-versailles', lieux: [{ nom: 'Château', pos: [48.8049, 2.1232] }] });
+  const d = decoderCode(c);
+  assert.equal(d.defi, 'rues-versailles');
+  assert.equal(d.pied, true);
+});

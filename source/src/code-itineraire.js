@@ -5,10 +5,11 @@ const b64 = (octets) => btoa(String.fromCharCode(...octets)).replace(/\+/g, '-')
 const deB64 = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
 
 /** { nom, pied, boucle, lieux: [{ nom, pos: [lat, lng], q? }] } → code à coller. */
-export function encoderCode({ nom, pied, boucle, lieux }) {
+export function encoderCode({ nom, pied, boucle, lieux, defi }) {
   const j = { v: 1, n: nom, l: lieux.map((x) => [x.nom, +x.pos[0].toFixed(5), +x.pos[1].toFixed(5), ...(x.q ? [x.q] : [])]) };
   if (pied) j.pied = 1;
   if (boucle) j.boucle = 1;
+  if (defi) j.defi = defi;
   return `CHRONO-${b64(new TextEncoder().encode(JSON.stringify(j)))}`;
 }
 
@@ -27,7 +28,7 @@ export function decoderCode(texte) {
         if (typeof nom !== 'string' || !Number.isFinite(lat) || !Number.isFinite(lng)) throw new Error();
         return { nom, pos: [lat, lng], q };
       });
-      return { nom: String(j.n || 'Parcours'), pied: !!j.pied, boucle: !!j.boucle, lieux };
+      return { nom: String(j.n || 'Parcours'), pied: !!j.pied || !!j.defi, boucle: !!j.boucle, lieux, ...(typeof j.defi === 'string' ? { defi: j.defi } : {}) };
     } catch { break; }
   }
   throw new Error('Ce code d’itinéraire est incomplet ou abîmé.');
