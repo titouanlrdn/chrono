@@ -216,3 +216,22 @@ test('toursTerre : distance rapportée à la circonférence équatoriale', async
   assert.equal(toursTerre(0), 0);
   assert.ok(Math.abs(toursTerre(1000) - 0.0249532) < 1e-6);
 });
+
+test('morceauxCarte : tout ramené sur la carte principale, coupé à l’antiméridien', async () => {
+  const { morceauxCarte, posCarte } = await import('../src/voyage.js');
+  assert.deepEqual(posCarte([35, -220]), [35, 140]);
+  assert.deepEqual(posCarte([48, -358]), [48, 2]);
+  assert.deepEqual(morceauxCarte([[48, 2], [48, 3]]), [[[48, 2], [48, 3]]]);
+  // Los Angeles → Tokyo vers l'ouest, longitudes continues (-118 → -220)
+  const m = morceauxCarte([[34, -118], [36, -170], [36, -190], [35, -220]]);
+  assert.equal(m.length, 2);
+  assert.deepEqual(m[0].at(-1), [36, -180]);
+  assert.deepEqual(m[1][0], [36, 180]);
+  assert.deepEqual(m[1].at(-1), [35, 140]);
+  // déjà normalisé mais traversant (179 → -179)
+  const n = morceauxCarte([[0, 179], [0, -179]]);
+  assert.equal(n.length, 2);
+  assert.deepEqual(n[0], [[0, 179], [0, 180]]);
+  assert.deepEqual(n[1], [[0, -180], [0, -179]]);
+  assert.ok(morceauxCarte([[0, 10]]).length === 1);
+});

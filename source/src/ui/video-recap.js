@@ -60,9 +60,12 @@ function habillage(c, { m, date, k, type, nom, couleur, finale }) {
   texte(c, nom.toUpperCase(), 44, 74, { taille: 24, poids: 700, alpha: 0.85 });
   texte(c, date, 44, 124, { taille: 40, poids: 700 });
   texte(c, 'Temps de travail', 44, 186, { taille: 22, poids: 500, alpha: 0.8 });
-  texte(c, heures(m), 44, 252, { taille: 64, poids: 800 });
+  let t = 64;
+  const largeurs = () => { c.font = `800 ${t}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`; return c.measureText(heures(m)).width + c.measureText(kms(k)).width; };
+  while (t > 30 && largeurs() > L - 88 - 36) t -= 2;
+  texte(c, heures(m), 44, 252, { taille: t, poids: 800 });
   texte(c, 'Distance', L - 44, 186, { taille: 22, poids: 500, alpha: 0.8, align: 'right' });
-  texte(c, kms(k), L - 44, 252, { taille: 64, poids: 800, align: 'right' });
+  texte(c, kms(k), L - 44, 252, { taille: t, poids: 800, align: 'right' });
   c.fillStyle = couleur; c.beginPath(); c.roundRect(44, H - 104, 190, 52, 26); c.fill();
   texte(c, MODES[type] || 'À pied', 139, H - 68, { taille: 26, poids: 700, align: 'center' });
   texte(c, 'chrono', L - 44, H - 66, { taille: 28, poids: 800, align: 'right', alpha: 0.85 });
@@ -151,6 +154,8 @@ export async function fabriquerVideo({ chemin, segments, minFin, couleur, nom, l
     encodeur = new VideoEncoder({ output: (morceau, meta) => muxer.addVideoChunk(morceau, meta), error: (e) => { erreur = e; } });
     encodeur.configure(config);
     let gauche = false;
+    const [lo, hi] = chemin.reduce(([a, b], x) => [Math.min(a, x.p[1]), Math.max(b, x.p[1])], [Infinity, -Infinity]), nc = Math.ceil((hi - lo) / 360) + 1;
+    const copies = Array.from({ length: 2 * nc + 1 }, (_, i) => (i - nc) * 360);
     let nFin = 0;
     while (nFin < plan.length && plan[plan.length - 1 - nFin].m === plan.at(-1).m) nFin++;
     for (let i = 0; i < plan.length; i++) {
@@ -158,13 +163,17 @@ export async function fabriquerVideo({ chemin, segments, minFin, couleur, nom, l
       if (erreur) throw erreur;
       const f = plan[i];
       const parcouru = cumulJusqua(chemin, f.m), tete = teteAuMinute(chemin, f.m);
-      map.getSource('trace').setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: parcouru.length > 1 ? parcouru.map(ll) : [] } });
-      map.getSource('tete').setData({ type: 'Feature', geometry: { type: 'Point', coordinates: ll(tete.p) } });
+      // le tracé est recopié tous les 360° : après un tour du monde, on retombe sur le début du chemin
+      const ligneLL = parcouru.map(ll);
+      map.getSource('trace').setData({ type: 'Feature', geometry: { type: 'MultiLineString', coordinates: parcouru.length > 1 ? copies.map((d) => ligneLL.map(([x, y]) => [x + d, y])) : [] } });
+      map.getSource('tete').setData({ type: 'Feature', geometry: { type: 'MultiPoint', coordinates: copies.map((d) => [tete.p[1] + d, tete.p[0]]) } });
       map.jumpTo({ center: ll(f.centre), zoom: f.zoom, bearing: f.cap, pitch: f.inclinaison });
       await attendre(map);
       c.drawImage(map.getCanvas(), 0, 0, L, H);
-      const pt = map.project(ll(tete.p));
-      const devant = map.project(ll(teteAuMinute(chemin, f.m + 1).p));
+      const cLng = map.getCenter().lng, proche = ([la, ln]) => [ln + 360 * Math.round((cLng - ln) / 360), la];
+      const pt = map.project(proche(tete.p));
+      const dv = teteAuMinute(chemin, f.m + 1).p;
+      const devant = map.project([proche(tete.p)[0] + (dv[1] - tete.p[1]), dv[0]]);
       if (Math.abs(devant.x - pt.x) > 2) gauche = devant.x < pt.x;
       const bouge = i > 0 && f.m !== plan[i - 1].m;
       dessinerPerso(c, images, tete.type, bouge, i, pt, gauche);

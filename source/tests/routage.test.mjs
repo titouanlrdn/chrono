@@ -108,3 +108,12 @@ test('itinéraires : option « le plus rapide » qui combine les moyens de trans
   assert.match(r.resume, /avion/i);
   assert.equal(opts[0].type, 'rapide', 'en tête de liste');
 });
+
+test('itineraires : un départ sur une copie du monde (-358°) est ramené sur la carte principale', async () => {
+  const { itineraires } = await import('../src/routage.js');
+  const urls = [];
+  const f = async (u) => { urls.push(u); return { ok: true, json: async () => ({ code: 'NoRoute' }) }; };
+  await itineraires([48.85, -357.65], { nom: 'X', pos: [48.9, 2.4] }, { f }).catch(() => {});
+  assert.ok(urls.length > 0);
+  assert.ok(urls.every((u) => !u.includes('-357')), urls[0]);
+});

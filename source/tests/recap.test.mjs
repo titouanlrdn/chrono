@@ -48,3 +48,14 @@ test('planVideo : intro + suivi + fin, minutes croissantes, caméra valide', asy
   assert.ok(p.every((f) => [f.zoom, f.cap, f.inclinaison, ...f.centre].every(Number.isFinite)));
   assert.ok(Math.abs(p[30].cap - 90) < 1);
 });
+
+test('cheminMinute : longitudes continues d’un trajet à l’autre (tour du monde sans saut)', async () => {
+  const { etapeAvion, arcGrandCercle } = await import('../src/voyage.js');
+  const la = [34, -118], tokyo = [35.7, 139.7], paris = [48.85, 2.35];
+  const v = { trajets: [
+    { debutMin: 0, etapes: [etapeAvion('LA', 'Tokyo', arcGrandCercle(la, tokyo))] },
+    { debutMin: 1000, etapes: [etapeAvion('Tokyo', 'Paris', arcGrandCercle(tokyo, paris))] },
+  ] };
+  const c = cheminMinute(v);
+  for (let i = 1; i < c.length; i++) assert.ok(Math.abs(c[i].p[1] - c[i - 1].p[1]) < 30, `saut en ${i}`);
+});

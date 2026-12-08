@@ -260,3 +260,33 @@ export function kmParType(voyages, minutes) {
 export const TOUR_TERRE_KM = 40075.017;
 /** Nombre de tours de la Terre correspondant à une distance en km. */
 export const toursTerre = (km) => km / TOUR_TERRE_KM;
+
+/** Longitude ramenée dans [-180, 180[. */
+export const lngNorm = (l) => { const x = ((((l + 180) % 360) + 360) % 360) - 180; return x === -180 && l > 0 ? 180 : x; };
+/** Position affichable sur la carte principale (pas sur une copie du monde à côté). */
+export const posCarte = (p) => [p[0], lngNorm(p[1])];
+
+/**
+ * Tracé prêt pour la carte : longitudes ramenées sur la carte principale, et coupé en morceaux
+ * là où il traverse l'antiméridien (il sort par un bord et rentre par l'autre).
+ */
+export function morceauxCarte(pts) {
+  const out = [];
+  let cur = [];
+  for (let i = 0; i < pts.length; i++) {
+    const p = posCarte(pts[i]);
+    if (i) {
+      const a = pts[i - 1], d = ((((pts[i][1] - a[1]) % 360) + 540) % 360) - 180;
+      const q = posCarte(a);
+      if (Math.abs(q[1] + d) > 180) {
+        const bord = q[1] + d > 180 ? 180 : -180, f = (bord - q[1]) / d, lat = q[0] + f * (p[0] - q[0]);
+        cur.push([lat, bord]);
+        out.push(cur);
+        cur = [[lat, -bord]];
+      }
+    }
+    cur.push(p);
+  }
+  if (cur.length) out.push(cur);
+  return out;
+}

@@ -3,7 +3,7 @@ import 'leaflet-polylineoffset';
 import { esc } from '../defauts.js';
 import { segmentsParJour, formatDuree } from '../temps.js';
 import { travailRestantMin } from '../programme.js';
-import { decoder, couper, etatTrajet, minutesTravaillees, trajetActif, debutProchainTrajet, etapeMarche, mettreANiveauObligatoire, minutesDepuis, bornesEtape, minutesAuPoint, densifier, tronquer, encoder, simplifier, kmParType, toursTerre, VOYAGE_OBLIGATOIRE } from '../voyage.js';
+import { decoder, couper, etatTrajet, minutesTravaillees, trajetActif, debutProchainTrajet, etapeMarche, mettreANiveauObligatoire, minutesDepuis, bornesEtape, minutesAuPoint, densifier, tronquer, encoder, simplifier, kmParType, toursTerre, morceauxCarte, posCarte, VOYAGE_OBLIGATOIRE } from '../voyage.js';
 import { compacterTrajet, etatAutre } from '../partage.js';
 import { construireVoyageObligatoire, chercherLieux, lieuProche, itineraires } from '../routage.js';
 
@@ -33,7 +33,7 @@ const cleLieu = (p) => `${p[0].toFixed(2)},${p[1].toFixed(2)}`;
 function creerCarte() {
   V.el = document.createElement('div');
   V.el.className = 'carte-voyage';
-  V.carte = L.map(V.el, { zoomControl: true, attributionControl: true, worldCopyJump: false }).setView([45.5, 4.5], 5);
+  V.carte = L.map(V.el, { zoomControl: true, attributionControl: true, worldCopyJump: true }).setView([45.5, 4.5], 5);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap' }).addTo(V.carte);
   V.carte.attributionControl.setPrefix(false);
   V.carte.on('dragstart', () => { V.suivre = false; });
@@ -49,9 +49,9 @@ function dessinerTrajet(t, trajets) {
   V.etapes = t.etapes.map((e) => densifier(decoder(e.poly)));
   V.passes = trajets.slice(0, -1).map((x) => ({ t: x, etapes: x.etapes.map((e) => densifier(decoder(e.poly))) }));
   // points où l'on a changé de destination
-  V.passes.forEach(({ etapes }) => { const p = etapes.at(-1)?.at(-1); if (p) L.circleMarker(p, { radius: 4, color: '#1c1917', weight: 2, fillColor: '#fbf9f4', fillOpacity: 1 }).addTo(V.route); });
+  V.passes.forEach(({ etapes }) => { const p = etapes.at(-1)?.at(-1); if (p) L.circleMarker(posCarte(p), { radius: 4, color: '#1c1917', weight: 2, fillColor: '#fbf9f4', fillOpacity: 1 }).addTo(V.route); });
   t.etapes.forEach((e, i) => {
-    L.polyline(V.etapes[i], e.type === 'train'
+    L.polyline(morceauxCarte(V.etapes[i]), e.type === 'train'
       ? { color: '#e67700', weight: 3, opacity: 0.8, dashArray: '8 5', lineCap: 'butt' }
       : e.type === 'avion'
       ? { color: '#0c8599', weight: 2.5, opacity: 0.75, dashArray: '10 8', lineCap: 'round' }
@@ -66,12 +66,12 @@ function dessinerTrajet(t, trajets) {
     const k = cleLieu(p);
     if (vus.has(k)) return;
     vus.add(k);
-    L.circleMarker(p, { radius: i === 0 || i === points.length - 1 ? 6 : 4.5, color: '#1c1917', weight: 2, fillColor: i === points.length - 1 ? '#3fa34d' : '#fbf9f4', fillOpacity: 1 })
+    L.circleMarker(posCarte(p), { radius: i === 0 || i === points.length - 1 ? 6 : 4.5, color: '#1c1917', weight: 2, fillColor: i === points.length - 1 ? '#3fa34d' : '#fbf9f4', fillOpacity: 1 })
       .bindTooltip(etapes[i]).addTo(V.route);
   });
   // zone large et invisible pour survoler ou toucher le chemin
   t.etapes.forEach((e, i) => {
-    const zone = L.polyline(V.etapes[i], { color: '#000', weight: 22, opacity: 0, lineCap: 'round' }).addTo(V.route);
+    const zone = L.polyline(morceauxCarte(V.etapes[i]), { color: '#000', weight: 22, opacity: 0, lineCap: 'round' }).addTo(V.route);
     zone.bindTooltip('', { sticky: true, direction: 'top', offset: [0, -10], className: 'info-chemin' });
     zone.on('mousemove', (ev) => zone.setTooltipContent(texteAuPoint([ev.latlng.lat, ev.latlng.lng])));
     zone.on('click', (ev) => { L.popup({ offset: [0, -4], className: 'info-chemin' }).setLatLng(ev.latlng).setContent(texteAuPoint([ev.latlng.lat, ev.latlng.lng])).openOn(V.carte); });
@@ -111,7 +111,7 @@ function placerPerso(t, et, ctx) {
       const kA = bornesEtape(tr, i, eA), kB = bornesEtape(tr, i, eB);
       if (kB <= 0) return;
       // surlignage jaune : le chemin des dernières 24 h
-      if (kB > kA) couches.push(L.polyline(couper(couper(pts, kB)[0], kA)[1], { color: '#ffd43b', weight: 13, opacity: 0.6, interactive: false, lineCap: 'round' }));
+      if (kB > kA) couches.push(L.polyline(morceauxCarte(couper(couper(pts, kB)[0], kA)[1]), { color: '#ffd43b', weight: 13, opacity: 0.6, interactive: false, lineCap: 'round' }));
       dessus.push(...traceMode(couper(pts, kB)[0], tr.etapes[i].type, coul));
     });
   }
@@ -124,9 +124,9 @@ function placerPerso(t, et, ctx) {
     const vert = [];
     V.etapes.forEach((pts, i) => {
       const kA = bornesEtape(t, i, et), kB = bornesEtape(t, i, etF);
-      if (kB > kA) vert.push(L.polyline(couper(couper(pts, kB)[0], kA)[1], { color: '#2f9e44', weight: 6, opacity: 0.9, interactive: false }));
+      if (kB > kA) vert.push(L.polyline(morceauxCarte(couper(couper(pts, kB)[0], kA)[1]), { color: '#2f9e44', weight: 6, opacity: 0.9, interactive: false }));
     });
-    vert.push(L.circleMarker(etF.pos, { radius: 7, color: '#fff', weight: 2.5, fillColor: '#2f9e44', fillOpacity: 1 })
+    vert.push(L.circleMarker(posCarte(etF.pos), { radius: 7, color: '#fff', weight: 2.5, fillColor: '#2f9e44', fillOpacity: 1 })
       .bindTooltip(`Fin du minuteur : +${km(etF.kmFaits - et.kmFaits)}`, { direction: 'top', offset: [0, -6] }));
     V.minuteur = L.layerGroup(vert).addTo(V.carte);
   }
@@ -144,12 +144,12 @@ function placerPerso(t, et, ctx) {
   const m = marqueur(look, { mode: et.enTrain ? 'train' : et.enVol ? 'avion' : et.enMer ? 'mer' : 'pied', bouge, arrive: et.arrive, immobile: et.immobile });
   const html = m.html;
   const icon = L.divIcon({ className: `perso ${m.cls} ${bouge ? 'avance' : ''} ${gauche ? 'gauche' : ''}`, html, iconSize: m.taille, iconAnchor: m.ancre });
-  if (!V.perso) V.perso = L.marker(et.pos, { icon, zIndexOffset: 1000, keyboard: false }).addTo(V.carte);
-  else { V.perso.setLatLng(et.pos); if (V.perso._html !== html + bouge + gauche) V.perso.setIcon(icon); }
+  if (!V.perso) V.perso = L.marker(posCarte(et.pos), { icon, zIndexOffset: 1000, keyboard: false }).addTo(V.carte);
+  else { V.perso.setLatLng(posCarte(et.pos)); if (V.perso._html !== html + bouge + gauche) V.perso.setIcon(icon); }
   V.perso._html = html + bouge + gauche;
   V.perso.bindTooltip(nomPerso(ctx));
-  if (!V.cadre) { V.cadre = true; V.carte.fitBounds(L.latLngBounds(V.etapes.flat()), { padding: [24, 24] }); }
-  else if (V.suivre) V.carte.panTo(et.pos, { animate: true });
+  if (!V.cadre) { V.cadre = true; V.carte.fitBounds(L.latLngBounds(V.etapes.flat().map(posCarte)), { padding: [24, 24] }); }
+  else if (V.suivre) V.carte.panTo(posCarte(et.pos), { animate: true });
 }
 
 function texteLieu(t, et) {
@@ -288,13 +288,13 @@ function dessinerAutres() {
   const tolKm = (156.543 * Math.cos((V.carte.getCenter().lat * Math.PI) / 180) / 2 ** V.carte.getZoom()) * 3;
   const net = (poly) => simplifier(decoder(poly), tolKm);
   const traits = V.autres.flatMap((a) => { const c = couleurTrace(a.look, true), offset = voie(a); return [
-    ...(a.chemin?.fait || []).map((f) => L.polyline(net(f), { color: c, weight: 3.4, opacity: 0.85, interactive: false, offset })),
-    ...(a.chemin?.reste ? [L.polyline(net(a.chemin.reste), { color: c, weight: 2.5, opacity: 0.6, dashArray: '5 7', interactive: false, offset })] : []),
+    ...(a.chemin?.fait || []).flatMap((f) => morceauxCarte(net(f))).map((f) => L.polyline(f, { color: c, weight: 3.4, opacity: 0.85, interactive: false, offset })),
+    ...(a.chemin?.reste ? morceauxCarte(net(a.chemin.reste)).map((r) => L.polyline(r, { color: c, weight: 2.5, opacity: 0.6, dashArray: '5 7', interactive: false, offset })) : []),
   ]; });
   const marqueurs = V.autres.filter((a) => Array.isArray(a.pos)).map((a) => {
     const et = etatAutre(a, now);
     a._cle = null;
-    a.marqueur = L.marker(et?.pos || a.pos, { icon: iconeAutre(a, et), zIndexOffset: 500, keyboard: false })
+    a.marqueur = L.marker(posCarte(et?.pos || a.pos), { icon: iconeAutre(a, et), zIndexOffset: 500, keyboard: false })
       .bindTooltip(esc(a.nom) + (a.travaille ? ' · au travail' : ''), { permanent: true, direction: 'top', offset: [0, -40], className: `nom-autre ${a.travaille ? 'actif' : ''}` });
     return a.marqueur;
   });
@@ -310,8 +310,9 @@ export function majAutres() {
     const et = etatAutre(a, now);
     if (!et) continue;
     const prev = a.marqueur.getLatLng();
-    if (Math.abs(prev.lng - et.pos[1]) > 1e-7) a.gauche = et.pos[1] < prev.lng;
-    a.marqueur.setLatLng(et.pos);
+    const pc = posCarte(et.pos), dl = ((((pc[1] - prev.lng) % 360) + 540) % 360) - 180;
+    if (Math.abs(dl) > 1e-7) a.gauche = dl < 0;
+    a.marqueur.setLatLng(pc);
     const ic = iconeAutre(a, et);
     if (ic) a.marqueur.setIcon(ic);
   }
@@ -417,7 +418,7 @@ export function rendreVoyage(zone, ctx) {
   requestAnimationFrame(() => V.carte.invalidateSize());
 
   zone.querySelector('#v-suivre').onclick = (e) => { V.suivre = !V.suivre; e.currentTarget.classList.toggle('actif', V.suivre); if (V.suivre) V.carte.setView(et.pos, Math.max(V.carte.getZoom(), 11)); };
-  zone.querySelector('#v-tout').onclick = () => { V.suivre = false; zone.querySelector('#v-suivre').classList.remove('actif'); V.carte.fitBounds(L.latLngBounds(V.etapes.flat()), { padding: [24, 24] }); };
+  zone.querySelector('#v-tout').onclick = () => { V.suivre = false; zone.querySelector('#v-suivre').classList.remove('actif'); V.carte.fitBounds(L.latLngBounds(V.etapes.flat().map(posCarte)), { padding: [24, 24] }); };
   zone.querySelector('#v-recalc')?.addEventListener('click', async () => {
     if (t.id !== VOYAGE_OBLIGATOIRE.id || t.interrompu) return;
     const n = await construireVoyageObligatoire();
@@ -436,7 +437,7 @@ export function rendreVoyage(zone, ctx) {
     zone.querySelectorAll('[data-r]').forEach((b) => b.onclick = async () => {
       const r = V.resultats[+b.dataset.r];
       const total = minutesTotal(ctx);
-      const ici = etatTrajet(t, total).pos;
+      const ici = posCarte(etatTrajet(t, total).pos);
       V.calcul = true; V.erreur = ''; V.choixLieu = r; V.options = null; ctx.rafraichir();
       const depNom = (await lieuProche(ici)) || 'Point de départ';
       let opts = [];
@@ -449,7 +450,7 @@ export function rendreVoyage(zone, ctx) {
       const total = minutesTotal(ctx);
       const coupe = tronquer(t, total);
       const avant = [...voyages.trajets.slice(0, -1), coupe];
-      const ici = etatTrajet(t, total).pos;
+      const ici = posCarte(etatTrajet(t, total).pos);
       const nouveau = { id: ctx.nouvelId(), nom: `${V.depNom} → ${r.nom}`, debutMin: debutProchainTrajet({ trajets: avant }), depart: { nom: V.depNom, pos: ici }, arrivee: { nom: r.nom, pos: r.pos }, approx: !!o.approx, etapes: o.etapes };
       V.resultats = null; V.recherche = ''; V.options = null; V.choixLieu = null; V.formOuvert = false; V.apercu?.remove(); V.apercu = null; V.cadre = false;
       ctx.appliquer([{ op: 'set', cle: 'voyages', valeur: { ...voyages, trajets: [...avant, nouveau] } }]);
@@ -465,10 +466,10 @@ export function rendreVoyage(zone, ctx) {
 /** Style du chemin parcouru selon le moyen de transport : trait plein, rails, vagues, pointillés. */
 function traceMode(pts, type, c) {
   const o = { interactive: false };
-  if (type === 'train') return [L.polyline(pts, { ...o, color: c, weight: 9, opacity: 0.9, dashArray: '2 6', lineCap: 'butt' }), L.polyline(pts, { ...o, color: c, weight: 2.4, opacity: 1 })];
-  if (type === 'avion') return [L.polyline(pts, { ...o, color: c, weight: 4.4, opacity: 1, dashArray: '0.1 9', lineCap: 'round' })];
-  if (type === 'bateau') return [L.polyline(onduler(pts), { ...o, color: c, weight: 3, opacity: 0.95, lineJoin: 'round' })];
-  return [L.polyline(pts, { ...o, color: c, weight: 4.5, opacity: 0.95 })];
+  if (type === 'train') return [L.polyline(morceauxCarte(pts), { ...o, color: c, weight: 9, opacity: 0.9, dashArray: '2 6', lineCap: 'butt' }), L.polyline(morceauxCarte(pts), { ...o, color: c, weight: 2.4, opacity: 1 })];
+  if (type === 'avion') return [L.polyline(morceauxCarte(pts), { ...o, color: c, weight: 4.4, opacity: 1, dashArray: '0.1 9', lineCap: 'round' })];
+  if (type === 'bateau') return [L.polyline(morceauxCarte(pts).map(onduler), { ...o, color: c, weight: 3, opacity: 0.95, lineJoin: 'round' })];
+  return [L.polyline(morceauxCarte(pts), { ...o, color: c, weight: 4.5, opacity: 0.95 })];
 }
 /** Transforme un tracé en vague (calculée en pixels au zoom actuel). */
 function onduler(pts) {
@@ -498,9 +499,9 @@ function dessinerApercu() {
   V.apercu?.remove(); V.apercu = null; V.apercuDe = V.options;
   if (!V.options?.length) return;
   const couches = [];
-  V.options.forEach((o) => o.etapes.forEach((e) => couches.push(L.polyline(densifier(decoder(e.poly)), { color: o.type === 'rapide' ? ({ train: '#e67700', avion: '#1098ad', bateau: '#1f4fa8' }[e.type] || '#2f9e44') : { pied: '#7048e8', avion: '#1098ad', train: '#e67700', bateau: '#c2255c' }[o.type], weight: 4, opacity: 0.85, dashArray: e.type === 'bateau' ? '2 8' : e.type === 'avion' ? '10 8' : null, interactive: false }))));
+  V.options.forEach((o) => o.etapes.forEach((e) => couches.push(L.polyline(morceauxCarte(densifier(decoder(e.poly))), { color: o.type === 'rapide' ? ({ train: '#e67700', avion: '#1098ad', bateau: '#1f4fa8' }[e.type] || '#2f9e44') : { pied: '#7048e8', avion: '#1098ad', train: '#e67700', bateau: '#c2255c' }[o.type], weight: 4, opacity: 0.85, dashArray: e.type === 'bateau' ? '2 8' : e.type === 'avion' ? '10 8' : null, interactive: false }))));
   V.apercu = L.layerGroup(couches).addTo(V.carte);
-  V.carte.fitBounds(L.latLngBounds(V.options.flatMap((o) => o.etapes.flatMap((e) => decoder(e.poly)))), { padding: [24, 24] });
+  V.carte.fitBounds(L.latLngBounds(V.options.flatMap((o) => o.etapes.flatMap((e) => decoder(e.poly).map(posCarte)))), { padding: [24, 24] });
 }
 
 function alertePetite(zone, txt) { const p = zone.querySelector('.entete-v .h'); if (p) p.textContent = txt; }

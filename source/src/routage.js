@@ -1,5 +1,5 @@
 // Calcul des itinéraires (OSRM d'OpenStreetMap) et des noms de lieux (Nominatim), côté navigateur.
-import { decoder, simplifier, etapeMarche, etapeBateau, etapeAvion, etapeTrain, arcGrandCercle, VITESSE_TRAIN_KMH, distanceKm, VITESSE_AVION_KMH, VOYAGE_OBLIGATOIRE } from './voyage.js';
+import { decoder, simplifier, etapeMarche, etapeBateau, etapeAvion, etapeTrain, arcGrandCercle, VITESSE_TRAIN_KMH, distanceKm, VITESSE_AVION_KMH, VOYAGE_OBLIGATOIRE, posCarte } from './voyage.js';
 import { AEROPORTS } from './aeroports.js';
 import { GARES } from './gares.js';
 import { planifier } from './multimodal.js';
@@ -47,6 +47,7 @@ export async function chercherLieux(texte, f = fetch) {
 }
 
 export async function lieuProche(pos, f = fetch) {
+  pos = posCarte(pos);
   try {
     const r = await avecDelai(f(`${NOMINATIM}reverse?format=json&zoom=12&accept-language=fr&lat=${pos[0].toFixed(4)}&lon=${pos[1].toFixed(4)}`), 15000);
     const a = (await r.json()).address || {};
@@ -106,6 +107,8 @@ export async function chargerReseau(f = fetch) {
  * à pied (ferries réguliers compris) et/ou avec un bateau entre deux grands ports, le plus rapide en premier n'est pas imposé.
  */
 export async function itineraires(depart, dest, { f = fetch, reseau, depNom = 'Ici' } = {}) {
+  depart = posCarte(depart);
+  dest = { ...dest, pos: posCarte(dest.pos) };
   const opts = [];
   const pied = await routeDetaillee(depart, dest.pos, f);
   if (pied) {

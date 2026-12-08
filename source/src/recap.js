@@ -27,7 +27,10 @@ export function cheminMinute(voyages) {
         const d = i ? distanceKm(pts[i - 1], p) : 0;
         km += d; kc += d;
         const f = kmTot ? Math.min(1, km / kmTot) : (i ? 1 : 0);
-        out.push({ p, m: m0 + f * e.dureeMin, type: e.type, k: kc });
+        // longitudes continues : pas de saut de 360° (antiméridien, ou trajet repris sur la carte principale)
+        const prev = out.at(-1)?.p;
+        const q = prev ? [p[0], p[1] + 360 * Math.round((prev[1] - p[1]) / 360)] : p;
+        out.push({ p: q, m: m0 + f * e.dureeMin, type: e.type, k: kc });
       });
       m0 += e.dureeMin;
     }
@@ -64,6 +67,8 @@ const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);
 const vers = (a, b, f) => a + (b - a) * f;
 const versAngle = (a, b, f) => { const d = ((((b - a) % 360) + 540) % 360) - 180; return a + d * f; };
 
+const zMinSuivi = (hauteur) => Math.log2(hauteur / 512) + 0.6;
+
 /** Vue d'ensemble : centre et zoom qui montrent tout le chemin. */
 export function vueEnsemble(chemin, largeur = 720, hauteur = 1280) {
   let s = 90, n = -90, o = 180, e = -180;
@@ -89,11 +94,16 @@ export function planVideo(chemin, minFin, { intro = 60, suivi = 600, fin = 120, 
   let cap = 0;
   const caps = tetes.map((_, i) => { const a = at(i - 40).p, b = at(i + 40).p; if (distanceKm(a, b) > 0.05) cap = angle(a, b); return cap; });
   const cx = lisser(caps.map((c) => Math.cos((c * Math.PI) / 180)), 40), cy = lisser(caps.map((c) => Math.sin((c * Math.PI) / 180)), 40);
-  const suivre = ms.map((m, i) => ({ m, centre: [lat[i], lng[i]], zoom: Math.max(4, Math.min(14.5, zoomPour(Math.max(4, portee[i] * 1.4), lat[i], largeur))), cap: (Math.atan2(cy[i], cx[i]) * 180) / Math.PI, inclinaison }));
+  // à petite échelle, on incline moins : sinon on voit le bord de la carte au-dessus des pôles
+  const incl = (z, la) => inclinaison * Math.max(0, Math.min(1, (z - 2) / 3)) * (Math.abs(la) > 60 ? 0.6 : 1);
+  const suivre = ms.map((m, i) => { const z = Math.max(zMinSuivi(hauteur), Math.min(14.5, zoomPour(Math.max(4, portee[i] * 1.4), lat[i], largeur))); return { m, centre: [lat[i], lng[i]], zoom: z, cap: (Math.atan2(cy[i], cx[i]) * 180) / Math.PI, inclinaison: incl(z, lat[i]) }; });
   const v = vueEnsemble(chemin.filter((x) => x.m <= mF), largeur, hauteur);
+  // vue trop large pour tenir à l'écran (tour du monde) : on se centre sur l'arrivée, où l'on retrouve le début du chemin
+  const zMin = Math.log2(hauteur / 512) + 0.25;
+  if (v.zoom < zMin) { v.zoom = zMin; v.centre = teteAuMinute(chemin, mF).p; }
   const ens = (m) => ({ m, centre: v.centre, zoom: v.zoom, cap: 0, inclinaison: 0 });
   const melange = (a, b, f) => ({ m: vers(a.m, b.m, f), centre: [vers(a.centre[0], b.centre[0], f), vers(a.centre[1], b.centre[1], f)], zoom: vers(a.zoom, b.zoom, f), cap: versAngle(a.cap, b.cap, f), inclinaison: vers(a.inclinaison, b.inclinaison, f) });
   const debut = Array.from({ length: intro }, (_, i) => melange(ens(m0), { ...suivre[0], m: m0 }, ease(i / Math.max(1, intro - 1))));
-  const finale = Array.from({ length: fin }, (_, i) => melange(suivre.at(-1), { ...ens(mF), inclinaison: 30 }, ease(Math.min(1, i / Math.max(1, fin * 0.7)))));
+  const finale = Array.from({ length: fin }, (_, i) => melange(suivre.at(-1), { ...ens(mF), inclinaison: Math.min(30, incl(v.zoom, v.centre[0])) }, ease(Math.min(1, i / Math.max(1, fin * 0.7)))));
   return [...debut, ...suivre, ...finale];
 }
