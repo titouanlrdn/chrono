@@ -69,8 +69,6 @@ const versAngle = (a, b, f) => { const d = ((((b - a) % 360) + 540) % 360) - 180
 
 /** Vitesse de défilement relative dans la vidéo (la marche vaut 1). */
 const VITESSE_VIDEO = { marche: 1, bateau: 3, train: 5, avion: 20 };
-/** À pied, km parcourus par seconde de vidéo. */
-const KM_PAR_SECONDE = 25;
 const FPS_PLAN = 30;
 const zMinSuivi = (hauteur) => Math.log2(hauteur / 512) + 0.6;
 
@@ -97,7 +95,7 @@ export function planVideo(chemin, minFin, { intro = 60, suivi, fin = 120, largeu
   for (let j = 1; j < chemin.length; j++) poids.push(poids[j - 1] + (chemin[j].k - chemin[j - 1].k) / (VITESSE_VIDEO[chemin[j].type] || 1));
   const poidsA = (m) => { const t = teteAuMinute(chemin, m), a = chemin[t.i], b = chemin[t.i + 1]; return !b || b.m <= a.m ? poids[t.i] : poids[t.i] + ((m - a.m) / (b.m - a.m)) * (poids[t.i + 1] - poids[t.i]); };
   const W = poidsA(mF);
-  if (suivi == null) suivi = Math.round(FPS_PLAN * Math.max(15 - (intro + fin) / FPS_PLAN, Math.min(60 - (intro + fin) / FPS_PLAN, W / KM_PAR_SECONDE)));
+  if (suivi == null) suivi = Math.round(FPS_PLAN * Math.max(15 - (intro + fin) / FPS_PLAN, Math.min(60 - (intro + fin) / FPS_PLAN, 6 * Math.sqrt(W))));
   const minuteDuPoids = (w) => {
     let lo = 0, hi = chemin.length - 1;
     if (w <= 0) return chemin[0].m;
@@ -108,14 +106,15 @@ export function planVideo(chemin, minFin, { intro = 60, suivi, fin = 120, largeu
   const ms = Array.from({ length: suivi }, (_, i) => (W > 0 ? minuteDuPoids((W * i) / Math.max(1, suivi - 1)) : vers(m0, mF, suivi > 1 ? i / (suivi - 1) : 1)));
   const tetes = ms.map((m) => teteAuMinute(chemin, m));
   const at = (i) => tetes[Math.max(0, Math.min(suivi - 1, i))];
-  const portee = lisser(tetes.map((_, i) => at(i + 75).k - at(i - 45).k), 45);
+  // largeur d'écran ≈ chemin parcouru en ~1,5 s de vidéo : on reste près du personnage
+  const portee = lisser(tetes.map((_, i) => at(i + 22).k - at(i - 22).k), 30);
   const lat = lisser(tetes.map((t) => t.p[0]), 12), lng = lisser(tetes.map((t) => t.p[1]), 12);
   let cap = 0;
   const caps = tetes.map((_, i) => { const a = at(i - 40).p, b = at(i + 40).p; if (distanceKm(a, b) > 0.05) cap = angle(a, b); return cap; });
   const cx = lisser(caps.map((c) => Math.cos((c * Math.PI) / 180)), 40), cy = lisser(caps.map((c) => Math.sin((c * Math.PI) / 180)), 40);
   // à petite échelle, on incline moins : sinon on voit le bord de la carte au-dessus des pôles
   const incl = (z, la) => inclinaison * Math.max(0, Math.min(1, (z - 2) / 3)) * (Math.abs(la) > 60 ? 0.6 : 1);
-  const suivre = ms.map((m, i) => { const z = Math.max(zMinSuivi(hauteur), Math.min(14.5, zoomPour(Math.max(4, portee[i] * 1.4), lat[i], largeur))); return { m, centre: [lat[i], lng[i]], zoom: z, cap: (Math.atan2(cy[i], cx[i]) * 180) / Math.PI, inclinaison: incl(z, lat[i]) }; });
+  const suivre = ms.map((m, i) => { const z = Math.max(zMinSuivi(hauteur), Math.min(16.5, zoomPour(Math.max(0.6, portee[i] * 1.1), lat[i], largeur))); return { m, centre: [lat[i], lng[i]], zoom: z, cap: (Math.atan2(cy[i], cx[i]) * 180) / Math.PI, inclinaison: incl(z, lat[i]) }; });
   const v = vueEnsemble(chemin.filter((x) => x.m <= mF), largeur, hauteur);
   // vue trop large pour tenir à l'écran (tour du monde) : on se centre sur l'arrivée, où l'on retrouve le début du chemin
   const zMin = Math.log2(hauteur / 512) + 0.25;

@@ -618,7 +618,7 @@ function ouvrirVideo(ctx) {
   const chemin = cheminMinute(ctx.voyages);
   if (!videoPossible()) { corps.innerHTML = '<p>Ce navigateur ne sait pas fabriquer de vidéo. Mets-le à jour (iPhone : iOS 16.4 ou plus récent).</p><button id="vr-ok">Fermer</button>'; corps.querySelector('#vr-ok').onclick = fermer; return; }
   if (chemin.length < 2) { corps.innerHTML = '<p>Pas encore de chemin parcouru.</p><button id="vr-ok">Fermer</button>'; corps.querySelector('#vr-ok').onclick = fermer; return; }
-  corps.innerHTML = `<p class="h" style="margin:0 0 10px;font-size:13px">Vidéo de 15 secondes à 1 minute selon la longueur du voyage : la carte en relief suit ton chemin (plus vite en avion ou en train qu’à pied), avec la date et le temps de travail qui défilent. Garde cette page ouverte pendant la fabrication (une à quelques minutes).</p>
+  corps.innerHTML = `<p class="h" style="margin:0 0 10px;font-size:13px">Vidéo de 15 secondes à 1 minute selon la longueur du voyage : la caméra suit ton personnage de près sur la carte en relief (plus vite en avion ou en train qu’à pied), avec la date et le temps de travail qui défilent. Garde cette page ouverte pendant la fabrication (une à quelques minutes).</p>
     <div class="vr-barre"><div id="vr-rempli"></div></div><p id="vr-etat" class="h" style="font-size:13px">Chargement de la carte…</p><button id="vr-stop" class="petit">Annuler</button>`;
   corps.querySelector('#vr-stop').onclick = fermer;
   const debut = Date.now();

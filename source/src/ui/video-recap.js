@@ -89,7 +89,7 @@ async function chargerImages(look) {
 
 /** Le personnage (ou son véhicule) posé sur la tête du tracé : il marche à pied, prend le train, le bateau ou l'avion. */
 function dessinerPerso(c, images, type, bouge, i, pt, gauche) {
-  let im, k = 2.6, dy = 0;
+  let im, k = 3, dy = 0;
   if (type === 'train') { im = images.train; k = 2.3; dy = bouge ? -Math.abs(Math.sin(i * 0.9)) * 1.5 : 0; }
   else if (type === 'avion') { im = images.avion; k = 2.4; dy = Math.sin(i / 9) * 4; }
   else if (type === 'bateau') { im = images.bateau; k = 2.4; dy = Math.sin(i / 7) * 3; }
