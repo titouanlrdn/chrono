@@ -2,6 +2,7 @@
 import { Muxer, ArrayBufferTarget } from 'mp4-muxer';
 import { instantAuMinute, cumulJusqua, teteAuMinute, planVideo } from '../recap.js';
 import { toursTerre } from '../voyage.js';
+import { imagesVideo } from './apparence.js';
 
 const L = 720, H = 1280, FPS = 30;
 const CDN = 'https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js';
@@ -69,16 +70,47 @@ function habillage(c, { m, date, k, type, nom, couleur, finale }) {
 
 }
 
+async function chargerImages(look) {
+  const charge = async (im) => {
+    const img = new Image();
+    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(im.svg)}`;
+    await img.decode();
+    return { ...im, img };
+  };
+  const brut = imagesVideo(look);
+  return {
+    marche: await Promise.all(brut.marche.map(charge)),
+    arret: await charge(brut.arret), train: await charge(brut.train), avion: await charge(brut.avion), bateau: await charge(brut.bateau),
+  };
+}
+
+/** Le personnage (ou son véhicule) posé sur la tête du tracé : il marche à pied, prend le train, le bateau ou l'avion. */
+function dessinerPerso(c, images, type, bouge, i, pt, gauche) {
+  let im, k = 2.6, dy = 0;
+  if (type === 'train') { im = images.train; k = 2.3; dy = bouge ? -Math.abs(Math.sin(i * 0.9)) * 1.5 : 0; }
+  else if (type === 'avion') { im = images.avion; k = 2.4; dy = Math.sin(i / 9) * 4; }
+  else if (type === 'bateau') { im = images.bateau; k = 2.4; dy = Math.sin(i / 7) * 3; }
+  else if (type === 'marche' && bouge) im = images.marche[(i >> 1) % 8];
+  else im = images.arret;
+  c.save();
+  c.translate(pt.x, pt.y + dy);
+  if (gauche) c.scale(-1, 1);
+  c.shadowColor = 'rgba(0,0,0,.35)'; c.shadowBlur = 6; c.shadowOffsetY = 3;
+  c.drawImage(im.img, -im.ax * k, -im.ay * k, im.l * k, im.h * k);
+  c.restore();
+}
+
 /**
  * Fabrique la vidéo MP4 (720×1280, 30 i/s). `progres(f)` reçoit l'avancement entre 0 et 1.
  * Renvoie un Blob, ou lève une erreur. `annule()` est consulté à chaque image.
  */
-export async function fabriquerVideo({ chemin, segments, minFin, couleur, nom, progres = () => {}, annule = () => false }) {
+export async function fabriquerVideo({ chemin, segments, minFin, couleur, nom, look = {}, progres = () => {}, annule = () => false }) {
   const essai = window.__recapEssai || {};
   const style = essai.style || STYLE;
   const maplibregl = await chargerMaplibre();
   const { config, mux } = await choisirCodec();
   if (essai.chemin) ({ chemin, segments, minFin } = essai);
+  const images = await chargerImages(look);
   const plan = planVideo(chemin, minFin, { largeur: L, hauteur: H, ...(essai.images || {}) });
   const boite = document.createElement('div');
   boite.style.cssText = `position:fixed;left:-${L + 200}px;top:0;width:${L}px;height:${H}px;pointer-events:none`;
@@ -109,8 +141,7 @@ export async function fabriquerVideo({ chemin, segments, minFin, couleur, nom, p
     map.addSource('tete', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'Point', coordinates: ll(chemin[0].p) } } });
     map.addLayer({ id: 'trace-bord', type: 'line', source: 'trace', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 10, 'line-opacity': 0.9 } });
     map.addLayer({ id: 'trace', type: 'line', source: 'trace', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': couleur, 'line-width': 6 } });
-    map.addLayer({ id: 'tete-halo', type: 'circle', source: 'tete', paint: { 'circle-radius': 20, 'circle-color': couleur, 'circle-opacity': 0.25, 'circle-pitch-alignment': 'map' } });
-    map.addLayer({ id: 'tete', type: 'circle', source: 'tete', paint: { 'circle-radius': 10, 'circle-color': couleur, 'circle-stroke-color': '#fff', 'circle-stroke-width': 4, 'circle-pitch-alignment': 'map' } });
+    map.addLayer({ id: 'tete-halo', type: 'circle', source: 'tete', paint: { 'circle-radius': 16, 'circle-color': couleur, 'circle-opacity': 0.3, 'circle-pitch-alignment': 'map' } });
 
     const sortie = document.createElement('canvas'); sortie.width = L; sortie.height = H;
     const c = sortie.getContext('2d');
@@ -119,6 +150,7 @@ export async function fabriquerVideo({ chemin, segments, minFin, couleur, nom, p
     let erreur = null;
     encodeur = new VideoEncoder({ output: (morceau, meta) => muxer.addVideoChunk(morceau, meta), error: (e) => { erreur = e; } });
     encodeur.configure(config);
+    let gauche = false;
     let nFin = 0;
     while (nFin < plan.length && plan[plan.length - 1 - nFin].m === plan.at(-1).m) nFin++;
     for (let i = 0; i < plan.length; i++) {
@@ -131,6 +163,11 @@ export async function fabriquerVideo({ chemin, segments, minFin, couleur, nom, p
       map.jumpTo({ center: ll(f.centre), zoom: f.zoom, bearing: f.cap, pitch: f.inclinaison });
       await attendre(map);
       c.drawImage(map.getCanvas(), 0, 0, L, H);
+      const pt = map.project(ll(tete.p));
+      const devant = map.project(ll(teteAuMinute(chemin, f.m + 1).p));
+      if (Math.abs(devant.x - pt.x) > 2) gauche = devant.x < pt.x;
+      const bouge = i > 0 && f.m !== plan[i - 1].m;
+      dessinerPerso(c, images, tete.type, bouge, i, pt, gauche);
       const j = i - (plan.length - nFin);
       habillage(c, { m: f.m, date: dateLongue(instantAuMinute(segments, f.m)), k: tete.k, type: tete.type, nom, couleur, finale: Math.max(0, Math.min(1, (j - nFin * 0.6) / 15)) });
       const image = new VideoFrame(sortie, { timestamp: Math.round((i * 1e6) / FPS), duration: Math.round(1e6 / FPS) });

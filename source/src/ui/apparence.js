@@ -554,3 +554,29 @@ export const habiller = (html, look) => coiffer(teinter(html, look?.couleur), lo
 /** Couleur du tracé sur la carte, assortie à la couleur du bonhomme. Par défaut : rouge (toi) ou bleu (les autres). */
 const TRACE = { peau1: '#d39a6e', peau2: '#c0844f', peau3: '#a06a3c', peau4: '#764828', peau5: '#4f2f18', rose: '#dd4f92', violet: '#8650dc', bleu: '#356fdc', turquoise: '#1798b0', vert: '#2f9e44', jaune: '#d9a400', orange: '#e2701f', gris: '#76716a', blanc: '#a8a298', or: '#c99400' };
 export const couleurTrace = (look, autre = false) => TRACE[look?.couleur] || (autre ? '#3b6fd8' : '#e0213a');
+
+/**
+ * Images fixes du personnage pour la vidéo récap (SVG autonomes, ton look et tes couleurs) :
+ * 8 positions de marche, debout, et les véhicules. Chaque image : { svg, l, h, ax, ay } (ancre = point posé sur le tracé).
+ */
+export function imagesVideo(look) {
+  const dernierSvg = (html) => { const i = html.lastIndexOf('<svg'); return html.slice(i, html.indexOf('</svg>', i) + 6); };
+  const autonome = (svg, style = '') => {
+    const s = svg.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"').replace(/aria-hidden="true"/, '');
+    const l = +(/width="([\d.]+)"/.exec(s)?.[1] || 48), h = +(/height="([\d.]+)"/.exec(s)?.[1] || 58);
+    return { svg: style ? s.replace(/(<svg[^>]*>)/, `$1<style>${style}</style>`) : s, l, h };
+  };
+  const avecAncre = (img, m) => ({ ...img, ax: (m.ancre[0] / m.taille[0]) * img.l, ay: (m.ancre[1] / m.taille[1]) * img.h });
+  const base = '.jambe,.bras,.corps-bh{transform-box:view-box}.jg{transform-origin:21px 38px}.jd{transform-origin:27px 38px}.bg{transform-origin:17px 27px}.bd{transform-origin:30.5px 27px}.corps-bh{transform-origin:24px 48px}';
+  const mMarche = marqueur(look, { mode: 'pied', bouge: true });
+  const marche = Array.from({ length: 8 }, (_, i) => {
+    const ph = (i / 8) * 2 * Math.PI, aa = 28 * Math.sin(ph), y = -0.9 - 0.9 * Math.cos(2 * ph), r = 2 * Math.sin(2 * ph);
+    return avecAncre(autonome(dernierSvg(habiller(bonhomme(look, 'marche'), look)), `${base}.jg,.bd{transform:rotate(${aa.toFixed(1)}deg)}.jd,.bg{transform:rotate(${(-aa).toFixed(1)}deg)}.corps-bh{transform:translateY(${y.toFixed(2)}px) rotate(${r.toFixed(1)}deg)}`), mMarche);
+  });
+  const vehicule = (mode) => { const m = marqueur(look, { mode, bouge: true }); return avecAncre(autonome(dernierSvg(m.html)), m); };
+  return {
+    marche,
+    arret: avecAncre(autonome(dernierSvg(habiller(bonhomme(look, 'accueil'), look)), base), mMarche),
+    train: vehicule('train'), avion: vehicule('avion'), bateau: vehicule('mer'),
+  };
+}

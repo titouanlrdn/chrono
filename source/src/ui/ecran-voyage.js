@@ -534,7 +534,7 @@ function ouvrirVideo(ctx) {
   corps.querySelector('#vr-stop').onclick = fermer;
   const debut = Date.now();
   fabriquerVideo({
-    chemin, segments: segs(ctx), minFin: minutesTotal(ctx), couleur: couleurTrace(ctx.boutique?.porte), nom: nomPerso(ctx),
+    chemin, segments: segs(ctx), minFin: minutesTotal(ctx), couleur: couleurTrace(ctx.boutique?.porte), nom: nomPerso(ctx), look: ctx.boutique?.porte || {},
     annule: () => annule,
     progres: (f) => {
       const r = corps.querySelector('#vr-rempli'), e = corps.querySelector('#vr-etat');
