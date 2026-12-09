@@ -516,3 +516,4 @@ a.bouton{display:inline-flex;align-items:center;justify-content:center;text-deco
 .son input[type=range],.sons-ligne input[type=range]{width:100%;accent-color:#e0213a}
 .sons-ligne{display:grid;gap:4px;font-size:14px;margin:8px 0}
 .sons-ligne.case{display:flex;align-items:center;gap:8px}
+.sons-groupe{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted,#777);margin:12px 0 6px}

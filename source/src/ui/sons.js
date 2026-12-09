@@ -2,13 +2,22 @@
 // bruits blanc, rose, brun, pluie, vagues, forêt, feu de cheminée. Plusieurs peuvent être mélangées.
 
 export const SONS = [
-  { id: 'blanc', nom: 'Bruit blanc', desc: 'Neutre, couvre les voix' },
-  { id: 'rose', nom: 'Bruit rose', desc: 'Plus doux que le blanc' },
-  { id: 'brun', nom: 'Bruit brun', desc: 'Grave et enveloppant' },
-  { id: 'pluie', nom: 'Pluie', desc: 'Averse régulière' },
-  { id: 'vagues', nom: 'Plage', desc: 'Vagues qui vont et viennent' },
-  { id: 'foret', nom: 'Forêt', desc: 'Vent dans les arbres, oiseaux' },
-  { id: 'feu', nom: 'Feu de cheminée', desc: 'Grondement et crépitements' },
+  { id: 'blanc', groupe: 'Bruits', nom: 'Bruit blanc', desc: 'Neutre, couvre les voix' },
+  { id: 'rose', groupe: 'Bruits', nom: 'Bruit rose', desc: 'Plus doux que le blanc' },
+  { id: 'brun', groupe: 'Bruits', nom: 'Bruit brun', desc: 'Grave et enveloppant' },
+  { id: 'pluie', groupe: 'Nature', nom: 'Pluie', desc: 'Averse régulière' },
+  { id: 'vagues', groupe: 'Nature', nom: 'Plage', desc: 'Vagues qui vont et viennent' },
+  { id: 'foret', groupe: 'Nature', nom: 'Forêt', desc: 'Vent dans les arbres, oiseaux' },
+  { id: 'feu', groupe: 'Nature', nom: 'Feu de cheminée', desc: 'Grondement et crépitements' },
+  { id: 'piano', groupe: 'Mélodies', nom: 'Piano doux', desc: 'Notes lentes, jamais deux fois pareil' },
+  { id: 'nappes', groupe: 'Mélodies', nom: 'Nappes', desc: 'Accords longs et planants' },
+  { id: 'boite', groupe: 'Mélodies', nom: 'Boîte à musique', desc: 'Petite ritournelle cristalline' },
+  { id: 'theta', groupe: 'Fréquences', nom: 'Thêta 6 Hz', desc: 'Battements binauraux, détente (casque)' },
+  { id: 'alpha', groupe: 'Fréquences', nom: 'Alpha 10 Hz', desc: 'Battements binauraux, calme concentré (casque)' },
+  { id: 'beta', groupe: 'Fréquences', nom: 'Bêta 18 Hz', desc: 'Battements binauraux, vigilance (casque)' },
+  { id: 'gamma', groupe: 'Fréquences', nom: 'Gamma 40 Hz', desc: 'Battements binauraux (casque)' },
+  { id: 'f432', groupe: 'Fréquences', nom: '432 Hz', desc: 'Son pur et doux' },
+  { id: 'f528', groupe: 'Fréquences', nom: '528 Hz', desc: 'Son pur et doux' },
 ];
 
 const CLE = 'chrono.sons';
@@ -144,6 +153,127 @@ const AMBIANCES = {
   },
 };
 
+// ——— Musique : réverbération, notes, accords ———
+let reverb = null;
+function reverberation() {
+  if (reverb) return reverb;
+  const n = A.sampleRate * 3.2, b = A.createBuffer(2, n, A.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3); }
+  reverb = A.createConvolver(); reverb.buffer = b;
+  return reverb;
+}
+const hz = (midi) => 440 * 2 ** ((midi - 69) / 12);
+/** Sortie avec un peu de réverbération. */
+function avecEcho(sortie, part = 0.45) {
+  const sec = gainDe(1 - part * 0.5), mouille = gainDe(part), entree = A.createGain();
+  entree.connect(sec); sec.connect(sortie);
+  const r = A.createConvolver(); r.buffer = reverberation().buffer;
+  entree.connect(r); r.connect(mouille); mouille.connect(sortie);
+  return entree;
+}
+function notePiano(sortie, t, midi, force = 0.12) {
+  const f = hz(midi), g = A.createGain(), pan = A.createStereoPanner ? A.createStereoPanner() : null;
+  if (pan) { pan.pan.value = Math.max(-0.6, Math.min(0.6, (midi - 66) / 20)); pan.connect(sortie); }
+  const lp = filtre('lowpass', Math.min(6000, f * 6)); lp.connect(g); g.connect(pan || sortie);
+  const d = 2.2 + (84 - midi) / 20;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(force, t + 0.006); g.gain.exponentialRampToValueAtTime(force * 0.35, t + 0.25); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  for (const [k, v, type] of [[1, 1, 'sine'], [2, 0.25, 'sine'], [3, 0.08, 'triangle']]) {
+    const o = A.createOscillator(), og = gainDe(v); o.type = type; o.frequency.value = f * k * (k > 1 ? 1.001 : 1);
+    o.connect(og); og.connect(lp); o.start(t); o.stop(t + d + 0.1);
+  }
+}
+function noteBoite(sortie, t, midi, force = 0.07) {
+  const f = hz(midi);
+  for (const [k, v] of [[1, 1], [4.2, 0.18], [2, 0.3]]) {
+    const o = A.createOscillator(), g = A.createGain(); o.type = 'sine'; o.frequency.value = f * k;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(force * v, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.6 / k ** 0.3);
+    o.connect(g); g.connect(sortie); o.start(t); o.stop(t + 1.8);
+  }
+}
+// Accords (do majeur) : I, vi, IV, V, en notes MIDI
+const ACCORDS = [[60, 64, 67, 71], [57, 60, 64, 67], [53, 57, 60, 64], [55, 59, 62, 67], [52, 55, 59, 64], [53, 57, 60, 65]];
+const PENTA = [60, 62, 64, 67, 69, 72, 74, 76, 79, 81];
+const unParmi = (l) => l[Math.floor(Math.random() * l.length)];
+
+function binaural(sortie, porteuse, battement) {
+  const out = [];
+  for (const [cote, f] of [[-1, porteuse], [1, porteuse + battement]]) {
+    const o = A.createOscillator(); o.type = 'sine'; o.frequency.value = f;
+    const g = gainDe(0.16);
+    if (A.createStereoPanner) { const p = A.createStereoPanner(); p.pan.value = cote; chaine(o, g, p, sortie); } else chaine(o, g, sortie);
+    o.start(); out.push(o);
+  }
+  return { arreter: () => out.forEach((o) => o.stop()) };
+}
+function sonPur(sortie, f) {
+  const o = A.createOscillator(); o.type = 'sine'; o.frequency.value = f;
+  const g = gainDe(0.12), trem = A.createOscillator(), tg = gainDe(0.02);
+  trem.frequency.value = 0.15; trem.connect(tg); tg.connect(g.gain);
+  chaine(o, g, sortie); o.start(); trem.start();
+  return { arreter: () => { o.stop(); trem.stop(); } };
+}
+
+Object.assign(AMBIANCES, {
+  piano: (sortie) => {
+    const e = avecEcho(sortie, 0.5);
+    let prochain = A.currentTime + 0.3, accord = 0, changement = A.currentTime;
+    return {
+      planifier: (jusqua) => {
+        while (prochain < jusqua) {
+          if (prochain >= changement) { accord = (accord + unParmi([1, 2, 3])) % 4; changement = prochain + hasard(6, 10); notePiano(e, prochain, ACCORDS[accord][0] - 12, 0.08); }
+          const tons = [...ACCORDS[accord].map((n) => n + 12), ...PENTA.slice(2, 8)];
+          notePiano(e, prochain, unParmi(tons), hasard(0.06, 0.12));
+          if (Math.random() < 0.2) notePiano(e, prochain + hasard(0.15, 0.3), unParmi(tons), 0.05);
+          prochain += unParmi([0.6, 0.9, 1.2, 1.2, 1.8, 2.4]);
+        }
+      },
+      arreter: () => {},
+    };
+  },
+  nappes: (sortie) => {
+    const e = avecEcho(sortie, 0.6);
+    const lp = filtre('lowpass', 900, 0.4); lp.connect(e);
+    const lfo = A.createOscillator(), lg = gainDe(350); lfo.frequency.value = 0.05; lfo.connect(lg); lg.connect(lp.frequency); lfo.start();
+    let prochain = A.currentTime, i = 0;
+    return {
+      planifier: (jusqua) => {
+        while (prochain < jusqua) {
+          const d = 9, accord = ACCORDS[[0, 5, 2, 3, 1, 4][i++ % 6]];
+          for (const n of accord) for (const det of [-6, 6]) {
+            const o = A.createOscillator(), g = A.createGain(); o.type = 'sawtooth'; o.frequency.value = hz(n - 12); o.detune.value = det;
+            g.gain.setValueAtTime(0, prochain); g.gain.linearRampToValueAtTime(0.018, prochain + 3); g.gain.setValueAtTime(0.018, prochain + d - 1); g.gain.linearRampToValueAtTime(0, prochain + d + 3);
+            o.connect(g); g.connect(lp); o.start(prochain); o.stop(prochain + d + 3.1);
+          }
+          prochain += d;
+        }
+      },
+      arreter: () => lfo.stop(),
+    };
+  },
+  boite: (sortie) => {
+    const e = avecEcho(sortie, 0.35);
+    const air = Array.from({ length: 8 }, () => unParmi(PENTA) + 12);
+    let prochain = A.currentTime + 0.2, pas = 0;
+    return {
+      planifier: (jusqua) => {
+        while (prochain < jusqua) {
+          if (pas % 32 === 0 && pas) air[Math.floor(Math.random() * 8)] = unParmi(PENTA) + 12; // l'air évolue doucement
+          noteBoite(e, prochain, air[pas % 8]);
+          if (pas % 4 === 0) noteBoite(e, prochain, ACCORDS[Math.floor(pas / 8) % 4][0], 0.05);
+          pas++; prochain += 0.32;
+        }
+      },
+      arreter: () => {},
+    };
+  },
+  theta: (sortie) => binaural(sortie, 180, 6),
+  alpha: (sortie) => binaural(sortie, 200, 10),
+  beta: (sortie) => binaural(sortie, 220, 18),
+  gamma: (sortie) => binaural(sortie, 250, 40),
+  f432: (sortie) => sonPur(sortie, 432),
+  f528: (sortie) => sonPur(sortie, 528),
+});
+
 function demarrerMoteur() {
   if (!A) {
     A = new (window.AudioContext || window.webkitAudioContext)();
@@ -214,14 +344,14 @@ export function ouvrirSons(surChangement = () => {}) {
     voile.innerHTML = `<div class="feuille sons-f" role="dialog" aria-modal="true" aria-label="Ambiance sonore">
       <div class="sons-tete"><h2>Ambiance sonore</h2><button class="petit" data-s="fermer">Fermer</button></div>
       <button class="sons-lire ${joue ? 'joue' : ''}" data-s="lire" ${e.actifs.length ? '' : 'disabled'}>${joue ? 'Pause' : e.actifs.length ? 'Lecture' : 'Choisis un ou plusieurs sons'}</button>
-      <div class="sons-liste">${SONS.map((s) => {
+      ${[...new Set(SONS.map((x) => x.groupe))].map((gr) => `<div class="sons-groupe">${echap(gr)}</div><div class="sons-liste">${SONS.filter((x) => x.groupe === gr).map((s) => {
         const on = e.actifs.includes(s.id);
         return `<div class="son ${on ? 'on' : ''}"><button class="son-choix" data-s="choix" data-id="${s.id}" aria-pressed="${on}"><span class="coche"></span><span><b>${echap(s.nom)}</b><span class="h">${echap(s.desc)}</span></span></button>
           ${on ? `<input type="range" min="0" max="1" step="0.01" value="${e.vol[s.id] ?? 0.6}" data-s="vol" data-id="${s.id}" aria-label="Volume ${echap(s.nom)}">` : ''}</div>`;
-      }).join('')}</div>
+      }).join('')}</div>`).join('')}
       <label class="sons-ligne">Volume général <input type="range" min="0" max="1" step="0.01" value="${e.general}" data-s="general" aria-label="Volume général"></label>
       <label class="sons-ligne case"><input type="checkbox" data-s="chrono" ${e.avecChrono ? 'checked' : ''}> Démarrer et arrêter avec le chrono (et le minuteur)</label>
-      <p class="h" style="font-size:12px;margin:6px 0 0">Plusieurs sons peuvent se mélanger. Sur iPhone, le son se coupe quand l'écran se verrouille : garde l'appli ouverte.</p>
+      <p class="h" style="font-size:12px;margin:6px 0 0">Plusieurs sons peuvent se mélanger. Les battements binauraux ne marchent qu'avec un casque ou des écouteurs ; leurs effets sur la concentration ne sont pas prouvés. Sur iPhone, le son se coupe quand l'écran se verrouille : garde l'appli ouverte.</p>
     </div>`;
   };
   voile.addEventListener('click', (ev) => {
