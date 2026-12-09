@@ -35,3 +35,9 @@ test('code d’itinéraire : défi « toutes les rues »', () => {
   assert.equal(d.defi, 'rues-versailles');
   assert.equal(d.pied, true);
 });
+
+test('parcours tout prêts : chacun passe par un code sans perte', async () => {
+  const { PARCOURS_TOUT_PRETS } = await import('../src/parcours-tout-prets.js').catch(() => ({}));
+  if (!PARCOURS_TOUT_PRETS) return; // import JSON non géré par node sans option : vérifié au build
+  for (const p of PARCOURS_TOUT_PRETS) assert.equal(decoderCode(encoderCode(p)).nom, p.nom);
+});

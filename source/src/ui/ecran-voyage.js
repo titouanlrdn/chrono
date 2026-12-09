@@ -11,6 +11,7 @@ import { marqueur, bleuir, couleurTrace } from './apparence.js';
 import { pieces } from './ecran-boutique.js';
 import { cheminMinute } from '../recap.js';
 import { decoderCode } from '../code-itineraire.js';
+import { PARCOURS_TOUT_PRETS } from '../parcours-tout-prets.js';
 import { DEFIS, telechargerRues, construireParcoursRues, ruesFaites } from '../rues.js';
 import { fabriquerVideo, videoPossible } from './video-recap.js';
 
@@ -383,6 +384,7 @@ export function rendreVoyage(zone, ctx) {
       ${V.parcours ? `<div class="parcours-v"><div><span class="h">Parcours</span><b>${esc(V.parcours.nom)}</b><span class="h">${V.parcours.defi ? `Départ : ${esc(V.liste[0]?.nom || '')}. Toutes les rues, à pied ; le circuit le plus court est calculé automatiquement.` : `${V.liste.length} points${V.parcours.pied ? ', à faire à pied' : ''}${V.parcours.boucle ? ', en boucle' : ''}`}</span></div><button class="petit" id="v-sans-parcours">Retirer</button></div>` : ''}
       ${V.liste.length ? `${V.parcours?.defi ? '<div hidden>' : V.parcours ? `<details class="points-v" ${V.pointsOuverts ? 'open' : ''}><summary>Voir les ${V.liste.length} points du parcours</summary>` : ''}<ol class="liste-v">${V.liste.map((l, i) => `<li><span class="num">${i + 1}</span><span class="lib"><b>${esc(l.nom)}</b><span class="h">${i === V.liste.length - 1 ? 'Destination' : 'Étape'}</span></span>${i ? `<button class="petit" data-monter="${i}" aria-label="Monter ${esc(l.nom)}">Monter</button>` : ''}<button class="petit" data-suppr="${i}" aria-label="Retirer ${esc(l.nom)}">Retirer</button></li>`).join('')}</ol>${V.parcours?.defi ? '</div>' : V.parcours ? '</details>' : ''}` : ''}
       <form id="v-form" class="deux"><input id="v-dest" placeholder="${V.liste.length ? 'Ajouter un lieu…' : 'Ville, adresse, lieu…'}" value="${esc(V.recherche)}" maxlength="120"><button type="submit">Chercher</button></form>
+      ${V.liste.length ? '' : `<div class="sous">Parcours tout prêts</div><div class="prets-v">${PARCOURS_TOUT_PRETS.map((p, i) => `<button class="pret-v" data-pret="${i}"><b>${esc(p.nom)}</b><span class="h">${esc(p.description)}</span></button>`).join('')}</div>`}
       <details class="code-v" ${V.codeOuvert ? 'open' : ''}><summary>J'ai un code d'itinéraire</summary>
         <p class="h" style="font-size:13px;margin:6px 0">Un parcours tout prêt (marathon, trail, tour d'une ville…) : colle le code qu'on t'a donné.</p>
         <div class="deux"><textarea id="v-code" rows="2" placeholder="CHRONO-…" spellcheck="false" autocapitalize="off"></textarea><button id="v-code-ok">Utiliser</button></div></details>
@@ -507,9 +509,13 @@ export function rendreVoyage(zone, ctx) {
     const codeD = zone.querySelector('.code-v');
     if (codeD) codeD.ontoggle = () => { V.codeOuvert = codeD.open; };
     zone.querySelector('#v-sans-parcours')?.addEventListener('click', () => { V.parcours = null; V.liste = []; listeChangee(); });
-    zone.querySelector('#v-code-ok')?.addEventListener('click', async () => {
+    zone.querySelectorAll('[data-pret]').forEach((b) => b.onclick = () => utiliserParcours(PARCOURS_TOUT_PRETS[+b.dataset.pret]));
+    zone.querySelector('#v-code-ok')?.addEventListener('click', () => {
       let p;
       try { p = decoderCode(zone.querySelector('#v-code').value); } catch (e) { V.erreur = e.message; ctx.rafraichir(); return; }
+      utiliserParcours(p);
+    });
+    async function utiliserParcours(p) {
       V.codeOuvert = false; V.options = null; V.resultats = null; V.erreur = '';
       if (p.defi) {
         const d = DEFIS[p.defi];
@@ -536,7 +542,7 @@ export function rendreVoyage(zone, ctx) {
       V.parcours = { nom: p.nom, pied: p.pied, boucle: p.boucle };
       V.liste = lieux; V.calcul = false;
       ctx.rafraichir();
-    });
+    }
     zone.querySelector('#v-calculer')?.addEventListener('click', async () => {
       if (V.parcours?.pied) return calculerParcours();
       const liste = V.liste;
