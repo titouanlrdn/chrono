@@ -9,6 +9,7 @@ export const SONS = [
   { id: 'vagues', groupe: 'Nature', nom: 'Plage', desc: 'Vagues qui vont et viennent' },
   { id: 'foret', groupe: 'Nature', nom: 'Forêt', desc: 'Vent dans les arbres, oiseaux' },
   { id: 'feu', groupe: 'Nature', nom: 'Feu de cheminée', desc: 'Grondement et crépitements' },
+  { id: 'cafe', groupe: 'Nature', nom: 'Café', desc: 'Brouhaha de voix lointaines, tasses, machine à café' },
   { id: 'piano', groupe: 'Mélodies', nom: 'Piano doux', desc: 'Notes lentes, jamais deux fois pareil' },
   { id: 'nappes', groupe: 'Mélodies', nom: 'Nappes', desc: 'Accords longs et planants' },
   { id: 'boite', groupe: 'Mélodies', nom: 'Boîte à musique', desc: 'Petite ritournelle cristalline' },
@@ -264,6 +265,58 @@ Object.assign(AMBIANCES, {
         }
       },
       arreter: () => {},
+    };
+  },
+  cafe: (sortie) => {
+    const salle = avecEcho(sortie, 0.55);
+    const fond = source('brun'); chaine(fond, filtre('bandpass', 400, 0.6), gainDe(0.35), salle);
+    // des « tables » de gens qui parlent : bruit filtré comme une voix, découpé en syllabes
+    const tables = Array.from({ length: 6 }, () => {
+      const s0 = source('rose'), bp = filtre('bandpass', hasard(450, 1300), hasard(1.2, 2.5)), lp = filtre('lowpass', 2200), g = A.createGain();
+      g.gain.value = 0;
+      const pan = A.createStereoPanner ? A.createStereoPanner() : null;
+      if (pan) pan.pan.value = hasard(-0.9, 0.9);
+      chaine(s0, bp, lp, g, ...(pan ? [pan] : []), salle);
+      return { s0, g, bp, prochain: A.currentTime + hasard(0, 3), loin: hasard(0.05, 0.16) };
+    });
+    let tasse = A.currentTime + hasard(1, 4), machine = A.currentTime + hasard(20, 50);
+    return {
+      planifier: (jusqua) => {
+        for (const t of tables) {
+          while (t.prochain < jusqua) {
+            // une phrase : des syllabes, puis un silence
+            const n = Math.floor(hasard(4, 16));
+            let x = t.prochain;
+            t.bp.frequency.setTargetAtTime(hasard(450, 1300), x, 0.3);
+            for (let k = 0; k < n; k++) {
+              const d = hasard(0.08, 0.22), v = t.loin * hasard(0.5, 1);
+              t.g.gain.setTargetAtTime(v, x, 0.02);
+              t.g.gain.setTargetAtTime(v * 0.15, x + d, 0.03);
+              x += d + hasard(0.02, 0.12);
+            }
+            t.g.gain.setTargetAtTime(0, x, 0.1);
+            t.prochain = x + hasard(0.4, 4);
+          }
+        }
+        while (tasse < jusqua) {
+          // cuillère ou tasse : sons métalliques brefs, aux partiels inharmoniques
+          const f = hasard(1800, 3500), v = hasard(0.02, 0.06);
+          for (const k of [1, 2.76, 5.4]) {
+            const o = A.createOscillator(), g = A.createGain(); o.frequency.value = f * k;
+            g.gain.setValueAtTime(0, tasse); g.gain.linearRampToValueAtTime(v / k, tasse + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, tasse + 0.35 / k);
+            o.connect(g); g.connect(salle); o.start(tasse); o.stop(tasse + 0.4);
+          }
+          if (Math.random() < 0.3) tasse += hasard(0.12, 0.3); else tasse += hasard(1.5, 7);
+        }
+        while (machine < jusqua) {
+          // percolateur : souffle de vapeur de quelques secondes
+          const s0 = A.createBufferSource(); s0.buffer = tampons.rose; const g = A.createGain(), d = hasard(2, 4);
+          g.gain.setValueAtTime(0, machine); g.gain.linearRampToValueAtTime(0.05, machine + 0.3); g.gain.setValueAtTime(0.05, machine + d); g.gain.linearRampToValueAtTime(0, machine + d + 0.6);
+          chaine(s0, filtre('highpass', 1800), g, salle); s0.start(machine, hasard(0, 3), d + 1);
+          machine += hasard(30, 80);
+        }
+      },
+      arreter: () => { fond.stop(); tables.forEach((t) => t.s0.stop()); },
     };
   },
   theta: (sortie) => binaural(sortie, 180, 6),
