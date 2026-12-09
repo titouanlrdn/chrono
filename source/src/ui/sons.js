@@ -269,33 +269,47 @@ Object.assign(AMBIANCES, {
   },
   cafe: (sortie) => {
     const salle = avecEcho(sortie, 0.55);
-    const fond = source('brun'); chaine(fond, filtre('bandpass', 400, 0.6), gainDe(0.35), salle);
-    // des « tables » de gens qui parlent : bruit filtré comme une voix, découpé en syllabes
-    const tables = Array.from({ length: 6 }, () => {
-      const s0 = source('rose'), bp = filtre('bandpass', hasard(450, 1300), hasard(1.2, 2.5)), lp = filtre('lowpass', 2200), g = A.createGain();
-      g.gain.value = 0;
+    const fond = source('brun'); chaine(fond, filtre('bandpass', 300, 0.6), gainDe(0.18), salle);
+    // des « tables » de gens qui parlent : une vraie voix synthétique (cordes vocales + résonances des voyelles),
+    // syllabe par syllabe, avec une intonation, assez loin pour qu'on ne comprenne aucun mot
+    const VOYELLES = [[730, 1090, 2440], [530, 1840, 2480], [270, 2290, 3010], [570, 840, 2410], [300, 870, 2240], [400, 2000, 2550], [500, 1500, 2500], [660, 1700, 2400]];
+    const tables = Array.from({ length: 6 }, (_, k) => {
+      const grave = k % 2 === 0, hauteur = grave ? hasard(95, 130) : hasard(180, 240);
+      const o = A.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hauteur;
+      const env = A.createGain(); env.gain.value = 0;
+      const somme = A.createGain(), lp = filtre('lowpass', hasard(1600, 2400), 0.5), sortieT = gainDe(hasard(0.5, 1.1));
+      const formants = [[0, 1, 9], [1, 0.55, 12], [2, 0.22, 14]].map(([i, v, q]) => { const f = filtre('bandpass', VOYELLES[0][i], q); chaine(env, f, gainDe(v * 3), somme); return f; });
       const pan = A.createStereoPanner ? A.createStereoPanner() : null;
-      if (pan) pan.pan.value = hasard(-0.9, 0.9);
-      chaine(s0, bp, lp, g, ...(pan ? [pan] : []), salle);
-      return { s0, g, bp, prochain: A.currentTime + hasard(0, 3), loin: hasard(0.05, 0.16) };
+      if (pan) pan.pan.value = hasard(-0.85, 0.85);
+      o.connect(env); chaine(somme, lp, sortieT, ...(pan ? [pan] : []), salle);
+      o.start();
+      return { o, env, formants, hauteur, souffle: pan || sortieT, prochain: A.currentTime + hasard(0, 4), niveau: hasard(0.05, 0.11) };
     });
+    const consonne = (dest, t, v) => {
+      const b0 = A.createBufferSource(); b0.buffer = tampons.blanc; const g = A.createGain();
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + hasard(0.03, 0.07));
+      chaine(b0, filtre('bandpass', hasard(2500, 6000), 1.5), g, dest); b0.start(t, Math.random() * 6, 0.1);
+    };
     let tasse = A.currentTime + hasard(1, 4), machine = A.currentTime + hasard(20, 50);
     return {
       planifier: (jusqua) => {
         for (const t of tables) {
           while (t.prochain < jusqua) {
-            // une phrase : des syllabes, puis un silence
-            const n = Math.floor(hasard(4, 16));
+            // une phrase : 4 à 18 syllabes, intonation qui descend (ou remonte pour une question), puis un silence
+            const n = Math.floor(hasard(4, 18)), question = Math.random() < 0.2;
             let x = t.prochain;
-            t.bp.frequency.setTargetAtTime(hasard(450, 1300), x, 0.3);
             for (let k = 0; k < n; k++) {
-              const d = hasard(0.08, 0.22), v = t.loin * hasard(0.5, 1);
-              t.g.gain.setTargetAtTime(v, x, 0.02);
-              t.g.gain.setTargetAtTime(v * 0.15, x + d, 0.03);
-              x += d + hasard(0.02, 0.12);
+              const d = hasard(0.1, 0.24), v = t.niveau * hasard(0.6, 1), voy = unParmi(VOYELLES);
+              const pente = question && k > n - 3 ? 1.25 : 1 - (k / n) * 0.18;
+              t.o.frequency.setTargetAtTime(t.hauteur * pente * hasard(0.93, 1.08), x, 0.04);
+              t.formants.forEach((f, i) => f.frequency.setTargetAtTime(voy[i] * hasard(0.95, 1.05), x, 0.03));
+              if (Math.random() < 0.55) consonne(t.souffle, x - 0.03, v * 0.25);
+              t.env.gain.setTargetAtTime(v, x, 0.025);
+              t.env.gain.setTargetAtTime(v * 0.1, x + d * 0.8, 0.03);
+              x += d + (Math.random() < 0.15 ? hasard(0.1, 0.25) : hasard(0.01, 0.05));
             }
-            t.g.gain.setTargetAtTime(0, x, 0.1);
-            t.prochain = x + hasard(0.4, 4);
+            t.env.gain.setTargetAtTime(0, x, 0.06);
+            t.prochain = x + hasard(0.3, 3.5);
           }
         }
         while (tasse < jusqua) {
@@ -316,7 +330,7 @@ Object.assign(AMBIANCES, {
           machine += hasard(30, 80);
         }
       },
-      arreter: () => { fond.stop(); tables.forEach((t) => t.s0.stop()); },
+      arreter: () => { fond.stop(); tables.forEach((t) => t.o.stop()); },
     };
   },
   theta: (sortie) => binaural(sortie, 180, 6),
