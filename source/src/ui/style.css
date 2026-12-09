@@ -499,3 +499,20 @@ a.bouton{display:inline-flex;align-items:center;justify-content:center;text-deco
 .pret-v{display:grid;gap:2px;text-align:left;padding:10px 12px;min-height:0;border-radius:12px;border:1px solid var(--line);background:var(--card);color:inherit;width:100%}
 .pret-v b{font-size:15px}
 .pret-v .h{font-size:12.5px}
+.icone.sons-actifs{color:#e0213a}
+.sons-f{max-height:88vh;overflow:auto}
+.sons-tete{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.sons-tete h2{margin:0}
+.sons-lire{width:100%;min-height:48px;font-weight:700;margin-bottom:10px}
+.sons-lire.joue{background:var(--ink);color:var(--bg)}
+.sons-liste{display:grid;gap:6px;margin-bottom:12px}
+.son{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:4px 10px 6px}
+.son.on{border-color:var(--ink)}
+.son-choix{all:unset;display:flex;gap:10px;align-items:center;width:100%;padding:6px 0;cursor:pointer}
+.son-choix>span:last-child{display:grid}
+.son-choix .h{font-size:12.5px}
+.coche{width:20px;height:20px;border-radius:6px;border:2px solid var(--line);flex:none;box-sizing:border-box}
+.son.on .coche{background:var(--ink);border-color:var(--ink);box-shadow:inset 0 0 0 3px var(--card)}
+.son input[type=range],.sons-ligne input[type=range]{width:100%;accent-color:#e0213a}
+.sons-ligne{display:grid;gap:4px;font-size:14px;margin:8px 0}
+.sons-ligne.case{display:flex;align-items:center;gap:8px}
