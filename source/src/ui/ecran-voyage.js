@@ -10,7 +10,7 @@ import { construireVoyageObligatoire, chercherLieux, lieuProche, itineraires, co
 import { marqueur, bleuir, couleurTrace } from './apparence.js';
 import { pieces } from './ecran-boutique.js';
 import { cheminMinute } from '../recap.js';
-import { decoderCode } from '../code-itineraire.js';
+import { decoderCode, formeCoeur } from '../code-itineraire.js';
 import { PARCOURS_TOUT_PRETS } from '../parcours-tout-prets.js';
 import { DEFIS, telechargerRues, construireParcoursRues, ruesFaites } from '../rues.js';
 import { fabriquerVideo, videoPossible } from './video-recap.js';
@@ -381,8 +381,8 @@ export function rendreVoyage(zone, ctx) {
       ${et.arrive ? `<div class="cf-l">${esc(nomPerso(ctx))} est arrivé</div><div class="cf-v" style="font-size:20px">${esc(t.arrivee?.nom || '')}</div>` : ''}
       ${ouvert ? `<div class="sous" ${et.arrive ? '' : 'style="margin-top:0"'}>Nouvelle destination</div>
       <p class="h" style="margin:0 0 8px;font-size:13px">${esc(nomPerso(ctx))} repart de là où il est. Tout le chemin déjà fait est gardé. Ajoute ta destination, et des étapes si tu veux : il passera par chacune, dans l'ordre de la liste.</p>
-      ${V.parcours ? `<div class="parcours-v"><div><span class="h">Parcours</span><b>${esc(V.parcours.nom)}</b><span class="h">${V.parcours.defi ? `Départ : ${esc(V.liste[0]?.nom || '')}. Toutes les rues, à pied ; le circuit le plus court est calculé automatiquement.` : `${V.liste.length} points${V.parcours.pied ? ', à faire à pied' : ''}${V.parcours.boucle ? ', en boucle' : ''}`}</span></div><button class="petit" id="v-sans-parcours">Retirer</button></div>` : ''}
-      ${V.liste.length ? `${V.parcours?.defi ? '<div hidden>' : V.parcours ? `<details class="points-v" ${V.pointsOuverts ? 'open' : ''}><summary>Voir les ${V.liste.length} points du parcours</summary>` : ''}<ol class="liste-v">${V.liste.map((l, i) => `<li><span class="num">${i + 1}</span><span class="lib"><b>${esc(l.nom)}</b><span class="h">${i === V.liste.length - 1 ? 'Destination' : 'Étape'}</span></span>${i ? `<button class="petit" data-monter="${i}" aria-label="Monter ${esc(l.nom)}">Monter</button>` : ''}<button class="petit" data-suppr="${i}" aria-label="Retirer ${esc(l.nom)}">Retirer</button></li>`).join('')}</ol>${V.parcours?.defi ? '</div>' : V.parcours ? '</details>' : ''}` : ''}
+      ${V.parcours ? `<div class="parcours-v"><div><span class="h">Parcours</span><b>${esc(V.parcours.nom)}</b><span class="h">${V.parcours.forme ? esc(V.parcours.forme) : V.parcours.defi ? `Départ : ${esc(V.liste[0]?.nom || '')}. Toutes les rues, à pied ; le circuit le plus court est calculé automatiquement.` : `${V.liste.length} points${V.parcours.pied ? ', à faire à pied' : ''}${V.parcours.boucle ? ', en boucle' : ''}`}</span></div><button class="petit" id="v-sans-parcours">Retirer</button></div>` : ''}
+      ${V.liste.length ? `${V.parcours?.defi || V.parcours?.forme ? '<div hidden>' : V.parcours ? `<details class="points-v" ${V.pointsOuverts ? 'open' : ''}><summary>Voir les ${V.liste.length} points du parcours</summary>` : ''}<ol class="liste-v">${V.liste.map((l, i) => `<li><span class="num">${i + 1}</span><span class="lib"><b>${esc(l.nom)}</b><span class="h">${i === V.liste.length - 1 ? 'Destination' : 'Étape'}</span></span>${i ? `<button class="petit" data-monter="${i}" aria-label="Monter ${esc(l.nom)}">Monter</button>` : ''}<button class="petit" data-suppr="${i}" aria-label="Retirer ${esc(l.nom)}">Retirer</button></li>`).join('')}</ol>${V.parcours?.defi || V.parcours?.forme ? '</div>' : V.parcours ? '</details>' : ''}` : ''}
       <form id="v-form" class="deux"><input id="v-dest" placeholder="${V.liste.length ? 'Ajouter un lieu…' : 'Ville, adresse, lieu…'}" value="${esc(V.recherche)}" maxlength="120"><button type="submit">Chercher</button></form>
       ${V.liste.length ? '' : `<div class="sous">Parcours tout prêts</div><div class="prets-v">${PARCOURS_TOUT_PRETS.map((p, i) => `<button class="pret-v" data-pret="${i}"><b>${esc(p.nom)}</b><span class="h">${esc(p.description)}</span></button>`).join('')}</div>`}
       <details class="code-v" ${V.codeOuvert ? 'open' : ''}><summary>J'ai un code d'itinéraire</summary>
@@ -523,6 +523,16 @@ export function rendreVoyage(zone, ctx) {
         V.parcours = { nom: d.nom, pied: true, defi: p.defi };
         V.liste = [{ nom: d.depart.nom, detail: '', pos: d.depart.pos }];
         ctx.rafraichir();
+        return;
+      }
+      if (p.forme?.type === 'coeur') {
+        V.calcul = true; V.calculTexte = `Localisation de ${p.forme.q}…`; ctx.rafraichir();
+        let centre = p.forme.pos;
+        try { const r = (await chercherLieux(p.forme.q))[0]; if (r && distanceKm(r.pos, centre) < 5) centre = r.pos; } catch { /* coordonnées du code */ }
+        const pts = formeCoeur(centre, p.forme.h || 1.2, 28);
+        V.parcours = { nom: p.nom, pied: true, boucle: true, forme: `Un cœur d'environ ${String(p.forme.h || 1.2).replace('.', ',')} km de haut autour de ${p.forme.q}, à pied par les rues.` };
+        V.liste = [...pts.map((pos, i) => ({ nom: i ? `Cœur, point ${i + 1}` : 'Haut du cœur', detail: '', pos })), { nom: 'Haut du cœur', detail: '', pos: pts[0] }];
+        V.calcul = false; ctx.rafraichir();
         return;
       }
       V.calcul = true; V.calculTexte = 'Localisation des points du parcours…'; ctx.rafraichir();

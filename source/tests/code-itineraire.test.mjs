@@ -41,3 +41,21 @@ test('parcours tout prêts : chacun passe par un code sans perte', async () => {
   if (!PARCOURS_TOUT_PRETS) return; // import JSON non géré par node sans option : vérifié au build
   for (const p of PARCOURS_TOUT_PRETS) assert.equal(decoderCode(encoderCode(p)).nom, p.nom);
 });
+
+test('code d’itinéraire : dessin en forme de cœur autour d’une adresse', async () => {
+  const { formeCoeur } = await import('../src/code-itineraire.js');
+  const { distanceKm } = await import('../src/voyage.js');
+  const c = encoderCode({ nom: 'Un cœur', forme: { type: 'coeur', q: '8 rue X, Nogent', pos: [48.8375, 2.4833], h: 1.2 } });
+  const d = decoderCode(c);
+  assert.deepEqual(d.forme, { type: 'coeur', q: '8 rue X, Nogent', pos: [48.8375, 2.4833], h: 1.2 });
+  const pts = formeCoeur([48.8375, 2.4833], 1.2, 28);
+  assert.equal(pts.length, 28);
+  const lats = pts.map((p) => p[0]);
+  const haut = distanceKm([Math.max(...lats), 2.4833], [Math.min(...lats), 2.4833]);
+  assert.ok(Math.abs(haut - 1.2) < 0.05, `hauteur ${haut}`);
+  // symétrique gauche/droite, pointe en bas, creux en haut au départ
+  const lngMoy = pts.reduce((x, p) => x + p[1], 0) / pts.length;
+  assert.ok(Math.abs(lngMoy - 2.4833) < 0.001);
+  assert.equal(pts[0][1].toFixed(6), (2.4833).toFixed(6));
+  assert.ok(pts[14][0] < pts[0][0]);
+});
