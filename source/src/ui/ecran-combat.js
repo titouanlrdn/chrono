@@ -139,15 +139,14 @@ export function contenuCombat(ctx) {
       <p class="h" style="font-size:13px">Le combat partage la carte entre tous ceux qui utilisent l'appli, selon leur temps de travail. Pour y apparaître, il faut un voyage en cours et la case « Les autres voient mon voyage » cochée dans les Réglages.</p></div>`;
   }
   const js = joueurs(ctx);
-  return `${seg(PERIODES, 'cp', ui.combatPeriode)}
+  return `<div class="combat-reglages">${seg(PERIODES, 'cp', ui.combatPeriode)}${seg(MODES, 'cm', ui.combatMode)}</div>
     <div class="carte combat">
       ${ui.combatMode === 'barre'
         ? `<div class="combat-barre">${js.map((j) => `<div class="cb-part" data-j="${esc(j.id)}" style="background:${j.couleur}"></div>`).join('')}</div>`
         : '<canvas id="cb-terr" class="combat-terr" width="100" height="100"></canvas>'}
       <div class="combat-joueurs">${js.map((j) => `<div class="cj" data-j="${esc(j.id)}"><span class="cj-pt" style="background:${j.couleur}"></span><span class="cj-nom"><b>${esc(j.nom)}</b><em class="cj-etat" style="color:${j.couleur}"></em></span><span class="cj-chiffres"><b class="cj-pct" style="color:${j.couleur}"></b><span class="cj-t"></span></span></div>`).join('')}</div>
       <p class="combat-msg" id="cb-msg"></p>
-    </div>
-    ${seg(MODES, 'cm', ui.combatMode)}`;
+    </div>`;
 }
 
 export function brancherCombat(el, ctx) {

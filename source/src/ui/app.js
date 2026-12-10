@@ -137,7 +137,7 @@ function rendre() {
   const reseau = !S.store.enLigne && S.store.enAttente ? `<p class="etat-reseau">Hors ligne · ${S.store.enAttente} modification${S.store.enAttente > 1 ? 's' : ''} en attente</p>` : '';
   document.body.classList.toggle('fond-biblio', S.onglet === 'bibliotheque');
   majCouleurBarre();
-  racine.innerHTML = `<div class="app ${large ? 'large' : ''} ${S.onglet === 'bibliotheque' ? 'page-biblio' : ''}">
+  racine.innerHTML = `<div class="app ${large ? 'large' : ''} ${S.onglet === 'bibliotheque' ? 'page-biblio' : ''} page-${S.onglet}">
       <div class="top" style="justify-content:flex-end;margin-bottom:0;gap:2px">${mascotteHtml(c)}<button class="icone ${sonsJouent() ? 'sons-actifs' : ''}" data-a="sons" aria-label="Ambiance sonore" title="Ambiance sonore">${ICONES.casque}</button><button class="icone" data-a="theme" aria-label="${sombre() ? 'Passer en mode clair' : 'Passer en mode sombre'}" title="${sombre() ? 'Mode clair' : 'Mode sombre'}">${sombre() ? ICONES.soleil : ICONES.lune}</button><button class="icone" data-a="reglages" aria-label="Réglages" title="Réglages">${ICONES.reglages}</button></div>
       ${reseau}<div id="ecran"></div></div>
     <nav class="onglets">
