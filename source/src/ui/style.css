@@ -517,3 +517,6 @@ a.bouton{display:inline-flex;align-items:center;justify-content:center;text-deco
 .sons-ligne{display:grid;gap:4px;font-size:14px;margin:8px 0}
 .sons-ligne.case{display:flex;align-items:center;gap:8px}
 .sons-groupe{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted,#777);margin:12px 0 6px}
+#ouverture .ouv-photo{display:block;width:min(72vw,320px);aspect-ratio:720/820;object-fit:cover;border-radius:22px;margin:0 auto 22px;box-shadow:0 18px 40px rgba(90,58,30,.28)}
+#ouverture .ouv-amour{font-size:clamp(32px,9vw,50px)}
+@media(prefers-reduced-motion:no-preference){#ouverture .ouv-photo{animation:ouv 1.2s ease both}}
