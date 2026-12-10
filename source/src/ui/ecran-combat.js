@@ -23,13 +23,24 @@ const duree = (min) => {
 };
 const pct = (x) => `${(x * 100).toLocaleString('fr-FR', { minimumFractionDigits: 5, maximumFractionDigits: 5 })} %`;
 
-function valeurs(ctx, adv) {
-  const auj = ctx.aujourdHui, deb = bornesPeriode('semaine', auj).debut;
+const PALETTE = ['#3b6fd8', '#2f9e44', '#f08c00', '#7048e8', '#0c8599', '#e64980', '#5c940d', '#c92a2a', '#1864ab', '#d9480f'];
+
+/** Tous les joueurs (toi d'abord), avec leurs minutes sur la période et leur part du total. */
+function joueurs(ctx) {
+  const auj = ctx.aujourdHui, deb = bornesPeriode('semaine', auj).debut, p = ctx.ui.combatPeriode || 'jour';
   const moi = statsCombat(segmentsParJour(ctx.blocs, ctx.enCours, Date.now()), auj);
-  const lui = combatAutre(adv, Date.now(), auj, deb) || { jour: 0, semaine: 0, total: 0 };
-  const p = ctx.ui.combatPeriode || 'jour';
-  const a = moi[p] || 0, b = lui[p] || 0;
-  return { a, b, part: a + b > 0 ? a / (a + b) : 0.5 };
+  const pz = ctx.programme?.pauses?.at(-1);
+  const liste = [{ id: 'moi', nom: ctx.reglages.nomPersonnage || 'Toi', min: moi[p] || 0, travaille: !!ctx.enCours || (!!ctx.programme && !(pz && pz.a == null)), couleur: couleurTrace(ctx.boutique?.porte) }];
+  const prises = new Set([liste[0].couleur]);
+  [...K.autres].sort((x, y) => String(x.user_id).localeCompare(String(y.user_id))).forEach((a, i) => {
+    let c = couleurTrace(a.look, true);
+    if (prises.has(c)) c = PALETTE.find((x) => !prises.has(x)) || PALETTE[i % PALETTE.length];
+    prises.add(c);
+    liste.push({ id: a.user_id, nom: a.nom, min: (combatAutre(a, Date.now(), auj, deb) || {})[p] || 0, travaille: !!a.travaille, couleur: c });
+  });
+  const tot = liste.reduce((x, j) => x + j.min, 0);
+  liste.forEach((j) => { j.part = tot > 0 ? j.min / tot : 1 / liste.length; });
+  return liste;
 }
 
 // Territoire : 100 × 100 cases ; chaque case a une « distance au front » (bruit doux), tu prends celles de gauche.
@@ -45,21 +56,27 @@ function ordreTerritoire() {
     const r = (a, b) => rnd[Math.min(g, a)][Math.min(g, b)];
     return (r(i, j) * (1 - u) + r(i + 1, j) * u) * (1 - v) + (r(i, j + 1) * (1 - u) + r(i + 1, j + 1) * u) * v;
   };
+  // chaque case : son angle autour du centre (un peu bruité) ; les joueurs se partagent le carré comme des parts de gâteau aux bords irréguliers
   const cles = [];
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) cles.push([x / n + (bruit(x, y) - 0.5) * 0.35 + hasard() * 0.015, y * n + x]);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const ang = (Math.atan2(y - n / 2 + 0.5, x - n / 2 + 0.5) + Math.PI * 1.5) % (2 * Math.PI) / (2 * Math.PI);
+    cles.push([ang + (bruit(x, y) - 0.5) * 0.08 + hasard() * 0.004, y * n + x]);
+  }
   cles.sort((p, q) => p[0] - q[0]);
   K.terr = Int32Array.from(cles.map((c) => c[1]));
   return K.terr;
 }
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
-function dessinerTerritoire(canvas, part, cA, cB) {
-  const N = Math.round(part * 10000);
-  if (N === K.dernierN && canvas.dataset.pret) return;
-  K.dernierN = N; canvas.dataset.pret = '1';
-  const c = canvas.getContext('2d'), img = c.createImageData(100, 100), ordre = ordreTerritoire(), A = rgb(cA), B = rgb(cB);
+function dessinerTerritoire(canvas, js) {
+  const parts = js.map((j) => Math.round(j.part * 10000)), cle = parts.join(',') + js.map((j) => j.couleur).join('');
+  if (cle === K.dernierN && canvas.dataset.pret) return;
+  K.dernierN = cle; canvas.dataset.pret = '1';
+  const c = canvas.getContext('2d'), img = c.createImageData(100, 100), ordre = ordreTerritoire(), cols = js.map((j) => rgb(j.couleur));
+  let joueur = 0, limite = parts[0];
   for (let k = 0; k < 10000; k++) {
-    const i = ordre[k] * 4, col = k < N ? A : B, f = 0.9 + (Math.abs(Math.sin(ordre[k] * 12.9898) * 43758.5453) % 1) * 0.12;
+    while (k >= limite && joueur < js.length - 1) limite += parts[++joueur];
+    const i = ordre[k] * 4, col = cols[joueur], f = 0.9 + (Math.abs(Math.sin(ordre[k] * 12.9898) * 43758.5453) % 1) * 0.12;
     img.data[i] = col[0] * f; img.data[i + 1] = col[1] * f; img.data[i + 2] = col[2] * f; img.data[i + 3] = 255;
   }
   c.putImageData(img, 0, 0);
@@ -68,24 +85,19 @@ function dessinerTerritoire(canvas, part, cA, cB) {
 export function contenuCombat(ctx) {
   charger(ctx);
   const ui = ctx.ui;
-  ui.combatPeriode ||= 'jour'; ui.combatMode ||= 'barre';
-  const adv = K.autres.find((a) => a.user_id === ui.combatAdv) || K.autres[0];
+  ui.combatPeriode ||= 'jour'; ui.combatMode ||= 'territoire';
   const seg = (liste, cle, val) => `<div class="combat-seg">${liste.map(([v, l]) => `<button data-${cle}="${v}" class="${val === v ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>`;
-  if (!adv) {
-    return `<div class="carte combat-vide"><p>${K.charge ? esc(K.erreur || 'Personne à affronter pour l’instant.') : 'Chargement…'}</p>
-      <p class="h" style="font-size:13px">Le combat compare ton temps de travail à celui d'une autre personne qui utilise l'appli. Il faut que vous ayez tous les deux un voyage en cours et la case « Les autres voient mon voyage » cochée dans les Réglages, et que l'autre ait ouvert la nouvelle version de l'appli au moins une fois.</p></div>`;
+  if (!K.autres.length) {
+    return `<div class="carte combat-vide"><p>${K.charge ? esc(K.erreur || 'Personne d’autre sur la carte pour l’instant.') : 'Chargement…'}</p>
+      <p class="h" style="font-size:13px">Le combat partage la carte entre tous ceux qui utilisent l'appli, selon leur temps de travail. Pour y apparaître, il faut un voyage en cours et la case « Les autres voient mon voyage » cochée dans les Réglages.</p></div>`;
   }
-  const cA = couleurTrace(ctx.boutique?.porte), cB0 = couleurTrace(adv.look, true), cB = cB0 === cA ? '#3b6fd8' : cB0;
-  const moi = ctx.reglages.nomPersonnage || 'Toi';
-  return `${K.autres.length > 1 ? `<select id="combat-adv" class="combat-adv">${K.autres.map((a) => `<option value="${esc(a.user_id)}" ${a === adv ? 'selected' : ''}>${esc(a.nom)}</option>`).join('')}</select>` : ''}
-    ${seg(PERIODES, 'cp', ui.combatPeriode)}
-    <div class="carte combat" style="--ca:${cA};--cb:${cB}">
-      <div class="combat-noms"><span><b>${esc(moi)}</b><em id="cb-etat-a"></em></span><span class="vs">contre</span><span><b>${esc(adv.nom)}</b><em id="cb-etat-b"></em></span></div>
+  const js = joueurs(ctx);
+  return `${seg(PERIODES, 'cp', ui.combatPeriode)}
+    <div class="carte combat">
       ${ui.combatMode === 'barre'
-        ? '<div class="combat-barre"><div class="cb-a" id="cb-a"></div><div class="cb-front" id="cb-front"></div><div class="cb-b" id="cb-b"></div></div>'
+        ? `<div class="combat-barre">${js.map((j) => `<div class="cb-part" data-j="${esc(j.id)}" style="background:${j.couleur}"></div>`).join('')}</div>`
         : '<canvas id="cb-terr" class="combat-terr" width="100" height="100"></canvas>'}
-      <div class="combat-pct"><span id="cb-pa"></span><span id="cb-pb"></span></div>
-      <div class="combat-temps"><span id="cb-ta"></span><span id="cb-tb"></span></div>
+      <div class="combat-joueurs">${js.map((j) => `<div class="cj" data-j="${esc(j.id)}"><span class="cj-pt" style="background:${j.couleur}"></span><span class="cj-nom"><b>${esc(j.nom)}</b><em class="cj-etat" style="color:${j.couleur}"></em></span><span class="cj-chiffres"><b class="cj-pct" style="color:${j.couleur}"></b><span class="cj-t"></span></span></div>`).join('')}</div>
       <p class="combat-msg" id="cb-msg"></p>
     </div>
     ${seg(MODES, 'cm', ui.combatMode)}`;
@@ -94,27 +106,34 @@ export function contenuCombat(ctx) {
 export function brancherCombat(el, ctx) {
   el.querySelectorAll('[data-cp]').forEach((b) => b.onclick = () => { ctx.ui.combatPeriode = b.dataset.cp; ctx.rafraichir(); });
   el.querySelectorAll('[data-cm]').forEach((b) => b.onclick = () => { ctx.ui.combatMode = b.dataset.cm; K.dernierN = -1; ctx.rafraichir(); });
-  const s = el.querySelector('#combat-adv');
-  if (s) s.onchange = () => { ctx.ui.combatAdv = s.value; ctx.rafraichir(); };
   majCombat(el, ctx);
 }
 
 /** Appelé plusieurs fois par seconde : les pourcentages et les temps défilent. */
 export function majCombat(el, ctx) {
-  const adv = K.autres.find((a) => a.user_id === ctx.ui.combatAdv) || K.autres[0];
   const zone = el.querySelector('.combat');
-  if (!adv || !zone) return;
+  if (!K.autres.length || !zone) return;
   charger(ctx);
-  const { a, b, part } = valeurs(ctx, adv);
-  const q = (id) => el.querySelector(id);
-  if (q('#cb-a')) { q('#cb-a').style.width = `${part * 100}%`; q('#cb-b').style.width = `${(1 - part) * 100}%`; q('#cb-front').style.left = `${part * 100}%`; }
-  const t = q('#cb-terr');
-  if (t) { const st = getComputedStyle(zone); dessinerTerritoire(t, part, st.getPropertyValue('--ca').trim(), st.getPropertyValue('--cb').trim()); }
-  q('#cb-pa').textContent = pct(part); q('#cb-pb').textContent = pct(1 - part);
-  q('#cb-ta').textContent = duree(a); q('#cb-tb').textContent = duree(b);
-  const pz = ctx.programme?.pauses?.at(-1);
-  const jeBosse = !!ctx.enCours || (!!ctx.programme && !(pz && pz.a == null));
-  q('#cb-etat-a').textContent = jeBosse ? 'attaque' : ''; q('#cb-etat-b').textContent = adv.travaille ? 'attaque' : '';
-  const ecart = Math.abs(a - b);
-  q('#cb-msg').textContent = a === b ? 'Égalité parfaite.' : `${a > b ? 'Tu mènes' : `${adv.nom} mène`} de ${ecart >= 60 ? `${Math.floor(ecart / 60)} h ${String(Math.floor(ecart % 60)).padStart(2, '0')}` : ecart >= 1 ? `${Math.floor(ecart)} min` : `${Math.floor(ecart * 60)} s`}${jeBosse && !adv.travaille ? ' · tu gagnes du terrain' : !jeBosse && adv.travaille ? ` · ${adv.nom} gagne du terrain` : jeBosse && adv.travaille ? ' · vous travaillez tous les deux' : ''}.`;
+  const js = joueurs(ctx);
+  if (zone.querySelectorAll('.cj').length !== js.length) { ctx.rafraichir(); return; }
+  for (const j of js) {
+    const sel = `[data-j="${CSS.escape(j.id)}"]`;
+    const b = zone.querySelector(`.cb-part${sel}`);
+    if (b) b.style.width = `${j.part * 100}%`;
+    const l = zone.querySelector(`.cj${sel}`);
+    if (l) { l.querySelector('.cj-pct').textContent = pct(j.part); l.querySelector('.cj-t').textContent = duree(j.min); l.querySelector('.cj-etat').textContent = j.travaille ? 'attaque' : ''; }
+  }
+  const t = zone.querySelector('#cb-terr');
+  if (t) dessinerTerritoire(t, js);
+  const tri = [...js].sort((x, y) => y.min - x.min), att = js.filter((j) => j.travaille);
+  const ecart = tri.length > 1 ? tri[0].min - tri[1].min : 0;
+  const qui = (l) => {
+    const autres = l.filter((j) => j.id !== 'moi').map((j) => j.nom), moi = l.some((j) => j.id === 'moi');
+    const noms = autres.length > 1 ? `${autres.slice(0, -1).join(', ')} et ${autres.at(-1)}` : autres[0];
+    if (moi && !autres.length) return 'tu gagnes';
+    if (moi) return `${noms} et toi gagnez`;
+    return `${noms} ${autres.length > 1 ? 'gagnent' : 'gagne'}`;
+  };
+  const fmt = (e) => (e >= 60 ? `${Math.floor(e / 60)} h ${String(Math.floor(e % 60)).padStart(2, '0')}` : e >= 1 ? `${Math.floor(e)} min` : `${Math.floor(e * 60)} s`);
+  zone.querySelector('#cb-msg').textContent = (ecart <= 0 ? 'Égalité en tête.' : `${tri[0].id === 'moi' ? 'Tu mènes' : `${tri[0].nom} mène`} avec ${fmt(ecart)} d'avance`) + (att.length ? ` · ${qui(att)} du terrain.` : '.');
 }

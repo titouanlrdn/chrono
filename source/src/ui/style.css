@@ -540,3 +540,14 @@ a.bouton{display:inline-flex;align-items:center;justify-content:center;text-deco
 .combat-pct span:first-child{color:var(--ca)}.combat-pct span:last-child{color:var(--cb)}
 .combat-temps{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums;font-size:13px;color:var(--muted,#777);margin-top:2px}
 .combat-msg{text-align:center;font-size:14px;margin:12px 0 0}
+.combat-barre .cb-part{transition:width .25s linear;box-shadow:inset -2px 0 0 rgba(255,255,255,.7)}
+.combat-barre .cb-part:last-child{box-shadow:none}
+.combat-joueurs{display:grid;gap:8px;margin-top:14px}
+.cj{display:flex;align-items:center;gap:10px}
+.cj-pt{width:14px;height:14px;border-radius:4px;flex:none}
+.cj-nom{flex:1;display:grid;min-width:0}
+.cj-nom b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cj-etat{font-style:normal;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;min-height:13px}
+.cj-chiffres{display:grid;text-align:right;font-variant-numeric:tabular-nums}
+.cj-pct{font-size:20px;font-weight:800}
+.cj-t{font-size:12px;color:var(--muted,#777)}
