@@ -23,7 +23,9 @@ const duree = (min) => {
 };
 const pct = (x) => `${(x * 100).toLocaleString('fr-FR', { minimumFractionDigits: 5, maximumFractionDigits: 5 })} %`;
 
-const contre = () => { try { return localStorage.getItem('chrono.combatContre') || 'tous'; } catch { return 'tous'; } };
+// adversaires cochés (liste d'identifiants) ; liste vide = tout le monde
+const contre = () => { try { const v = JSON.parse(localStorage.getItem('chrono.combatContre') || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
+const garderContre = (l) => { try { localStorage.setItem('chrono.combatContre', JSON.stringify(l)); } catch { /* stockage indisponible */ } };
 const PALETTE = ['#3b6fd8', '#2f9e44', '#f08c00', '#7048e8', '#0c8599', '#e64980', '#5c940d', '#c92a2a', '#1864ab', '#d9480f'];
 
 /** Tous les joueurs (toi d'abord), avec leurs minutes sur la période et leur part du total. */
@@ -33,9 +35,9 @@ function joueurs(ctx) {
   const pz = ctx.programme?.pauses?.at(-1);
   const liste = [{ id: 'moi', nom: ctx.reglages.nomPersonnage || 'Toi', min: moi[p] || 0, travaille: !!ctx.enCours || (!!ctx.programme && !(pz && pz.a == null)), couleur: couleurTrace(ctx.boutique?.porte) }];
   const prises = new Set([liste[0].couleur]);
-  const choix = contre(), seul = K.autres.find((a) => a.user_id === choix);
+  const coches = contre().filter((id) => K.autres.some((a) => a.user_id === id));
   [...K.autres].sort((x, y) => String(x.user_id).localeCompare(String(y.user_id))).forEach((a, i) => {
-    if (seul && a !== seul) return;
+    if (coches.length && !coches.includes(a.user_id)) return;
     let c = couleurTrace(a.look, true);
     if (prises.has(c)) c = PALETTE.find((x) => !prises.has(x)) || PALETTE[i % PALETTE.length];
     prises.add(c);
@@ -142,7 +144,8 @@ export function contenuCombat(ctx) {
       <p class="h" style="font-size:13px">Le combat partage la carte entre tous ceux qui utilisent l'appli, selon leur temps de travail. Pour y apparaître, il faut un voyage en cours et la case « Les autres voient mon voyage » cochée dans les Réglages.</p></div>`;
   }
   const js = joueurs(ctx), choix = contre();
-  const adversaires = `<label class="combat-contre">Contre <select id="combat-contre"><option value="tous" ${K.autres.some((a) => a.user_id === choix) ? '' : 'selected'}>Tout le monde${K.autres.length > 1 ? ` (${K.autres.length + 1} joueurs)` : ''}</option>${[...K.autres].sort((x, y) => String(x.nom).localeCompare(String(y.nom))).map((a) => `<option value="${esc(a.user_id)}" ${a.user_id === choix ? 'selected' : ''}>${esc(a.nom)} (un contre un)</option>`).join('')}</select></label>`;
+  const coches = choix.filter((id) => K.autres.some((a) => a.user_id === id));
+  const adversaires = `<div class="combat-contre"><span>Contre</span><button class="cc ${coches.length ? '' : 'on'}" data-cc="tous">Tout le monde</button>${[...K.autres].sort((x, y) => String(x.nom).localeCompare(String(y.nom))).map((a) => `<button class="cc ${coches.includes(a.user_id) ? 'on' : ''}" data-cc="${esc(a.user_id)}" aria-pressed="${coches.includes(a.user_id)}"><span class="coche-cc"></span>${esc(a.nom)}</button>`).join('')}</div>`;
   return `${adversaires}<div class="combat-reglages">${seg(PERIODES, 'cp', ui.combatPeriode)}${seg(MODES, 'cm', ui.combatMode)}</div>
     <div class="carte combat">
       ${ui.combatMode === 'barre'
@@ -154,8 +157,11 @@ export function contenuCombat(ctx) {
 }
 
 export function brancherCombat(el, ctx) {
-  const sel = el.querySelector('#combat-contre');
-  if (sel) sel.onchange = () => { try { localStorage.setItem('chrono.combatContre', sel.value); } catch { /* stockage indisponible */ } T.cle = ''; ctx.rafraichir(); };
+  el.querySelectorAll('[data-cc]').forEach((b) => b.onclick = () => {
+    const id = b.dataset.cc, l = contre().filter((x) => K.autres.some((a) => a.user_id === x));
+    garderContre(id === 'tous' ? [] : l.includes(id) ? l.filter((x) => x !== id) : [...l, id]);
+    T.cle = ''; ctx.rafraichir();
+  });
   el.querySelectorAll('[data-cp]').forEach((b) => b.onclick = () => { ctx.ui.combatPeriode = b.dataset.cp; ctx.rafraichir(); });
   el.querySelectorAll('[data-cm]').forEach((b) => b.onclick = () => { ctx.ui.combatMode = b.dataset.cm; T.cle = ''; ctx.rafraichir(); });
   majCombat(el, ctx);
