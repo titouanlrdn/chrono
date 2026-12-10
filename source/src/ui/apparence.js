@@ -138,10 +138,10 @@ function habit(look) {
   const h = a(look, 'haut');
   let haut = '';
   // forme commune : un t-shirt qui descend sous la taille et couvre le haut des jambes
-  const l = { muscle: 1.2, colosse: 2.4 }[a(look, 'physique')] || 0;
-  const forme = `M${15.4 - l} 27.4 Q24 25.4 ${32.6 + l} 27.4 L${33.6 + l} 43.2 Q24 46 ${14.4 - l} 43.2 Z`;
-  if (h === 'mariniere') haut = `<clipPath id="bh-clip-mariniere"><path d="${forme}"/></clipPath><path d="${forme}" fill="#fbfaf6"/><g clip-path="url(#bh-clip-mariniere)">${[29.8, 32.8, 35.8, 38.8, 41.8, 44.8].map((y) => `<path d="M13 ${y} H35" stroke="#1e3a7a" stroke-width="1.5"/>`).join('')}</g><path d="M15.4 27.4 Q24 25.4 32.6 27.4" stroke="#1e3a7a" stroke-width=".6" fill="none"/>`;
-  if (h === 'maillot') haut = `<path d="${forme}" fill="#2f5fbf"/><path d="M15.4 27.4 Q24 25.4 32.6 27.4" stroke="#fbfaf6" stroke-width="1"/><path d="M14.6 42.4 Q24 45.2 33.4 42.4" stroke="#fbfaf6" stroke-width=".8" fill="none"/><text x="24" y="36.6" font-size="5.4" font-weight="700" text-anchor="middle" fill="#fbfaf6" font-family="Arial">10</text><path d="M18 30 l1.6 1.2 l1.6 -1.2" stroke="#f2b705" stroke-width=".5" fill="none"/>`;
+  // le t-shirt épouse exactement le torse (un peu plus large), pour cacher tout le ventre sans faire robe
+  const forme = { colosse: 'M12.7 27 Q12.2 42.3 24 42.8 Q35.8 42.3 35.3 27 Q35.6 21.6 24 21.4 Q12.4 21.6 12.7 27 Z', muscle: 'M13.9 27 Q13.5 41.8 24 42.3 Q34.5 41.8 34.1 27 Q34.4 21.9 24 21.7 Q13.6 21.9 13.9 27 Z' }[a(look, 'physique')] || 'M15.2 27 Q14.7 41.3 24 41.8 Q33.3 41.3 32.8 27 Q33 22.2 24 22 Q15 22.2 15.2 27 Z';
+  if (h === 'mariniere') haut = `<clipPath id="bh-clip-mariniere"><path d="${forme}"/></clipPath><path d="${forme}" fill="#fbfaf6"/><g clip-path="url(#bh-clip-mariniere)">${[26.8, 29.8, 32.8, 35.8, 38.8].map((y) => `<path d="M13 ${y} H35" stroke="#1e3a7a" stroke-width="1.5"/>`).join('')}</g>`;
+  if (h === 'maillot') haut = `<path d="${forme}" fill="#2f5fbf"/><path d="M20.4 22.6 Q24 24.6 27.6 22.6" stroke="#fbfaf6" stroke-width="1" fill="none"/><text x="24" y="35.4" font-size="5" font-weight="700" text-anchor="middle" fill="#fbfaf6" font-family="Arial">10</text><path d="M18 30 l1.6 1.2 l1.6 -1.2" stroke="#f2b705" stroke-width=".5" fill="none"/>`;
   return haut + habitBas(look);
 }
 function habitBas(look) {
