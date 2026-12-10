@@ -86,25 +86,9 @@ function basculerTheme() {
 }
 
 // La mascotte arrive en marchant sur l'écran d'ouverture, avec ses cosmétiques, puis fait signe.
-// Écran d'ouverture spécial pour le compte de Joane : sa photo et un mot doux.
-const JOANE = '18654643-6037-4631-864e-dee298b7dc8b';
-function uidLocal() {
-  try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (/^sb-.*-auth-token$/.test(k)) { const j = JSON.parse(localStorage.getItem(k)); const id = j?.user?.id || j?.currentSession?.user?.id; if (id) return id; }
-    }
-  } catch { /* pas de session */ }
-  return null;
-}
-const pourJoane = () => uidLocal() === JOANE;
 function mascotte() {
   const bloc = document.querySelector('#ouverture .ouv-bloc');
   if (!bloc) return;
-  if (pourJoane()) {
-    bloc.innerHTML = '<img class="ouv-photo" src="joane.jpg" alt=""><div class="ouv-texte ouv-amour">Je t’aime Joane</div>';
-    return;
-  }
   let look = {};
   try { look = JSON.parse(localStorage.getItem('chrono.look') || '{}'); } catch {}
   let m = bloc.querySelector('.ouv-mascotte');
@@ -129,10 +113,10 @@ document.addEventListener('visibilitychange', () => {
     try { window.__nouvellePhrase?.(); } catch { /* écran personnalisé */ }
     mascotte();
     o.classList.remove('fin', 'cache');
-    setTimeout(fermerOuverture, pourJoane() ? 4500 : 2400);
+    setTimeout(fermerOuverture, 2400);
   }
 });
-setTimeout(fermerOuverture, pourJoane() ? 4500 : 2600);
+setTimeout(fermerOuverture, 2600);
 
 function mascotteHtml(c) {
   if (S.onglet === 'voyage' || S.onglet === 'boutique') return '';
