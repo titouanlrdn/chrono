@@ -137,8 +137,11 @@ function cou(id) {
 function habit(look) {
   const h = a(look, 'haut');
   let haut = '';
-  if (h === 'mariniere') haut = `<path d="M15.6 28 Q24 25.6 32.4 28 L32.4 30.4 Q24 28 15.6 30.4 Z" fill="#fbfaf6" opacity=".95"/>${[[29.6, 15.4, 32.6], [32.6, 15.4, 32.6], [35.6, 15.8, 32.2], [38.6, 16.8, 31.2]].map(([y, x1, x2]) => `<path d="M${x1} ${y} H${x2}" stroke="#1e3a7a" stroke-width="1.5"/><path d="M${x1} ${y + 1.5} H${x2}" stroke="#fbfaf6" stroke-width="1.5"/>`).join('')}`;
-  if (h === 'maillot') haut = `<path d="M15.6 27.6 Q24 25.6 32.4 27.6 L32.6 37 Q24 39.4 15.4 37 Z" fill="#2f5fbf"/><path d="M15.6 27.6 Q24 25.6 32.4 27.6" stroke="#fbfaf6" stroke-width="1"/><text x="24" y="34.6" font-size="5" font-weight="700" text-anchor="middle" fill="#fbfaf6" font-family="Arial">10</text><path d="M18 30 l1.6 1.2 l1.6 -1.2" stroke="#f2b705" stroke-width=".5" fill="none"/>`;
+  // forme commune : un t-shirt qui descend sous la taille et couvre le haut des jambes
+  const l = { muscle: 1.2, colosse: 2.4 }[a(look, 'physique')] || 0;
+  const forme = `M${15.4 - l} 27.4 Q24 25.4 ${32.6 + l} 27.4 L${33.6 + l} 43.2 Q24 46 ${14.4 - l} 43.2 Z`;
+  if (h === 'mariniere') haut = `<clipPath id="bh-clip-mariniere"><path d="${forme}"/></clipPath><path d="${forme}" fill="#fbfaf6"/><g clip-path="url(#bh-clip-mariniere)">${[29.8, 32.8, 35.8, 38.8, 41.8, 44.8].map((y) => `<path d="M13 ${y} H35" stroke="#1e3a7a" stroke-width="1.5"/>`).join('')}</g><path d="M15.4 27.4 Q24 25.4 32.6 27.4" stroke="#1e3a7a" stroke-width=".6" fill="none"/>`;
+  if (h === 'maillot') haut = `<path d="${forme}" fill="#2f5fbf"/><path d="M15.4 27.4 Q24 25.4 32.6 27.4" stroke="#fbfaf6" stroke-width="1"/><path d="M14.6 42.4 Q24 45.2 33.4 42.4" stroke="#fbfaf6" stroke-width=".8" fill="none"/><text x="24" y="36.6" font-size="5.4" font-weight="700" text-anchor="middle" fill="#fbfaf6" font-family="Arial">10</text><path d="M18 30 l1.6 1.2 l1.6 -1.2" stroke="#f2b705" stroke-width=".5" fill="none"/>`;
   return haut + habitBas(look);
 }
 function habitBas(look) {
