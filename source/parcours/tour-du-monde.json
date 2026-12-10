@@ -1,0 +1,14 @@
+{ "nom": "Le tour du monde", "boucle": true, "lieux": [
+  { "nom": "Paris", "pos": [48.8566, 2.3522] },
+  { "nom": "Istanbul", "pos": [41.0082, 28.9784] },
+  { "nom": "Dubaï", "pos": [25.2048, 55.2708] },
+  { "nom": "New Delhi", "pos": [28.6139, 77.209] },
+  { "nom": "Bangkok", "pos": [13.7563, 100.5018] },
+  { "nom": "Hong Kong", "pos": [22.3193, 114.1694] },
+  { "nom": "Tokyo", "pos": [35.6762, 139.6503] },
+  { "nom": "Honolulu", "pos": [21.3069, -157.8583] },
+  { "nom": "San Francisco", "pos": [37.7749, -122.4194] },
+  { "nom": "Chicago", "pos": [41.8781, -87.6298] },
+  { "nom": "New York", "pos": [40.7128, -74.006] },
+  { "nom": "Lisbonne", "pos": [38.7223, -9.1393] }
+] }

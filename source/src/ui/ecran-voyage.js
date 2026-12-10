@@ -374,7 +374,7 @@ export function rendreVoyage(zone, ctx) {
   const passes = (voyages.trajets || []).slice(0, -1);
   const ouvert = et.arrive || V.formOuvert;
   const optionsHtml = V.options ? (V.options.length ? V.options.map((o, i) => `<div class="option-v" data-i="${i}">
-        <div><b>${{ rapide: 'Le plus rapide (combiné)', pied: 'Itinéraire à pied', avion: 'Itinéraire en avion', train: 'Itinéraire en train', bateau: 'Itinéraire avec bateau' }[o.type]}</b><span class="h">${esc(o.resume)}</span>
+        <div><b>${{ rapide: 'Le plus rapide (combiné)', pied: 'Itinéraire à pied', avion: 'Itinéraire en avion', train: 'Itinéraire en train', bateau: 'Itinéraire avec bateau', sansAvion: 'Sans avion (terre et mer)' }[o.type]}</b><span class="h">${esc(o.resume)}</span>
         <span class="h">${km(o.etapes.reduce((x, e) => x + e.km, 0))} · <b>${formatDuree(o.heures * 60)} de travail</b></span></div>
         <button data-choix="${i}" class="${i === 0 ? 'actif' : ''}">Choisir</button></div>`).join('') : '<p class="h">Aucun itinéraire trouvé vers ce lieu.</p>') : '';
   const suite = `<div class="cf ${et.arrive ? 'arrive-v' : ''} dest-v">
@@ -564,13 +564,20 @@ export function rendreVoyage(zone, ctx) {
       let de = ici, deNom = depNom, opts = [];
       try {
         for (let i = 0; i < liste.length; i++) {
+          if (i === 0 && liste.length > 1 && distanceKm(de, liste[0].pos) < 0.3) { parTroncon.push(null); de = liste[0].pos; deNom = liste[0].nom; continue; }
           if (liste.length > 1) { V.calculTexte = `Calcul de l'itinéraire : tronçon ${i + 1} sur ${liste.length} (vers ${liste[i].nom})…`; const m = document.querySelector('#v-msg'); if (m) m.textContent = V.calculTexte; }
-          const o = await itineraires(de, liste[i], { depNom: deNom });
+          let o = await itineraires(de, liste[i], { depNom: deNom });
+          if (!o.length && distanceKm(de, liste[i].pos) < 300) {
+            // pas d'itinéraire trouvé sur une courte distance : à pied, au plus direct
+            const r = await marcheParcours(de, liste[i].pos);
+            const e = etapeMarche(deNom, liste[i].nom, r.points);
+            o = [{ type: 'pied', etapes: [e], heures: e.dureeMin / 60, approx: r.approx, resume: 'À pied' }];
+          }
           if (!o.length) { V.erreur = `Aucun itinéraire trouvé vers ${liste[i].nom}.`; break; }
           parTroncon.push(o);
           de = liste[i].pos; deNom = liste[i].nom;
         }
-        if (parTroncon.length === liste.length) opts = combinerItineraires(parTroncon, liste.map((l) => l.nom));
+        if (parTroncon.length === liste.length) { const garde = parTroncon.map((o, i) => [o, liste[i].nom]).filter(([o]) => o); opts = combinerItineraires(garde.map(([o]) => o), garde.map(([, n]) => n)); }
       } catch { V.erreur = 'Calcul impossible pour l\'instant. Vérifie ta connexion.'; }
       if (V.liste !== liste) return;
       V.calcul = false; V.options = V.erreur ? null : opts; V.depNom = depNom;

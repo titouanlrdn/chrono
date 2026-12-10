@@ -163,3 +163,17 @@ test('avecParcours : chaque façon d’aller au départ, suivie du parcours à p
   assert.equal(sur.length, 1);
   assert.equal(sur[0].type, 'pied');
 });
+
+test('combinerItineraires : option « sans avion » (terre et mer) quand chaque tronçon en a une', async () => {
+  const { combinerItineraires } = await import('../src/routage.js');
+  const e = (type, n) => ({ type, de: n, a: n, km: 10, dureeMin: 60 });
+  const t1 = [{ type: 'rapide', etapes: [e('avion', 'a')], heures: 2, resume: 'Avion' }, { type: 'train', etapes: [e('train', 'b')], heures: 5, resume: 'Train' }];
+  const t2 = [{ type: 'avion', etapes: [e('avion', 'c')], heures: 9, resume: 'Avion' }, { type: 'bateau', etapes: [e('marche', 'd'), e('bateau', 'd2')], heures: 200, resume: 'Bateau' }];
+  const r = combinerItineraires([t1, t2], ['X', 'Y']);
+  const sa = r.find((o) => o.type === 'sansAvion');
+  assert.ok(sa);
+  assert.equal(sa.heures, 205);
+  assert.ok(sa.etapes.every((x) => x.type !== 'avion'));
+  // un tronçon sans solution terrestre ni maritime : pas d'option sans avion
+  assert.ok(!combinerItineraires([t1, [t2[0]]], ['X', 'Y']).some((o) => o.type === 'sansAvion'));
+});

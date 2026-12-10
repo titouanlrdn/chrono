@@ -240,6 +240,14 @@ export async function routeVoie(a, b, f = fetch) {
  * Trajet avec étapes : `parTroncon[i]` = les itinéraires proposés pour le tronçon i (vers `noms[i]`).
  * Renvoie le plus rapide (le meilleur de chaque tronçon), puis un itinéraire par mode présent sur tous les tronçons.
  */
+function resumeLong(etapes, noms) {
+  const km = {};
+  for (const e of etapes) { const t = e.type === 'sejour' ? null : e.type; if (t) km[t] = (km[t] || 0) + e.km; }
+  const lib = { marche: 'à pied', train: 'en train', bateau: 'en bateau', avion: 'en avion' };
+  const parts = Object.entries(km).filter(([, k]) => k >= 1).sort((x, y) => y[1] - x[1]).map(([t, k]) => `${Math.round(k).toLocaleString('fr-FR')} km ${lib[t] || t}`);
+  return `Par ${noms.slice(0, -1).join(', ')} · ${parts.join(', ')}`;
+}
+
 export function combinerItineraires(parTroncon, noms) {
   if (parTroncon.length === 1) return parTroncon[0];
   if (parTroncon.some((o) => !o.length)) return [];
@@ -248,13 +256,16 @@ export function combinerItineraires(parTroncon, noms) {
     etapes: choix.flatMap((o) => o.etapes),
     heures: choix.reduce((x, o) => x + o.heures, 0),
     approx: choix.some((o) => o.approx),
-    resume: choix.map((o, i) => `${i ? 'Puis vers' : 'Vers'} ${noms[i]} : ${o.resume.replace(/^./, (c) => c.toLowerCase())}`).join(' · '),
+    resume: choix.length > 4 ? resumeLong(choix.flatMap((o) => o.etapes), noms) : choix.map((o, i) => `${i ? 'Puis vers' : 'Vers'} ${noms[i]} : ${o.resume.replace(/^./, (c) => c.toLowerCase())}`).join(' · '),
   });
   const opts = [assembler('rapide', parTroncon.map((os) => os.reduce((m, o) => (o.heures < m.heures ? o : m))))];
   for (const type of ['pied', 'train', 'avion', 'bateau']) {
     const choix = parTroncon.map((os) => os.find((o) => o.type === type));
     if (choix.every(Boolean)) opts.push(assembler(type, choix));
   }
+  // terre et mer : sur chaque tronçon, le plus rapide sans prendre l'avion
+  const sansAvion = parTroncon.map((os) => os.filter((o) => o.etapes.every((e) => e.type !== 'avion')).sort((x, y) => x.heures - y.heures)[0]);
+  if (sansAvion.every(Boolean) && !opts.some((o) => o.etapes.every((e) => e.type !== 'avion') && Math.abs(o.heures - sansAvion.reduce((x, c) => x + c.heures, 0)) < 1e-9)) opts.push(assembler('sansAvion', sansAvion));
   return opts;
 }
 
