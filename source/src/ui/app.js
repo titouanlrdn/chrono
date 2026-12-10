@@ -104,6 +104,8 @@ function fermerOuverture() {
   o.classList.add('fin');
   setTimeout(() => o.classList.add('cache'), 600);
 }
+// le temps de lire la citation : plus elle est longue, plus l'écran reste
+const dureeOuverture = (base) => Math.min(6500, base + Math.max(0, ((document.getElementById('ouv-phrase')?.textContent || '').length - 70) * 30));
 const DEBUT = Date.now();
 let cacheDepuis = null;
 document.addEventListener('visibilitychange', () => {
@@ -113,10 +115,10 @@ document.addEventListener('visibilitychange', () => {
     try { window.__nouvellePhrase?.(); } catch { /* écran personnalisé */ }
     mascotte();
     o.classList.remove('fin', 'cache');
-    setTimeout(fermerOuverture, 2400);
+    setTimeout(fermerOuverture, dureeOuverture(2400));
   }
 });
-setTimeout(fermerOuverture, 2600);
+setTimeout(fermerOuverture, dureeOuverture(2600));
 
 function mascotteHtml(c) {
   if (S.onglet === 'voyage' || S.onglet === 'boutique') return '';
