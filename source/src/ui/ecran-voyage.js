@@ -267,12 +267,13 @@ function chargerAutres(ctx) {
         else { const i = V.autres.findIndex((a) => a.user_id === id); const fus = i >= 0 ? { ...V.autres[i], ...n } : n; if (i >= 0) V.autres[i] = fus; else V.autres.push(fus); }
         dessinerAutres();
         const z = document.querySelector('#v-autres'); if (z) z.innerHTML = listeAutres();
+        majPastilles();
       });
     } catch { /* pas de direct : on relit toutes les minutes */ }
   }
   if (Date.now() - V.autresT < 60e3) return;
   V.autresT = Date.now();
-  ctx.partage.lire().then((l) => { V.autres = l; dessinerAutres(); const z = document.querySelector('#v-autres'); if (z) z.innerHTML = listeAutres(); }).catch(() => {});
+  ctx.partage.lire().then((l) => { V.autres = l; dessinerAutres(); const z = document.querySelector('#v-autres'); if (z) z.innerHTML = listeAutres(); majPastilles(); }).catch(() => {});
 }
 
 /** Icône d'un autre voyageur selon son moyen de transport, animée s'il travaille. */
@@ -286,6 +287,18 @@ function iconeAutre(a, et) {
   return L.divIcon({ className: `perso autre ${m.cls} ${avance ? 'avance' : ''} ${a.gauche ? 'gauche' : ''}`, html: bleuir(m.html), iconSize: m.taille, iconAnchor: m.ancre });
 }
 
+// voyageurs cochés pour la carte ; liste vide = tout le monde
+const voirAutres = () => { try { const v = JSON.parse(localStorage.getItem('chrono.voirAutres') || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
+const visibles = () => { const v = voirAutres().filter((id) => V.autres.some((a) => a.user_id === id)); return v.length ? V.autres.filter((a) => v.includes(a.user_id)) : V.autres; };
+function pastillesAutres() {
+  if (!V.autres.length) return '';
+  const v = voirAutres().filter((id) => V.autres.some((a) => a.user_id === id));
+  return `<span>Voir</span><button class="cc ${v.length ? '' : 'on'}" data-va="tous">Tout le monde</button>${[...V.autres].sort((x, y) => String(x.nom).localeCompare(String(y.nom))).map((a) => `<button class="cc ${v.includes(a.user_id) ? 'on' : ''}" data-va="${esc(a.user_id)}" aria-pressed="${v.includes(a.user_id)}"><span class="coche-cc"></span>${esc(a.nom)}</button>`).join('')}`;
+}
+function majPastilles() {
+  const pv = document.querySelector('#v-voir'), html = pastillesAutres();
+  if (pv && pv.dataset.n !== String(V.autres.length)) { pv.dataset.n = V.autres.length; pv.innerHTML = html; V.rebrancher?.(); }
+}
 const cheminsAutres = () => { try { return localStorage.getItem('chrono.cheminsAutres') !== 'non'; } catch { return true; } };
 
 function dessinerAutres() {
@@ -298,11 +311,12 @@ function dessinerAutres() {
   // le décalage se calcule mal sur des points plus proches qu'un pixel : on simplifie selon le zoom
   const tolKm = (156.543 * Math.cos((V.carte.getCenter().lat * Math.PI) / 180) / 2 ** V.carte.getZoom()) * 3;
   const net = (poly) => simplifier(decoder(poly), tolKm);
-  const traits = !cheminsAutres() ? [] : V.autres.flatMap((a) => { const c = couleurTrace(a.look, true), offset = voie(a); return [
+  for (const a of V.autres) a.marqueur = null;
+  const traits = !cheminsAutres() ? [] : visibles().flatMap((a) => { const c = couleurTrace(a.look, true), offset = voie(a); return [
     ...(a.chemin?.fait || []).flatMap((f) => morceauxCarte(net(f))).map((f) => L.polyline(f, { color: c, weight: 3.4, opacity: 0.85, interactive: false, offset })),
     ...(a.chemin?.reste ? morceauxCarte(net(a.chemin.reste)).map((r) => L.polyline(r, { color: c, weight: 2.5, opacity: 0.6, dashArray: '5 7', interactive: false, offset })) : []),
   ]; });
-  const marqueurs = V.autres.filter((a) => Array.isArray(a.pos)).map((a) => {
+  const marqueurs = visibles().filter((a) => Array.isArray(a.pos)).map((a) => {
     const et = etatAutre(a, now);
     a._cle = null;
     a.marqueur = L.marker(posCarte(et?.pos || a.pos), { icon: iconeAutre(a, et), zIndexOffset: 500, keyboard: false })
@@ -427,6 +441,7 @@ export function rendreVoyage(zone, ctx) {
       <div class="ligne-v"><span>À pied <b id="v-tot-pied">${ch['#v-tot-pied']}</b></span><span>En train <b id="v-tot-train">${ch['#v-tot-train']}</b></span><span>En bateau <b id="v-tot-mer">${ch['#v-tot-mer']}</b></span><span>En avion <b id="v-tot-air">${ch['#v-tot-air']}</b></span></div>
       <button class="petit" id="v-video" style="margin-top:10px">Vidéo récap du voyage</button></div>
     <div class="carte-col"><div class="outils-v"><button id="v-suivre" class="${V.suivre ? 'actif' : ''}">Suivre ${esc(nomPerso(ctx))}</button><button id="v-tout">Tout le trajet</button>${ctx.partage || window.__autresEssai ? `<button id="v-chemins" class="${cheminsAutres() ? 'actif' : ''}" aria-pressed="${cheminsAutres()}">Chemins des autres</button>` : ''}</div>
+    <div class="combat-contre voir-autres" id="v-voir">${pastillesAutres()}</div>
     <div id="v-place"></div>
     <div class="legende-v">${(() => { const c = couleurTrace(ctx.boutique?.porte); return `<span><svg width="26" height="10"><path d="M1 5 H25" stroke="${c}" stroke-width="3.4"/></svg>À pied</span><span><svg width="26" height="10"><path d="M1 5 H25" stroke="${c}" stroke-width="7" stroke-dasharray="1.6 4.4"/><path d="M1 5 H25" stroke="${c}" stroke-width="1.8"/></svg>Train</span><span><svg width="26" height="10"><path d="M1 5 Q4 1 7 5 T13 5 T19 5 T25 5" stroke="${c}" stroke-width="2.2" fill="none"/></svg>Bateau</span><span><svg width="26" height="10"><path d="M2 5 H25" stroke="${c}" stroke-width="3.4" stroke-dasharray="0.1 6.5" stroke-linecap="round"/></svg>Avion</span><span><svg width="26" height="10"><path d="M1 5 H25" stroke="#ffd43b" stroke-width="8" opacity=".7"/></svg>Dernières 24 h</span>`; })()}</div></div>
     ${suite}
@@ -607,6 +622,14 @@ export function rendreVoyage(zone, ctx) {
     });
   }
   zone.querySelector('#v-video')?.addEventListener('click', () => ouvrirVideo(ctx));
+  const brancherVoir = () => zone.querySelectorAll('[data-va]').forEach((b) => b.onclick = () => {
+    const id = b.dataset.va, l = voirAutres().filter((x) => V.autres.some((a) => a.user_id === x));
+    try { localStorage.setItem('chrono.voirAutres', JSON.stringify(id === 'tous' ? [] : l.includes(id) ? l.filter((x) => x !== id) : [...l, id])); } catch { /* stockage indisponible */ }
+    const z = zone.querySelector('#v-voir'); if (z) { z.innerHTML = pastillesAutres(); brancherVoir(); }
+    dessinerAutres();
+  });
+  brancherVoir();
+  V.rebrancher = brancherVoir;
   zone.querySelector('#v-chemins')?.addEventListener('click', (ev) => {
     const on = !cheminsAutres();
     try { localStorage.setItem('chrono.cheminsAutres', on ? 'oui' : 'non'); } catch { /* stockage indisponible */ }
