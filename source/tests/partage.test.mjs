@@ -73,3 +73,18 @@ test('ligne publiée : travaille, minutes totales et trajet actif inclus quand f
   assert.deepEqual(l.trajet_actif, { id: 'x' });
   assert.equal('trajet_actif' in ligneVoyageur({ nom: 'G', pos: [1, 2] }), false, 'pas renvoyé s\'il ne change pas');
 });
+
+test('combatAutre : chiffres de l’autre, prolongés tant qu’il travaille', async () => {
+  const { combatAutre } = await import('../src/partage.js');
+  const maj = Date.parse('2026-12-10T15:00:00Z');
+  const a = { travaille: true, maj: new Date(maj).toISOString(), stats: { jour: 60, semaine: 300, total: 3000, j: '2026-12-10', s: '2026-12-07' } };
+  const r = combatAutre(a, maj + 30 * 60e3, '2026-12-10', '2026-12-07');
+  assert.deepEqual([r.jour, r.semaine, r.total].map((x) => Math.round(x)), [90, 330, 3030]);
+  const repos = combatAutre({ ...a, travaille: false }, maj + 30 * 60e3, '2026-12-10', '2026-12-07');
+  assert.equal(repos.jour, 60);
+  // le lendemain : sa journée repart de zéro
+  const demain = combatAutre({ ...a, travaille: false }, maj + 86400e3, '2026-12-11', '2026-12-07');
+  assert.equal(demain.jour, 0);
+  assert.equal(demain.semaine, 300);
+  assert.equal(combatAutre({}, maj, '2026-12-10', '2026-12-07'), null);
+});

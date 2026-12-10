@@ -184,3 +184,13 @@ test('période jour : bornes, veille, et une barre par heure de 4 h à 4 h', () 
 test('période jour : changement d\'heure (25 h)', () => {
   assert.equal(statsPeriode([], 'jour', '2026-10-24', '2026-10-30').histogramme.length, 25);
 });
+
+test('statsCombat : minutes du jour, de la semaine et au total', async () => {
+  const { statsCombat } = await import('../src/stats.js');
+  const seg = (jour, m) => ({ jour, debut: 0, fin: m * 60e3, matiereId: 'x' });
+  const r = statsCombat([seg('2026-12-10', 30), seg('2026-12-08', 60), seg('2026-12-01', 120)], '2026-12-10');
+  assert.equal(r.jour, 30);
+  assert.equal(r.semaine, 90);
+  assert.equal(r.total, 210);
+  assert.equal(r.j, '2026-12-10');
+});

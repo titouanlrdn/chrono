@@ -3,8 +3,9 @@ const r = (x, n) => Math.round(x * 10 ** n) / 10 ** n;
 
 import { etatTrajet, decoder, encoder, simplifier } from './voyage.js';
 
-export function ligneVoyageur({ nom, trajet, pos, pct, km24, etape, chemin, travaille, minTotal, trajetActif, look }) {
+export function ligneVoyageur({ nom, trajet, pos, pct, km24, etape, chemin, travaille, minTotal, trajetActif, look, stats }) {
   return {
+    ...(stats ? { stats: { jour: r(stats.jour, 3), semaine: r(stats.semaine, 3), total: r(stats.total, 3), j: stats.j, s: stats.s } } : {}),
     ...(look ? { look } : {}),
     ...(chemin ? { chemin } : {}), ...(trajetActif ? { trajet_actif: trajetActif } : {}),
     ...(travaille !== undefined ? { travaille: !!travaille } : {}), ...(minTotal !== undefined ? { min_total: minTotal } : {}), nom: String(nom || 'Voyageur').slice(0, 30), trajet: trajet || null, pos: [r(pos[0], 4), r(pos[1], 4)], pct: r(pct || 0, 2), km_24h: r(km24 || 0, 1), etape: etape || null };
@@ -18,7 +19,7 @@ export function creerPartage(client, uid) {
     },
     async lire() {
       const depuis = new Date(Date.now() - 60 * 86400e3).toISOString();
-      const { data, error } = await client.from('voyageurs').select('user_id, nom, trajet, pos, pct, km_24h, etape, maj, chemin, travaille, min_total, trajet_actif, look').neq('user_id', uid).gt('maj', depuis).limit(300);
+      const { data, error } = await client.from('voyageurs').select('user_id, nom, trajet, pos, pct, km_24h, etape, maj, chemin, travaille, min_total, trajet_actif, look, stats').neq('user_id', uid).gt('maj', depuis).limit(300);
       if (error) throw error;
       return data || [];
     },
@@ -47,4 +48,22 @@ export function etatAutre(a, maintenant = Date.now()) {
   if (!a?.trajet_actif?.etapes?.length || a.min_total == null) return null;
   const ecoule = a.travaille ? Math.min(12 * 60, Math.max(0, (maintenant - Date.parse(a.maj)) / 60e3)) : 0;
   return etatTrajet(a.trajet_actif, a.min_total + ecoule);
+}
+
+/**
+ * Chiffres de l'autre pour le combat, au moment `maintenant` : ceux qu'il a publiés,
+ * prolongés tant qu'il travaille (12 h au plus). Sa journée ou sa semaine repartent de zéro si elles ont changé.
+ */
+export function combatAutre(a, maintenant, aujourdHui, debutSemaine) {
+  const s = a?.stats;
+  if (!s) return null;
+  const minuit = Date.parse(`${aujourdHui}T00:00:00`);
+  const t0 = Date.parse(a.maj);
+  const ecoule = (depuis) => (a.travaille ? Math.min(12 * 60, Math.max(0, (maintenant - Math.max(t0, depuis)) / 60e3)) : 0);
+  const debutSem = Date.parse(`${debutSemaine}T00:00:00`);
+  return {
+    jour: (s.j === aujourdHui ? s.jour : 0) + ecoule(s.j === aujourdHui ? t0 : minuit),
+    semaine: (s.s === debutSemaine ? s.semaine : 0) + ecoule(s.s === debutSemaine ? t0 : debutSem),
+    total: s.total + ecoule(t0),
+  };
 }

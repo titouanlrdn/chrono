@@ -6,6 +6,7 @@ import { jourMetier, ajouterJours, formatDuree } from '../temps.js';
 import { lancer, pause, changerMatiere, besoinGardeFou, corrigerArret } from '../chrono.js';
 import { REGLAGES_DEFAUT, esc } from '../defauts.js';
 import { rendreChrono, majChrono } from './ecran-chrono.js';
+import { majCombat } from './ecran-combat.js';
 import { ouvrirSons, sonsJouent, suivreTravail, reglerSons, preparerAudio } from './sons.js';
 reglerSons((e) => { e.joue = false; });
 import { rendreStats } from './ecran-stats.js';
@@ -208,7 +209,7 @@ async function synchroPartage() {
     } else {
       const infos = infosPartage(ctx());
       if (infos) {
-        const cle = JSON.stringify([infos.nom, infos.trajet, infos.pos.map((x) => x.toFixed(3)), Math.round(infos.km24), infos.chemin?.reste?.length, infos.travaille, infos.look]);
+        const cle = JSON.stringify([infos.nom, infos.trajet, infos.pos.map((x) => x.toFixed(3)), Math.round(infos.km24), infos.chemin?.reste?.length, infos.travaille, infos.look, Math.floor((infos.stats?.total || 0) / 10), infos.stats?.j]);
         const force = Date.now() - dernierPartage.t > 30 * 60e3;
         if (cle !== dernierPartage.cle || force) {
           // le trajet complet n'est renvoyé que s'il a changé (ou toutes les 30 min)
@@ -225,8 +226,9 @@ async function synchroPartage() {
 }
 let dernierEnvoi = 0;
 
-let dernierTours = 0, dernierSons = 0;
+let dernierTours = 0, dernierSons = 0, dernierCombat = 0;
 function tic(t) {
+  if (t - dernierCombat > 90 && S.recu && S.onglet === 'stats' && S.ui.vueStats === 'combat') { dernierCombat = t; const z = racine.querySelector('#ecran'); if (z) majCombat(z, ctx()); }
   if (t - dernierSons > 1000 && S.recu) { dernierSons = t; const e = S.donnees.etat, pz = e.programme?.pauses?.at(-1); if (suivreTravail(!!e.enCours || (!!e.programme && !(pz && pz.a == null)))) rendre(); }
   if (t - dernierTours > 40 && S.recu && S.onglet === 'voyage' && (S.donnees.etat.enCours || S.donnees.etat.programme)) { dernierTours = t; const z = racine.querySelector('#ecran'); if (z) majTours(z, ctx()); }
   if (t - dernierTic > 1000) {

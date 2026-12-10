@@ -183,3 +183,16 @@ export function couleurCalendrier(min) {
   const [x, y] = [rgb(a.couleur), rgb(b.couleur)];
   return `rgb(${x.map((v, k) => Math.round(v + t * (y[k] - v))).join(',')})`;
 }
+
+/** Chiffres partagés pour le combat : minutes du jour, de la semaine en cours et au total. */
+export function statsCombat(segments, aujourdHui) {
+  const b = bornesPeriode('semaine', aujourdHui);
+  let jour = 0, semaine = 0, total = 0;
+  for (const s of segments) {
+    const m = min(s);
+    total += m;
+    if (s.jour === aujourdHui) jour += m;
+    if (s.jour >= b.debut && s.jour <= b.fin) semaine += m;
+  }
+  return { jour, semaine, total, j: aujourdHui, s: b.debut };
+}
