@@ -5,7 +5,7 @@ import { statsCombat } from '../stats.js';
 import { combatAutre } from '../partage.js';
 import { couleurTrace } from './apparence.js';
 
-const K = { autres: [], t: 0, charge: false, erreur: '', terr: null, dernierN: -1 };
+const K = { autres: [], t: 0, charge: false, erreur: '' };
 const PERIODES = [['jour', "Aujourd'hui"], ['semaine', 'Semaine'], ['total', 'Total']];
 const MODES = [['barre', 'Barre'], ['territoire', 'Territoire']];
 
@@ -43,41 +43,88 @@ function joueurs(ctx) {
   return liste;
 }
 
-// Territoire : 100 × 100 cases ; chaque case a une « distance au front » (bruit doux), tu prends celles de gauche.
-function ordreTerritoire() {
-  if (K.terr) return K.terr;
-  const n = 100, g = 8, rnd = [];
-  let graine = 7;
+// Territoire : 100 × 100 cases. Chaque joueur a une « capitale » ; une case revient au joueur qui la « tire » le plus fort :
+// proximité de sa capitale + un relief propre à chacun (bruit doux à plusieurs échelles) + un poids qui grandit avec son temps.
+// Les poids sont ajustés pour que chacun ait exactement sa part de cases : les frontières sont des courbes organiques
+// qui glissent doucement quand les pourcentages changent.
+const N = 100, CASES = N * N;
+const T = { reliefs: [], poids: [], ids: [], cle: '' };
+
+function relief(k) {
+  if (T.reliefs[k]) return T.reliefs[k];
+  let graine = 1000 + k * 7919;
   const hasard = () => (graine = (graine * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i <= g; i++) { rnd.push([]); for (let j = 0; j <= g; j++) rnd[i].push(hasard()); }
-  const lisse = (t) => t * t * (3 - 2 * t);
-  const bruit = (x, y) => {
-    const fx = (x / n) * g, fy = (y / n) * g, i = Math.floor(fx), j = Math.floor(fy), u = lisse(fx - i), v = lisse(fy - j);
-    const r = (a, b) => rnd[Math.min(g, a)][Math.min(g, b)];
-    return (r(i, j) * (1 - u) + r(i + 1, j) * u) * (1 - v) + (r(i, j + 1) * (1 - u) + r(i + 1, j + 1) * u) * v;
-  };
-  // chaque case : son angle autour du centre (un peu bruité) ; les joueurs se partagent le carré comme des parts de gâteau aux bords irréguliers
-  const cles = [];
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-    const ang = (Math.atan2(y - n / 2 + 0.5, x - n / 2 + 0.5) + Math.PI * 1.5) % (2 * Math.PI) / (2 * Math.PI);
-    cles.push([ang + (bruit(x, y) - 0.5) * 0.08 + hasard() * 0.004, y * n + x]);
+  const r = new Float32Array(CASES);
+  for (const [g, amp] of [[3, 1], [7, 0.4], [16, 0.12]]) {
+    const v = Array.from({ length: (g + 1) * (g + 1) }, hasard);
+    const lisse = (t) => t * t * (3 - 2 * t);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const fx = (x / N) * g, fy = (y / N) * g, i = Math.floor(fx), j = Math.floor(fy), u = lisse(fx - i), w = lisse(fy - j);
+      const at = (a, b) => v[Math.min(g, b) * (g + 1) + Math.min(g, a)];
+      r[y * N + x] += amp * ((at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - w) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * w);
+    }
   }
-  cles.sort((p, q) => p[0] - q[0]);
-  K.terr = Int32Array.from(cles.map((c) => c[1]));
-  return K.terr;
+  return (T.reliefs[k] = r);
+}
+
+function capitales(n) {
+  if (n === 1) return [[0.5, 0.5]];
+  if (n === 2) return [[0.25, 0.45], [0.75, 0.55]];
+  return Array.from({ length: n }, (_, i) => { const a = -Math.PI / 2 + (i / n) * 2 * Math.PI; return [0.5 + 0.32 * Math.cos(a), 0.5 + 0.32 * Math.sin(a)]; });
+}
+
+/** Attribue les 10 000 cases selon les parts (exactes), en partant des poids du calcul précédent. */
+function repartir(parts, ids) {
+  const n = parts.length, quotas = parts.map((p) => Math.round(p * CASES));
+  quotas[quotas.indexOf(Math.max(...quotas))] += CASES - quotas.reduce((x, q) => x + q, 0);
+  if (T.ids.join() !== ids.join()) { T.poids = new Array(n).fill(0); T.ids = ids; }
+  const cap = capitales(n), rel = ids.map((_, k) => relief(k));
+  const base = Array.from({ length: n }, (_, k) => {
+    const b = new Float32Array(CASES);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) b[y * N + x] = -Math.hypot(x / N - cap[k][0], y / N - cap[k][1]) + 0.17 * rel[k][y * N + x];
+    return b;
+  });
+  const proprio = new Int8Array(CASES), w = T.poids;
+  for (let it = 0; it < 80; it++) {
+    const cnt = new Array(n).fill(0);
+    for (let c = 0; c < CASES; c++) {
+      let best = 0, bv = -Infinity;
+      for (let k = 0; k < n; k++) { const v = base[k][c] + w[k]; if (v > bv) { bv = v; best = k; } }
+      proprio[c] = best; cnt[best]++;
+    }
+    let ecart = 0;
+    for (let k = 0; k < n; k++) { ecart += Math.abs(quotas[k] - cnt[k]); w[k] += ((quotas[k] - cnt[k]) / CASES) * 0.6; }
+    if (ecart <= 2 * n) break;
+  }
+  // ajustement exact : les cases en trop passent au voisin en manque qui les « tire » le plus
+  const cnt = new Array(n).fill(0);
+  for (let c = 0; c < CASES; c++) cnt[proprio[c]]++;
+  for (let garde = 0; garde < n * 2; garde++) {
+    const trop = cnt.findIndex((x, k) => x > quotas[k]);
+    if (trop < 0) break;
+    const manque = cnt.map((x, k) => (x < quotas[k] ? k : -1)).filter((k) => k >= 0);
+    const cands = [];
+    for (let c = 0; c < CASES; c++) if (proprio[c] === trop) for (const k of manque) cands.push([base[trop][c] + w[trop] - base[k][c] - w[k], c, k]);
+    cands.sort((p, q) => p[0] - q[0]);
+    for (const [, c, k] of cands) { if (cnt[trop] <= quotas[trop]) break; if (cnt[k] >= quotas[k] || proprio[c] !== trop) continue; proprio[c] = k; cnt[trop]--; cnt[k]++; }
+  }
+  return proprio;
 }
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
 function dessinerTerritoire(canvas, js) {
-  const parts = js.map((j) => Math.round(j.part * 10000)), cle = parts.join(',') + js.map((j) => j.couleur).join('');
-  if (cle === K.dernierN && canvas.dataset.pret) return;
-  K.dernierN = cle; canvas.dataset.pret = '1';
-  const c = canvas.getContext('2d'), img = c.createImageData(100, 100), ordre = ordreTerritoire(), cols = js.map((j) => rgb(j.couleur));
-  let joueur = 0, limite = parts[0];
-  for (let k = 0; k < 10000; k++) {
-    while (k >= limite && joueur < js.length - 1) limite += parts[++joueur];
-    const i = ordre[k] * 4, col = cols[joueur], f = 0.9 + (Math.abs(Math.sin(ordre[k] * 12.9898) * 43758.5453) % 1) * 0.12;
-    img.data[i] = col[0] * f; img.data[i + 1] = col[1] * f; img.data[i + 2] = col[2] * f; img.data[i + 3] = 255;
+  const cle = js.map((j) => `${j.id}:${Math.round(j.part * CASES)}:${j.couleur}`).join('|');
+  if (cle === T.cle && canvas.dataset.pret) return;
+  T.cle = cle; canvas.dataset.pret = '1';
+  const proprio = repartir(js.map((j) => j.part), js.map((j) => j.id));
+  const c = canvas.getContext('2d'), img = c.createImageData(N, N), cols = js.map((j) => rgb(j.couleur));
+  for (let k = 0; k < CASES; k++) {
+    const x = k % N, y = (k / N) | 0, p = proprio[k];
+    // un liseré plus sombre le long des frontières, et un léger grain
+    const bord = (x > 0 && proprio[k - 1] !== p) || (x < N - 1 && proprio[k + 1] !== p) || (y > 0 && proprio[k - N] !== p) || (y < N - 1 && proprio[k + N] !== p);
+    const f = (bord ? 0.72 : 0.92) + (Math.abs(Math.sin(k * 12.9898) * 43758.5453) % 1) * 0.1;
+    const i = k * 4, col = cols[p];
+    img.data[i] = Math.min(255, col[0] * f); img.data[i + 1] = Math.min(255, col[1] * f); img.data[i + 2] = Math.min(255, col[2] * f); img.data[i + 3] = 255;
   }
   c.putImageData(img, 0, 0);
 }
@@ -105,7 +152,7 @@ export function contenuCombat(ctx) {
 
 export function brancherCombat(el, ctx) {
   el.querySelectorAll('[data-cp]').forEach((b) => b.onclick = () => { ctx.ui.combatPeriode = b.dataset.cp; ctx.rafraichir(); });
-  el.querySelectorAll('[data-cm]').forEach((b) => b.onclick = () => { ctx.ui.combatMode = b.dataset.cm; K.dernierN = -1; ctx.rafraichir(); });
+  el.querySelectorAll('[data-cm]').forEach((b) => b.onclick = () => { ctx.ui.combatMode = b.dataset.cm; T.cle = ''; ctx.rafraichir(); });
   majCombat(el, ctx);
 }
 
