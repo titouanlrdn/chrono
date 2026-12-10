@@ -5,7 +5,7 @@ import { etatTrajet, decoder, encoder, simplifier } from './voyage.js';
 
 export function ligneVoyageur({ nom, trajet, pos, pct, km24, etape, chemin, travaille, minTotal, trajetActif, look, stats }) {
   return {
-    ...(stats ? { stats: { jour: r(stats.jour, 3), semaine: r(stats.semaine, 3), total: r(stats.total, 3), j: stats.j, s: stats.s } } : {}),
+    ...(stats ? { stats: { jour: r(stats.jour, 3), semaine: r(stats.semaine, 3), total: r(stats.total, 3), j: stats.j, s: stats.s, ...(stats.km ? { km: Object.fromEntries(Object.entries(stats.km).map(([k, v]) => [k, r(v, 3)])) } : {}) } } : {}),
     ...(look ? { look } : {}),
     ...(chemin ? { chemin } : {}), ...(trajetActif ? { trajet_actif: trajetActif } : {}),
     ...(travaille !== undefined ? { travaille: !!travaille } : {}), ...(minTotal !== undefined ? { min_total: minTotal } : {}), nom: String(nom || 'Voyageur').slice(0, 30), trajet: trajet || null, pos: [r(pos[0], 4), r(pos[1], 4)], pct: r(pct || 0, 2), km_24h: r(km24 || 0, 1), etape: etape || null };

@@ -250,6 +250,7 @@ export function infosPartage(ctx) {
   const pz = ctx.programme?.pauses?.at(-1);
   const travaille = !!ctx.enCours || (!!ctx.programme && !(pz && pz.a == null) && travailRestantMin(ctx.programme, ctx.maintenant) > 0);
   const stats = statsCombat(segmentsParJour(ctx.blocs, ctx.enCours, ctx.maintenant), ctx.aujourdHui);
+  { const k = kmParType(ctx.voyages, minutesTotal(ctx)); stats.km = { pied: k.pied, train: k.train, bateau: k.bateau, avion: k.avion, total: k.pied + k.train + k.bateau + k.avion }; }
   return { stats, look: ctx.boutique?.porte || {}, travaille, minTotal: Math.round(total * 1000) / 1000, trajetActif: compacterTrajet(t), chemin: { fait, reste }, nom: nomPerso(ctx), trajet: t.nom, pos: et.pos, pct: et.pct, km24: kmEntre(ctx.voyages, total - r, total),
     etape: et.arrive ? `Arrivé : ${t.arrivee?.nom || ''}` : libelleEtape(t.etapes[et.etape]) };
 }
@@ -285,6 +286,8 @@ function iconeAutre(a, et) {
   return L.divIcon({ className: `perso autre ${m.cls} ${avance ? 'avance' : ''} ${a.gauche ? 'gauche' : ''}`, html: bleuir(m.html), iconSize: m.taille, iconAnchor: m.ancre });
 }
 
+const cheminsAutres = () => { try { return localStorage.getItem('chrono.cheminsAutres') !== 'non'; } catch { return true; } };
+
 function dessinerAutres() {
   if (!V.carte) return;
   V.autresCouche?.remove();
@@ -295,7 +298,7 @@ function dessinerAutres() {
   // le décalage se calcule mal sur des points plus proches qu'un pixel : on simplifie selon le zoom
   const tolKm = (156.543 * Math.cos((V.carte.getCenter().lat * Math.PI) / 180) / 2 ** V.carte.getZoom()) * 3;
   const net = (poly) => simplifier(decoder(poly), tolKm);
-  const traits = V.autres.flatMap((a) => { const c = couleurTrace(a.look, true), offset = voie(a); return [
+  const traits = !cheminsAutres() ? [] : V.autres.flatMap((a) => { const c = couleurTrace(a.look, true), offset = voie(a); return [
     ...(a.chemin?.fait || []).flatMap((f) => morceauxCarte(net(f))).map((f) => L.polyline(f, { color: c, weight: 3.4, opacity: 0.85, interactive: false, offset })),
     ...(a.chemin?.reste ? morceauxCarte(net(a.chemin.reste)).map((r) => L.polyline(r, { color: c, weight: 2.5, opacity: 0.6, dashArray: '5 7', interactive: false, offset })) : []),
   ]; });
@@ -327,11 +330,17 @@ export function majAutres() {
 }
 function listeAutres() {
   if (!V.autres.length) return '<p class="h" style="font-size:13px">Personne d\'autre en route pour l\'instant.</p>';
-  return `<ol class="autres-v">${[...V.autres].sort((a, b) => (b.pct || 0) - (a.pct || 0)).map((a) => `<li><b>${esc(a.nom)}${a.travaille ? ' <span class="point-actif" title="Au travail"></span>' : ''}</b><span class="h">${esc(a.etape || a.trajet || '')}</span><span class="num">${(a.pct || 0).toFixed(1).replace('.', ',')} %${a.km_24h ? ` · ${Math.round(a.km_24h)} km en 24 h` : ''}</span></li>`).join('')}</ol>`;
+  const km = (x) => `${(x || 0).toLocaleString('fr-FR', { maximumFractionDigits: (x || 0) < 100 ? 1 : 0 })} km`;
+  return `<ol class="autres-v">${[...V.autres].sort((a, b) => (b.stats?.km?.total || 0) - (a.stats?.km?.total || 0) || (b.pct || 0) - (a.pct || 0)).map((a) => {
+    const k = a.stats?.km;
+    const detail = k ? [['À pied', k.pied], ['Train', k.train], ['Bateau', k.bateau], ['Avion', k.avion]].filter(([, v]) => v >= 0.05).map(([n, v]) => `${n} ${km(v)}`).join(' · ') : '';
+    return `<li><span class="pt-autre" style="background:${couleurTrace(a.look, true)}"></span><span class="autre-lib"><b>${esc(a.nom)}${a.travaille ? ' <span class="point-actif" title="Au travail"></span>' : ''}</b><span class="h">${esc(a.etape || a.trajet || '')}</span>${detail ? `<span class="h autre-km">${detail}</span>` : ''}</span><span class="num">${k ? `<b>${km(k.total)}</b>` : ''}<span>${(a.pct || 0).toFixed(1).replace('.', ',')} % du trajet${a.km_24h ? ` · ${Math.round(a.km_24h)} km en 24 h` : ''}</span></span></li>`;
+  }).join('')}</ol>${V.autres.some((a) => !a.stats?.km) ? '<p class="h" style="font-size:12px">Les kilomètres de chacun s\'affichent quand il a ouvert la dernière version de l\'appli.</p>' : ''}`;
 }
 
 export function rendreVoyage(zone, ctx) {
   if (!V.carte) creerCarte();
+  if (!ctx.partage && window.__autresEssai && !V.autres.length) { V.autres = window.__autresEssai; setTimeout(dessinerAutres, 100); }
   const voyages = ctx.voyages;
   const t = trajetActif(voyages);
   const ancien = voyages?.trajets?.find((x) => x.id.startsWith('cargese') && x.id !== VOYAGE_OBLIGATOIRE.id);
@@ -417,12 +426,12 @@ export function rendreVoyage(zone, ctx) {
       <div class="tot-tours"><div class="cf-v" id="v-tot">${ch['#v-tot']}</div><div class="tours-v"><b id="v-tours">${texteTours(ctx)}</b> tour de la Terre</div></div>
       <div class="ligne-v"><span>À pied <b id="v-tot-pied">${ch['#v-tot-pied']}</b></span><span>En train <b id="v-tot-train">${ch['#v-tot-train']}</b></span><span>En bateau <b id="v-tot-mer">${ch['#v-tot-mer']}</b></span><span>En avion <b id="v-tot-air">${ch['#v-tot-air']}</b></span></div>
       <button class="petit" id="v-video" style="margin-top:10px">Vidéo récap du voyage</button></div>
-    <div class="carte-col"><div class="outils-v"><button id="v-suivre" class="${V.suivre ? 'actif' : ''}">Suivre ${esc(nomPerso(ctx))}</button><button id="v-tout">Tout le trajet</button></div>
+    <div class="carte-col"><div class="outils-v"><button id="v-suivre" class="${V.suivre ? 'actif' : ''}">Suivre ${esc(nomPerso(ctx))}</button><button id="v-tout">Tout le trajet</button>${ctx.partage || window.__autresEssai ? `<button id="v-chemins" class="${cheminsAutres() ? 'actif' : ''}" aria-pressed="${cheminsAutres()}">Chemins des autres</button>` : ''}</div>
     <div id="v-place"></div>
     <div class="legende-v">${(() => { const c = couleurTrace(ctx.boutique?.porte); return `<span><svg width="26" height="10"><path d="M1 5 H25" stroke="${c}" stroke-width="3.4"/></svg>À pied</span><span><svg width="26" height="10"><path d="M1 5 H25" stroke="${c}" stroke-width="7" stroke-dasharray="1.6 4.4"/><path d="M1 5 H25" stroke="${c}" stroke-width="1.8"/></svg>Train</span><span><svg width="26" height="10"><path d="M1 5 Q4 1 7 5 T13 5 T19 5 T25 5" stroke="${c}" stroke-width="2.2" fill="none"/></svg>Bateau</span><span><svg width="26" height="10"><path d="M2 5 H25" stroke="${c}" stroke-width="3.4" stroke-dasharray="0.1 6.5" stroke-linecap="round"/></svg>Avion</span><span><svg width="26" height="10"><path d="M1 5 H25" stroke="#ffd43b" stroke-width="8" opacity=".7"/></svg>Dernières 24 h</span>`; })()}</div></div>
     ${suite}
     <div class="sous">Étapes</div><ol class="etapes-v">${etapesHtml}</ol>
-    ${ctx.partage ? `<div class="sous">Les autres voyageurs</div><div id="v-autres">${listeAutres()}</div>${ctx.partageErreur ? `<p class="h" style="font-size:12px">${esc(ctx.partageErreur)}</p>` : ''}${ctx.reglages.voyagePublic === false ? '<p class="h" style="font-size:12px">Tu es invisible pour les autres (réglages).</p>' : ''}` : ''}
+    ${ctx.partage || window.__autresEssai ? `<div class="sous">Les autres voyageurs</div><div id="v-autres">${listeAutres()}</div>${ctx.partageErreur ? `<p class="h" style="font-size:12px">${esc(ctx.partageErreur)}</p>` : ''}${ctx.reglages.voyagePublic === false ? '<p class="h" style="font-size:12px">Tu es invisible pour les autres (réglages).</p>' : ''}` : ''}
     ${passes.length ? `<div class="sous">Trajets précédents</div><ul class="passes-v">${passes.map((p) => `<li>${esc(p.nom)}${p.interrompu ? ' <span class="h">(destination changée)</span>' : ''}</li>`).join('')}</ul>` : ''}
     <p class="h" style="font-size:12px">Une heure de travail = 5 km à pied, ou 25 km en bateau.</p>
   </div>`;
@@ -598,6 +607,12 @@ export function rendreVoyage(zone, ctx) {
     });
   }
   zone.querySelector('#v-video')?.addEventListener('click', () => ouvrirVideo(ctx));
+  zone.querySelector('#v-chemins')?.addEventListener('click', (ev) => {
+    const on = !cheminsAutres();
+    try { localStorage.setItem('chrono.cheminsAutres', on ? 'oui' : 'non'); } catch { /* stockage indisponible */ }
+    ev.currentTarget.classList.toggle('actif', on); ev.currentTarget.setAttribute('aria-pressed', on);
+    dessinerAutres();
+  });
   zone.querySelector('#v-changer')?.addEventListener('click', () => { V.formOuvert = true; ctx.rafraichir(); setTimeout(() => document.querySelector('#v-dest')?.focus(), 50); });
   zone.querySelector('#v-annuler')?.addEventListener('click', () => { V.formOuvert = false; V.options = null; V.liste = []; V.via = null; V.parcours = null; V.resultats = null; V.recherche = ''; V.apercu?.remove(); V.apercu = null; ctx.rafraichir(); });
   brancherNom(zone, ctx);
