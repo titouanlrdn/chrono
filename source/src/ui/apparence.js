@@ -111,7 +111,12 @@ const bras = (cls, sx, sy, mx, my, fond, look) => {
   const doigts = a(look, 'mains') ? [-1, 0, 1].map((k) => `<path d="M${mx} ${my} l${1.2 * k} 2.6" stroke="${fond ? '#930b1f' : '#d81d36'}" stroke-width="1" stroke-linecap="round"/>`).join('') : '';
   const biceps = ep > 4.2 ? `<ellipse cx="${sx + (mx - sx) * 0.35}" cy="${sy + (my - sy) * 0.35}" rx="${ep * 0.62}" ry="${ep * 0.75}" fill="${fond ? '#a10e23' : '#e0263e'}"/>` : '';
   const objet = !fond ? enMain(a(look, 'main'), mx, my) : '';
-  return `<g class="${cls}"><path d="M${sx} ${sy} L${mx} ${my}" stroke="${fond ? '#a10e23' : 'url(#bh-membre)'}" stroke-width="${ep}" stroke-linecap="round"/>${biceps}${objet}<circle cx="${mx}" cy="${my}" r="2.4" fill="${fond ? '#930b1f' : '#d81d36'}"/>${doigts}</g>`;
+  // manche courte du t-shirt (marinière, maillot) : couvre le haut du bras et bouge avec lui
+  const h = a(look, 'haut'), avant = cls.includes('bg');
+  const coul = h === 'maillot' ? (avant ? '#2f5fbf' : '#ef4135') : h === 'mariniere' ? '#fbfaf6' : null;
+  const fx = sx + (mx - sx) * 0.42, fy = sy + (my - sy) * 0.42;
+  const manche = coul ? `<path d="M${sx} ${sy} L${fx} ${fy}" stroke="${coul}" stroke-width="${ep + 2}" stroke-linecap="round"/>${h === 'mariniere' ? `<path d="M${sx + (mx - sx) * 0.3} ${sy + (my - sy) * 0.3} l${(mx - sx) * 0.06} ${(my - sy) * 0.06}" stroke="#1e3a7a" stroke-width="${ep + 2}"/>` : ''}` : '';
+  return `<g class="${cls}"><path d="M${sx} ${sy} L${mx} ${my}" stroke="${fond ? '#a10e23' : 'url(#bh-membre)'}" stroke-width="${ep}" stroke-linecap="round"/>${biceps}${manche}${objet}<circle cx="${mx}" cy="${my}" r="2.4" fill="${fond ? '#930b1f' : '#d81d36'}"/>${doigts}</g>`;
 };
 function enMain(id, x, y) {
   if (id === 'baguette') return `<g transform="rotate(-35 ${x} ${y})"><rect x="${x - 2}" y="${y - 11}" width="4" height="20" rx="2" fill="#d99a4a"/>${[-7, -3, 1, 5].map((k) => `<path d="M${x - 1.4} ${y + k} l2.8 -1.6" stroke="#f4d39a" stroke-width=".7"/>`).join('')}</g>`;
@@ -139,9 +144,13 @@ function habit(look) {
   let haut = '';
   // forme commune : un t-shirt qui descend sous la taille et couvre le haut des jambes
   // le t-shirt épouse exactement le torse (un peu plus large), pour cacher tout le ventre sans faire robe
-  const forme = { colosse: 'M12.7 27 Q12.2 42.3 24 42.8 Q35.8 42.3 35.3 27 Q35.6 21.6 24 21.4 Q12.4 21.6 12.7 27 Z', muscle: 'M13.9 27 Q13.5 41.8 24 42.3 Q34.5 41.8 34.1 27 Q34.4 21.9 24 21.7 Q13.6 21.9 13.9 27 Z' }[a(look, 'physique')] || 'M15.2 27 Q14.7 41.3 24 41.8 Q33.3 41.3 32.8 27 Q33 22.2 24 22 Q15 22.2 15.2 27 Z';
-  if (h === 'mariniere') haut = `<clipPath id="bh-clip-mariniere"><path d="${forme}"/></clipPath><path d="${forme}" fill="#fbfaf6"/><g clip-path="url(#bh-clip-mariniere)">${[26.8, 29.8, 32.8, 35.8, 38.8].map((y) => `<path d="M13 ${y} H35" stroke="#1e3a7a" stroke-width="1.5"/>`).join('')}</g>`;
-  if (h === 'maillot') haut = `<path d="${forme}" fill="#2f5fbf"/><path d="M20.4 22.6 Q24 24.6 27.6 22.6" stroke="#fbfaf6" stroke-width="1" fill="none"/><text x="24" y="35.4" font-size="5" font-weight="700" text-anchor="middle" fill="#fbfaf6" font-family="Arial">10</text><path d="M18 30 l1.6 1.2 l1.6 -1.2" stroke="#f2b705" stroke-width=".5" fill="none"/>`;
+  const l = ({ colosse: 2.5, muscle: 1.3 })[a(look, 'physique')] || 0;
+  const forme = `M${15.2 - l} 27 L${14.4 - l} 40.6 Q24 42.9 ${33.6 + l} 40.6 L${32.8 + l} 27 Q${33 + l} 22.2 24 21.6 Q${15 - l} 22.2 ${15.2 - l} 27 Z`;
+  // manches courtes vues sur les côtés du t-shirt (celle du bras de devant est dessinée avec le bras)
+  const epaulettes = (g, d, rayee) => [[15 - l, g], [33 + l, d]].map(([x, c]) => `<ellipse cx="${x}" cy="28.4" rx="${3 + l * 0.35}" ry="3.6" fill="${c}"/>${rayee ? `<path d="M${x - 3 - l * 0.35} 29.6 h${6 + l * 0.7}" stroke="#1e3a7a" stroke-width="1.2"/>` : ''}`).join('');
+  const col = (c) => `<path d="M20.2 22.3 Q24 24.4 27.8 22.3" stroke="${c}" stroke-width="1.1" fill="none" stroke-linecap="round"/>`;
+  if (h === 'mariniere') haut = `<clipPath id="bh-clip-mariniere"><path d="${forme}"/></clipPath><path d="${forme}" fill="#fbfaf6"/><g clip-path="url(#bh-clip-mariniere)">${[26.8, 29.8, 32.8, 35.8, 38.8, 41.8].map((y) => `<path d="M10 ${y} H38" stroke="#1e3a7a" stroke-width="1.5"/>`).join('')}</g>${col('#1e3a7a')}${epaulettes('#fbfaf6', '#fbfaf6', true)}`;
+  if (h === 'maillot') haut = `<clipPath id="bh-clip-maillot"><path d="${forme}"/></clipPath><path d="${forme}" fill="#2f5fbf"/><g clip-path="url(#bh-clip-maillot)"><rect x="8" y="18" width="32" height="11.4" fill="#fbfaf6"/><path d="M8 29.4 H40" stroke="#ef4135" stroke-width="1"/></g>${col('#2f5fbf')}${epaulettes('#2f5fbf', '#ef4135')}<text x="24" y="35.6" font-size="5" font-weight="700" text-anchor="middle" fill="#fbfaf6" font-family="Arial">10</text><path d="M18.4 30.2 l1.4 1 l1.4 -1" stroke="#f2b705" stroke-width=".5" fill="none"/>`;
   return haut + habitBas(look);
 }
 function habitBas(look) {
