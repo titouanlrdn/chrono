@@ -31,7 +31,11 @@ function simulation(js, periode, f) {
     const pas = PAS[periode] || Math.max(3600e3, (now - f.debut) / 400);
     const initial = creerEtat(repartir(partsA(f.debut), ids), ids.length, geo.terres);
     const etat = copierEtat(initial), journal = [];
-    for (let t = f.debut + pas; t < now; t += pas) ajuster(etat, quotas(partsA(t), L), t, geo, foyersA(t), journal);
+    // pas réguliers, plus un pas juste avant chaque changement de foyer : ce qui a été gagné avant reste là où c'était
+    const moments = new Set();
+    for (let t = f.debut + pas; t < now; t += pas) moments.add(t);
+    for (const j of js) for (const fo of j.foyers || []) if (fo[2] > f.debut && fo[2] < now) { moments.add(fo[2] - 1); moments.add(fo[2]); }
+    for (const t of [...moments].sort((a, b) => a - b)) ajuster(etat, quotas(partsA(t), L), t, geo, foyersA(t), journal);
     K.sim = { cle, calcule: now, initial, etat, journal };
     K.aff = null;
   }
@@ -224,7 +228,7 @@ export function majCombat(el, ctx) {
     simulation(js, periode, f);
     etatCarte = a >= 1 ? null : etatRejeu(t);
     const mins = js.map((j) => minutesA(j, t, periode, f));
-    js = js.map((j, k) => ({ ...j, min: mins[k], part: etatCarte ? etatCarte.cnt[k] / CASES_TERRE : j.part, tempsPart: partsDe(mins)[k], matiere: null, cible: foyerA(j.foyers, t), travaille: a < 1 && j.frise ? j.frise.some(([d, fi]) => d <= t && t < fi) : false }));
+    js = js.map((j, k) => ({ ...j, min: mins[k], part: etatCarte ? etatCarte.cnt[k] / CASES_TERRE : j.part, tempsPart: partsDe(mins)[k], matiere: null, cible: null, travaille: a < 1 && j.frise ? j.frise.some(([d, fi]) => d <= t && t < fi) : false }));
     horlogeCarte(new Date(t).toLocaleString('fr-FR', periode === 'jour' ? { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' } : periode === 'semaine' ? { weekday: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' } : { day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }));
     curseur = (t - f.debut) / Math.max(1, f.fin - f.debut);
     if (a >= 1) { K.rejeu = null; K.rej = null; setTimeout(() => { horlogeCarte(''); ctx.rafraichir(); }, 1500); }
