@@ -25,6 +25,7 @@ export function joursDe(segments) {
  * Pour « total », du premier jour travaillé par quelqu'un jusqu'à maintenant.
  */
 export function fenetre(periode, aujourdHui, debutSemaine, maintenant, joueurs = []) {
+  if (periode === 'hier') { const h = ajouterJours(aujourdHui, -1); return { debut: debutJour(h), fin: finJour(h), jours: [h, h] }; }
   if (periode === 'jour') return { debut: debutJour(aujourdHui), fin: maintenant, jours: [aujourdHui, aujourdHui] };
   if (periode === 'semaine') return { debut: debutJour(debutSemaine), fin: maintenant, jours: [debutSemaine, aujourdHui] };
   if (periode === 'mois') { const p = aujourdHui.slice(0, 8) + '01'; return { debut: debutJour(p), fin: maintenant, jours: [p, aujourdHui] }; }
@@ -38,19 +39,22 @@ export function fenetre(periode, aujourdHui, debutSemaine, maintenant, joueurs =
  * joueur : { frise: [[d, f, jour]], jours: {jour: min}, min: minutes actuelles sur la période, travaille, maj }.
  * Sans frise (ancienne version de l'appli), on ne connaît que le total actuel : il est compté dès le début.
  */
+/** Périodes comptées au jour près avant la frise (qui ne couvre que la semaine en cours). */
+export const LONGUES = new Set(['total', 'mois', 'hier', 'passe']);
+
 export function minutesA(joueur, t, periode, f) {
   const frise = joueur.frise;
-  if (periode === 'total' || periode === 'mois') {
+  if (LONGUES.has(periode)) {
     // jours d'avant la semaine partagée : au jour près ; ensuite, à la minute près grâce à la frise
     const jt = jourMetier(Math.min(t, f.fin));
     const premierFrise = frise?.length ? frise[0][2] : null;
     let m = 0;
     for (const [j, v] of Object.entries(joueur.jours || {})) {
-      if ((premierFrise && j >= premierFrise) || j < f.jours[0]) continue;
+      if ((premierFrise && j >= premierFrise) || j < f.jours[0] || j > f.jours[1]) continue;
       if (j < jt) m += v;
       else if (j === jt) m += v * Math.min(1, Math.max(0, (t - debutJour(j)) / (finJour(j) - debutJour(j))));
     }
-    if (frise) m += cumulFrise(frise, t, (j) => j >= f.jours[0], joueur);
+    if (frise) m += cumulFrise(frise, t, (j) => j >= f.jours[0] && j <= f.jours[1], joueur);
     else if (!joueur.jours) return t >= f.fin ? joueur.min : joueur.min * ((t - f.debut) / Math.max(1, f.fin - f.debut));
     return m;
   }
@@ -93,16 +97,16 @@ export function poidsA(joueur, t, periode, f) {
   if (frise) {
     const [j0, j1] = f.jours;
     for (const [d, fi, j] of frise) {
-      if (d >= t || j < j0 || (periode !== 'total' && j > j1)) continue;
+      if (d >= t || j < j0 || j > j1) continue;
       const fin = joueur.travaille && fi >= Date.parse(joueur.maj || 0) - 2000 ? Math.max(fi, Math.min(t, fi + 12 * 3600e3)) : fi;
       w += morceau(d, Math.min(fin, t));
     }
   }
-  const long = periode === 'total' || periode === 'mois';
+  const long = LONGUES.has(periode);
   if (long && joueur.jours) {
     const premierFrise = frise?.length ? frise[0][2] : null;
     for (const [j, v] of Object.entries(joueur.jours)) {
-      if ((premierFrise && j >= premierFrise) || j < f.jours[0] || debutJour(j) >= t) continue;
+      if ((premierFrise && j >= premierFrise) || j < f.jours[0] || j > f.jours[1] || debutJour(j) >= t) continue;
       const milieu = Math.min(t, (debutJour(j) + finJour(j)) / 2);
       w += v * Math.exp(-k * (t - milieu));
     }
@@ -201,9 +205,15 @@ export function ajouterFoyer(foyers, x, y, t) {
 }
 
 /** Heures de travail cumulées (tous joueurs ensemble) pour conquérir toute l'île. */
-export const SEUIL_CONQUETE_H = { jour: 2, semaine: 10, mois: 50, total: 100 };
+export const SEUIL_CONQUETE_H = { hier: 2, jour: 2, semaine: 10, mois: 50, total: 100 };
 /** Part de l'île conquise à l'instant t (0 = vierge, 1 = entièrement conquise). */
-export function conquis(joueurs, t, periode, f) {
+export function conquis(joueurs, t, periode, f, seuilH = SEUIL_CONQUETE_H[periode] || 2) {
   const tot = joueurs.reduce((x, j) => x + minutesA(j, t, periode, f), 0);
-  return Math.min(1, tot / 60 / (SEUIL_CONQUETE_H[periode] || 2));
+  return Math.min(1, tot / 60 / seuilH);
+}
+
+/** Classement à la fin d'une fenêtre passée : [{ ...joueur, min, part }] du plus grand territoire au plus petit. */
+export function classement(joueurs, f, seuilH) {
+  const t = f.fin, pris = conquis(joueurs, t, 'passe', f, seuilH), pr = ile(joueurs.map((j) => poidsA(j, t, 'passe', f)));
+  return joueurs.map((j, k) => ({ ...j, min: minutesA(j, t, 'passe', f), part: pr[k] * pris })).sort((a, b) => b.part - a.part || b.min - a.min);
 }

@@ -20,6 +20,7 @@ import { rendreReglages } from './reglages.js';
 import { rendreSucces, nbARecuperer } from './ecran-succes.js';
 import { rendreDiscussion, majDiscussion, demarrerChat, nbNonLus, majBlocage } from './ecran-discussion.js';
 import { creerChat, creerChatDemo } from '../chat.js';
+import { annoncerResultats } from './resultats.js';
 import { dialogueBloc, dialogueGardeFou, dialogueOuvert, dialoguePerdu } from './dialogues.js';
 import { rendreMinuteur, majMinuteur } from './ecran-minuteur.js';
 import { lancerPerdu, arreterPerdu } from '../perdu.js';
@@ -304,6 +305,14 @@ function ecranConnexion(client, auConnecte) {
   $('co-crea').onclick = () => agirAuth(true);
 }
 
+/** Une fois par jour : qui a gagné hier (et la semaine ou le mois qui viennent de finir). */
+function resultatsDuMatin() {
+  if (!S.recu) return;
+  const lire = () => (S.partage ? S.partage.lire() : Promise.resolve(window.__combatEssai || []));
+  annoncerResultats(ctx(), lire, () => { S.ui.combatPeriode = 'hier'; try { localStorage.setItem('chrono.activite', 'combat'); } catch { /* stockage indisponible */ } location.hash = 'combat'; }).catch(() => {});
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(resultatsDuMatin, 1500); });
+
 function avertirChat() {
   if (!S.recu) return;
   const z = racine.querySelector('#ecran');
@@ -327,7 +336,7 @@ function lancerAvec(db, uid) {
     S.donnees = d;
     const premier = !S.recu;
     S.recu = true;
-    if (premier) setTimeout(majBlocage, 0);
+    if (premier) { setTimeout(majBlocage, 0); setTimeout(resultatsDuMatin, 3500); }
     if (d.confirme && !d.reglages && !S.defautsEcrits) { S.defautsEcrits = true; S.store.appliquer([{ op: 'set', cle: 'reglages', valeur: REGLAGES_DEFAUT }]); }
     rendre();
     try { if (d.boutique) localStorage.setItem('chrono.look', JSON.stringify(d.boutique.porte || {})); } catch {}

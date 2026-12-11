@@ -90,3 +90,13 @@ testF('l\'île se conquiert en 2 h cumulées pour la journée, 50 h pour le mois
   assertF.equal(conquis([a, b], t0 + 2 * H, 'jour', f), 0.75);
   assertF.deepEqual(fen2('mois', '2026-12-11', '2026-12-07', t0, []).jours, ['2026-12-01', '2026-12-11']);
 });
+
+import { classement } from '../src/combat-histoire.js';
+import { debutJour as dj, finJour as fj } from '../src/temps.js';
+testF('classement d\'une journée passée, même sans heure exacte', () => {
+  const f = { debut: dj('2026-12-06'), fin: fj('2026-12-06'), jours: ['2026-12-06', '2026-12-06'] };
+  const r = classement([{ id: 'a', nom: 'A', jours: { '2026-12-06': 60, '2026-12-05': 600 } }, { id: 'b', nom: 'B', jours: { '2026-12-06': 180 } }], f, 2);
+  assertF.deepEqual(r.map((x) => x.id), ['b', 'a']);
+  assertF.equal(Math.round(r[0].min), 180);
+  assertF.ok(Math.abs(r[0].part + r[1].part - 1) < 1e-9); // 4 h cumulées : île pleine
+});

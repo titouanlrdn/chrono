@@ -790,3 +790,19 @@ body.bloque-d{overflow:hidden}
 .actif-v{background:#e0213a!important;color:#fff!important;border-color:#e0213a!important}
 .combat-courbe{touch-action:none;cursor:ew-resize}
 .conquete-c{font-size:13px;margin:-4px 0 6px}
+.resultats-f{display:flex;flex-direction:column;gap:12px}
+.resultats-f h2{margin:0;font-family:Literata,Georgia,serif;text-align:center}
+.res-bloc{border:1px solid var(--line);border-radius:16px;padding:12px;background:var(--card)}
+.res-titre{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+.res-gagnant{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:color-mix(in srgb,var(--c) 14%,var(--card));border:2px solid var(--c);animation:pop-s .5s cubic-bezier(.3,1.6,.5,1)}
+.res-gagnant b{display:block;font-size:20px;line-height:1.2}
+.res-gagnant span{font-size:13px;color:var(--muted)}
+.res-coupe{flex:none;width:40px;height:40px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3b0,#f2c94c 45%,#c99400);box-shadow:0 0 0 3px #fff6cf inset,0 2px 6px rgba(0,0,0,.2)}
+.res-rang{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:4px}
+.res-rang li{display:flex;align-items:center;gap:8px;font-size:14px}
+.res-n{width:18px;color:var(--muted);font-variant-numeric:tabular-nums}
+.res-nom{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.res-v{font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+.res-v small{display:block;font-weight:400;color:var(--muted);font-size:11.5px}
+.res-semaine .res-gagnant b,.res-mois .res-gagnant b{font-size:22px}
+.combat-seg button{font-size:13px;padding:0 2px;white-space:nowrap}
