@@ -92,8 +92,8 @@ test('combatAutre : chiffres de l’autre, prolongés tant qu’il travaille', a
 import { ligneVoyageur as lv2 } from '../src/partage.js';
 import test2 from 'node:test';
 import assert2 from 'node:assert/strict';
-test2('la cible du combat est partagée, arrondie, et ignorée si invalide', () => {
+test2('les foyers du combat sont partagés, arrondis, et les entrées invalides ignorées', () => {
   const base = { nom: 'a', pos: [1, 2], stats: { jour: 1, semaine: 1, total: 1, j: 'x', s: 'y' } };
-  assert2.deepEqual(lv2({ ...base, stats: { ...base.stats, cible: [0.12345, 0.5] } }).stats.cible, [0.123, 0.5]);
-  assert2.equal(lv2({ ...base, stats: { ...base.stats, cible: 'nope' } }).stats.cible, undefined);
+  assert2.deepEqual(lv2({ ...base, stats: { ...base.stats, foyers: [[0.12345, 0.5, 1765400000123], 'x'] } }).stats.foyers, [[0.123, 0.5, 1765400000123]]);
+  assert2.equal(lv2({ ...base, stats: { ...base.stats } }).stats.foyers, undefined);
 });

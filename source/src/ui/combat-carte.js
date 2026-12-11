@@ -69,8 +69,8 @@ function capitales(n) {
 // ——— Partage des cases ———
 const R = { poids: [], ids: '', base: null };
 /** Point visé valide : [x, y] entre 0 et 1. */
-export const cibleValide = (c) => Array.isArray(c) && c.length === 2 && c.every((v) => Number.isFinite(v) && v >= 0 && v <= 1);
-function preparer(ids, cibles = {}) {
+export const cibleValide = (c) => Array.isArray(c) && (c.length === 2 || c.length === 3) && c.slice(0, 2).every((v) => Number.isFinite(v) && v >= 0 && v <= 1) && (c.length === 2 || Number.isFinite(c[2]));
+function preparer(ids) {
   // les terres libres (rejeu) n'ont pas de capitale : elles occupent ce qui est loin de tout le monde,
   // et les capitales des joueurs restent à la même place qu'en direct (pas de saut à la fin du rejeu)
   const vrais = ids.filter((id) => id !== 'libre'), cap = capitales(vrais.length);
@@ -83,23 +83,16 @@ function preparer(ids, cibles = {}) {
     }
     const kk = v++;
     const rel = champ(1000 + kk * 7919, [[3, 1], [6, 0.7], [14, 0.25]]), b = new Float32Array(CASES);
-    // avec une cible, le territoire s'étire de la capitale vers le point visé (somme des deux distances)
-    const ci = cibleValide(cibles[id]) ? cibles[id] : null;
-    for (const c of MONDE.terres) {
-      const x = c % N, y = (c / N) | 0, dc = Math.hypot(x / N - cap[kk][0], y / N - cap[kk][1]);
-      b[c] = -(ci ? (dc + Math.hypot(x / N - ci[0], y / N - ci[1])) * 0.62 : dc) + 0.45 * rel[c];
-    }
+    for (const c of MONDE.terres) { const x = c % N, y = (c / N) | 0; b[c] = -Math.hypot(x / N - cap[kk][0], y / N - cap[kk][1]) + 0.45 * rel[c]; }
     return b;
   });
-  R.poids = new Array(ids.length).fill(0); R.ids = cleR(ids, cibles);
+  R.poids = new Array(ids.length).fill(0); R.ids = ids.join('|');
 }
 
-const cleR = (ids, cibles) => ids.map((id) => `${id}${cibleValide(cibles[id]) ? '@' + cibles[id].map((v) => v.toFixed(3)).join(',') : ''}`).join('|');
-
-/** Propriétaire de chaque case de terre (−1 pour la mer), parts exactes. cibles : { id: [x, y] } points visés. */
-export function repartir(parts, ids, cibles = {}) {
+/** Partage d'un seul coup (sans histoire) : sert de point de départ à la simulation. Propriétaire de chaque case (−1 pour la mer). */
+export function repartir(parts, ids) {
   const n = parts.length, T = MONDE.terres, L = T.length;
-  if (R.ids !== cleR(ids, cibles)) preparer(ids, cibles);
+  if (R.ids !== ids.join('|')) preparer(ids);
   const quotas = parts.map((p) => Math.round(p * L));
   quotas[quotas.indexOf(Math.max(...quotas))] += L - quotas.reduce((x, q) => x + q, 0);
   const proprio = new Int8Array(CASES).fill(-1), w = R.poids, base = R.base;
@@ -124,11 +117,27 @@ export function repartir(parts, ids, cibles = {}) {
   return proprio;
 }
 
+// ——— Géométrie pour la simulation ———
+const VOISINS = (() => {
+  const v = new Array(CASES);
+  for (const c of MONDE.terres) {
+    const x = c % N, y = (c / N) | 0;
+    v[c] = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([a, b]) => x + a >= 0 && y + b >= 0 && x + a < N && y + b < N && MONDE.terre[(y + b) * N + x + a]).map(([a, b]) => (y + b) * N + x + a);
+  }
+  return v;
+})();
+const BRUIT_FOYER = champ(2024, [[6, 1], [13, 0.6], [26, 0.25]]);
+/** Tout ce dont la simulation a besoin pour ces joueurs (dans cet ordre). */
+export function geoPour(ids) {
+  if (R.ids !== ids.join('|')) preparer(ids);
+  return { terres: MONDE.terres, voisins: VOISINS, pos: (c) => [(c % N + 0.5) / N, (((c / N) | 0) + 0.5) / N], base: R.base, bruit: BRUIT_FOYER };
+}
+
 // ——— Moteur d'affichage ———
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const E = {
   canvas: null, proprio: null, ids: '', couleurs: [], joueurs: [], flash: new Float32Array(CASES), front: [], bords: [],
-  centres: [], particules: [], ages: null, horizon: 2, annonce: null, tete: -1, caps: new Set(), boucle: 0, base: null, baseCtx: null, sprites: new Map(), horloge: '',
+  centres: [], particules: [], change: null, horizon: 2, baseT: 0, annonce: null, tete: -1, caps: new Set(), boucle: 0, base: null, baseCtx: null, sprites: new Map(), horloge: '',
 };
 
 function sprites(look) {
@@ -140,17 +149,18 @@ function sprites(look) {
   return s;
 }
 
-/** Nouvelle répartition : on garde l'ancienne pour faire briller les cases qui changent de main. */
-export function majCarte(js, { annonces = false } = {}) {
+/**
+ * Nouvelle répartition : on garde l'ancienne pour faire briller les cases qui changent de main.
+ * etat : résultat de la simulation ({ proprio, change }) ; horizon : durée (h) du dégradé des cases récemment prises.
+ */
+export function majCarte(js, { annonces = false, etat = null, horizon = 0 } = {}) {
   const ids = js.map((j) => j.id), cleIds = ids.join('|');
-  const cibles = Object.fromEntries(js.filter((j) => cibleValide(j.cible)).map((j) => [j.id, j.cible]));
-  E.cibles = cibles;
-  const nouveau = repartir(js.map((j) => j.part), ids, cibles);
+  const nouveau = etat ? Int8Array.from(etat.proprio) : repartir(js.map((j) => j.part), ids);
   const maintenant = performance.now();
   if (E.proprio && E.ids === cleIds) {
     for (const c of MONDE.terres) if (E.proprio[c] !== nouveau[c]) E.flash[c] = maintenant;
   } else E.flash.fill(0);
-  if (E.ages && E.ids === cleIds) for (const c of MONDE.terres) if (E.proprio[c] !== nouveau[c]) E.ages[c] = 0;
+  E.change = etat && horizon ? etat.change : null; E.horizon = horizon || 2; E.baseT = Date.now();
   E.proprio = nouveau; E.ids = cleIds; E.joueurs = js; E.couleurs = js.map((j) => rgb(j.couleur));
   analyser();
   // annonces : changement de tête, cap des 50 % et 75 %
@@ -166,25 +176,6 @@ export function majCarte(js, { annonces = false } = {}) {
   E.base = null;
 }
 
-/**
- * Depuis combien de temps chaque case appartient à son propriétaire actuel (en heures).
- * echantillons : [{ h, parts }] du plus récent au plus ancien (parts dans l'ordre des ids actuels).
- * Une case prise entre deux échantillons reçoit l'âge du milieu des deux.
- */
-export function agesConquete(echantillons, ids, horizon) {
-  if (!E.proprio || E.ids !== ids.join('|')) return;
-  const ages = new Float32Array(CASES).fill(Infinity), reste = new Set(MONDE.terres);
-  let prec = 0;
-  for (const { h, parts } of echantillons) {
-    const avant = repartir(parts, ids, E.cibles || {});
-    for (const c of [...reste]) if (avant[c] !== E.proprio[c]) { ages[c] = (prec + h) / 2; reste.delete(c); }
-    prec = h;
-  }
-  // on remet le partage actuel en place pour le prochain calcul
-  repartir(E.joueurs.map((j) => j.part), ids, E.cibles || {});
-  E.ages = ages; E.horizon = horizon; E.base = null;
-}
-export function effacerAges() { if (E.ages) { E.ages = null; E.base = null; } }
 
 /** Frontières, front d'attaque, centres des territoires. */
 function analyser() {
@@ -228,7 +219,7 @@ function dessinerBase() {
     if (bordSet[c]) f *= 0.72;
     let r = col[0] * f, g = col[1] * f, b = col[2] * f;
     // dégradé : plus la case a été prise récemment, plus elle est claire et dorée
-    const age = E.ages ? E.ages[c] : Infinity;
+    const age = E.change ? (Date.now() - E.change[c]) / 3600e3 : Infinity;
     if (age < E.horizon) {
       const m = 0.62 * (1 - age / E.horizon) ** 1.2;
       r += (255 - r) * m; g += (236 - g) * m; b += (170 - b) * m;
@@ -263,6 +254,7 @@ export function horlogeCarte(texte) { E.horloge = texte; }
 function dessiner(t) {
   const cv = E.canvas, c = cv.getContext('2d'), S = cv.width, k = S / N;
   if (!E.proprio) { c.fillStyle = '#4a8fc4'; c.fillRect(0, 0, S, S); return; }
+  if (E.change && Date.now() - E.baseT > 30e3) { E.base = null; E.baseT = Date.now(); } // le dégradé pâlit avec le temps
   if (!E.base) dessinerBase();
   c.imageSmoothingEnabled = false;
   c.drawImage(E.baseCtx.canvas, 0, 0, S, S);

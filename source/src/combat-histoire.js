@@ -179,3 +179,21 @@ export function derniereAttaque(joueur) {
 }
 
 export { ajouterJours };
+
+/**
+ * Historique des foyers d'un joueur : liste de [x, y, t] (x = −1 : foyer retiré à l'instant t), du plus ancien au plus récent.
+ * Renvoie le foyer actif à l'instant t, ou null.
+ */
+export function foyerA(foyers, t) {
+  let actif = null;
+  for (const f of foyers || []) {
+    if (!Array.isArray(f) || f.length < 3 || !(f[2] <= t)) continue;
+    actif = f[0] >= 0 && f[0] <= 1 && f[1] >= 0 && f[1] <= 1 ? [f[0], f[1]] : null;
+  }
+  return actif;
+}
+/** Ajoute un foyer (ou un retrait) en gardant au plus 20 entrées sur les 35 derniers jours. */
+export function ajouterFoyer(foyers, x, y, t) {
+  const l = (Array.isArray(foyers) ? foyers : []).filter((f) => Array.isArray(f) && f.length >= 3 && t - f[2] < 35 * 86400e3);
+  return [...l, [x, y, t]].slice(-20);
+}

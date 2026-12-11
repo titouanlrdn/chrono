@@ -65,3 +65,16 @@ test('poidsA : avec l’usure, une heure d’il y a 3 jours compte moitié moins
   assert.ok(Math.abs(b / a - 0.5) < 0.02, String(b / a));
   assert.equal(USURE_MS, 3 * 86400e3);
 });
+
+import { foyerA, ajouterFoyer } from '../src/combat-histoire.js';
+import testF from 'node:test';
+import assertF from 'node:assert/strict';
+testF('foyer actif selon l\'heure, retrait compris', () => {
+  const h = [[0.2, 0.3, 100], [0.7, 0.7, 200], [-1, -1, 300]];
+  assertF.equal(foyerA(h, 50), null);
+  assertF.deepEqual(foyerA(h, 150), [0.2, 0.3]);
+  assertF.deepEqual(foyerA(h, 250), [0.7, 0.7]);
+  assertF.equal(foyerA(h, 350), null);
+  assertF.equal(ajouterFoyer([], 0.1, 0.1, 5).length, 1);
+  assertF.equal(ajouterFoyer(Array.from({ length: 30 }, (_, i) => [0, 0, i]), 1, 1, 40).length, 20);
+});

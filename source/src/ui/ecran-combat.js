@@ -4,16 +4,54 @@ import { segmentsParJour, bornesPeriode } from '../temps.js';
 import { statsCombat } from '../stats.js';
 import { combatAutre } from '../partage.js';
 import { couleurTrace } from './apparence.js';
-import { friseDe, joursDe, fenetre, minutesA, poidsA, ile, serie, journal, parts as partsDe, derniereAttaque } from '../combat-histoire.js';
+import { foyerA, ajouterFoyer, friseDe, joursDe, fenetre, minutesA, poidsA, ile, serie, journal, parts as partsDe, derniereAttaque } from '../combat-histoire.js';
 import { positionProgramme } from '../programme.js';
-import { majCarte, attacherCarte, horlogeCarte, casesDe, CASES_TERRE, agesConquete, effacerAges, cibleValide } from './combat-carte.js';
+import { majCarte, attacherCarte, horlogeCarte, casesDe, CASES_TERRE, cibleValide, geoPour, repartir } from './combat-carte.js';
+import { quotas, creerEtat, copierEtat, ajuster } from '../combat-sim.js';
 
 // Dégradé des cases récemment prises : jusqu'où on regarde en arrière, et à quels moments (en heures).
-export const RECUL = {
-  jour: { horizon: 2, pas: [0.25, 0.5, 0.75, 1, 1.5, 2] },
-  semaine: { horizon: 5, pas: [0.5, 1, 2, 3, 4, 5] },
-  total: { horizon: 24, pas: [2, 4, 8, 12, 18, 24] },
-};
+export const RECUL = { jour: { horizon: 2 }, semaine: { horizon: 5 }, total: { horizon: 24 } };
+// pas de la simulation de l'île
+const PAS = { jour: 5 * 60e3, semaine: 30 * 60e3 };
+
+/**
+ * La carte avec son histoire : on part du partage au début de la période, puis on rejoue chaque pas.
+ * Recalcul complet au plus une fois par minute ; entre deux, on ajuste seulement à l'instant présent.
+ */
+function simulation(js, periode, f) {
+  const ids = [...js.map((j) => j.id), 'libre'], L = CASES_TERRE, now = Date.now();
+  const cle = [periode, f.debut, ids.join('|'), JSON.stringify(js.map((j) => j.foyers))].join('#');
+  const partsA = (t) => {
+    const fo = ile(js.map((j) => poidsA(j, t, periode, f))), som = fo.reduce((a, b) => a + b, 0);
+    return som > 0 ? [...fo, 0] : [...js.map(() => 0), 1];
+  };
+  const foyersA = (t) => [...js.map((j) => foyerA(j.foyers, t)), null];
+  const geo = geoPour(ids);
+  if (!K.sim || K.sim.cle !== cle || now - K.sim.calcule > 60e3) {
+    const pas = PAS[periode] || Math.max(3600e3, (now - f.debut) / 400);
+    const initial = creerEtat(repartir(partsA(f.debut), ids), ids.length, geo.terres);
+    const etat = copierEtat(initial), journal = [];
+    for (let t = f.debut + pas; t < now; t += pas) ajuster(etat, quotas(partsA(t), L), t, geo, foyersA(t), journal);
+    K.sim = { cle, calcule: now, initial, etat, journal };
+    K.aff = null;
+  }
+  if (!K.aff || performance.now() - K.affT > 1000) {
+    const aff = copierEtat(K.sim.etat);
+    ajuster(aff, quotas(partsA(now), L), now, geo, foyersA(now));
+    K.aff = aff; K.affT = performance.now();
+  }
+  return K.aff;
+}
+
+/** État de la carte à l'instant t du rejeu (on rejoue le journal dans l'ordre). */
+function etatRejeu(t) {
+  if (!K.sim) return null;
+  if (!K.rej || K.rej.t > t) K.rej = { etat: copierEtat(K.sim.initial), i: 0, t: -Infinity };
+  const { etat } = K.rej, J = K.sim.journal;
+  while (K.rej.i < J.length && J[K.rej.i][3] <= t) { const [c, o, g, tt] = J[K.rej.i++]; etat.proprio[c] = g; etat.cnt[o]--; etat.cnt[g]++; etat.change[c] = tt; }
+  K.rej.t = t;
+  return etat;
+}
 
 const K = { autres: [], t: 0, charge: false, erreur: '', rejeu: null, plein: false, cle: '', courbeT: 0 };
 const PERIODES = [['jour', "Aujourd'hui"], ['semaine', 'Semaine'], ['total', 'Total']];
@@ -44,7 +82,7 @@ function joueurs(ctx) {
   const pz = ctx.programme?.pauses?.at(-1);
   const pos = ctx.programme ? positionProgramme(ctx.programme, now) : null;
   const idM = ctx.enCours?.matiereId || (pos && !pos.termine && !pos.enPause && pos.etape?.type !== 'pause' ? pos.etape?.matiereId : null);
-  const liste = [{ matiere: idM ? { nom: ctx.nom(idM), couleur: ctx.couleur(idM) } : null, id: 'moi', nom: ctx.reglages.nomPersonnage || 'Toi', look: ctx.boutique?.porte || {}, min: moi[p] || 0, travaille: !!ctx.enCours || (!!ctx.programme && !(pz && pz.a == null)), couleur: couleurTrace(ctx.boutique?.porte), cible: cibleValide(ctx.reglages.combatCible) ? ctx.reglages.combatCible : null, frise: friseDe(segs, deb), jours: joursDe(segs), maj: new Date(now).toISOString() }];
+  const liste = [{ matiere: idM ? { nom: ctx.nom(idM), couleur: ctx.couleur(idM) } : null, id: 'moi', nom: ctx.reglages.nomPersonnage || 'Toi', look: ctx.boutique?.porte || {}, min: moi[p] || 0, travaille: !!ctx.enCours || (!!ctx.programme && !(pz && pz.a == null)), couleur: couleurTrace(ctx.boutique?.porte), foyers: ctx.reglages.combatFoyers || [], cible: foyerA(ctx.reglages.combatFoyers, now), frise: friseDe(segs, deb), jours: joursDe(segs), maj: new Date(now).toISOString() }];
   const prises = new Set([liste[0].couleur]);
   const coches = contre().filter((id) => K.autres.some((a) => a.user_id === id));
   [...K.autres].sort((x, y) => String(x.user_id).localeCompare(String(y.user_id))).forEach((a, i) => {
@@ -53,7 +91,7 @@ function joueurs(ctx) {
     if (prises.has(c)) c = PALETTE.find((x) => !prises.has(x)) || PALETTE[i % PALETTE.length];
     prises.add(c);
     const fr = a.stats?.frise?.filter((x) => x[2] >= deb);
-    liste.push({ matiere: a.travaille ? a.stats?.matiere || null : null, id: a.user_id, nom: a.nom, look: a.look || {}, min: (combatAutre(a, now, auj, deb) || {})[p] || 0, travaille: !!a.travaille, couleur: c, cible: cibleValide(a.stats?.cible) ? a.stats.cible : null, frise: fr?.length || a.stats?.frise ? fr : null, jours: a.stats?.jours || null, maj: a.maj });
+    liste.push({ matiere: a.travaille ? a.stats?.matiere || null : null, id: a.user_id, nom: a.nom, look: a.look || {}, min: (combatAutre(a, now, auj, deb) || {})[p] || 0, travaille: !!a.travaille, couleur: c, foyers: Array.isArray(a.stats?.foyers) ? a.stats.foyers : [], cible: foyerA(a.stats?.foyers, now), frise: fr?.length || a.stats?.frise ? fr : null, jours: a.stats?.jours || null, maj: a.maj });
   });
   const f = fenetre(p, auj, deb, now, liste);
   for (const j of liste) if (j.frise && (p !== 'total' || j.jours)) j.min = minutesA(j, now, p, f);
@@ -89,7 +127,7 @@ export function contenuCombat(ctx) {
   const sansFrise = js.filter((j) => !j.frise && j.id !== 'moi');
   return `${adversaires}<div class="combat-reglages">${seg(PERIODES, 'cp', periode)}</div>
     <div class="carte combat ${K.plein ? 'plein' : ''}">
-      <div class="combat-actions"><button class="petit" id="cb-regles">Règles</button><button class="petit" id="cb-rejeu">${K.rejeu ? 'Arrêter le rejeu' : 'Revoir la bataille'}</button><button class="petit ${K.vise ? 'actif-v' : ''}" id="cb-viser">${K.vise ? 'Touche la carte…' : ctx.reglages.combatCible ? 'Déplacer ma cible' : 'Viser un point'}</button>${ctx.reglages.combatCible ? '<button class="petit" id="cb-sans-cible">Retirer ma cible</button>' : ''}<button class="petit" id="cb-plein">${K.plein ? 'Quitter le plein écran' : 'Plein écran'}</button></div>
+      <div class="combat-actions"><button class="petit" id="cb-regles">Règles</button><button class="petit" id="cb-rejeu">${K.rejeu ? 'Arrêter le rejeu' : 'Revoir la bataille'}</button><button class="petit ${K.vise ? 'actif-v' : ''}" id="cb-viser">${K.vise ? 'Touche la carte…' : foyerA(ctx.reglages.combatFoyers, Date.now()) ? 'Déplacer mon foyer' : 'Poser un foyer'}</button>${foyerA(ctx.reglages.combatFoyers, Date.now()) ? '<button class="petit" id="cb-sans-cible">Retirer mon foyer</button>' : ''}<button class="petit" id="cb-plein">${K.plein ? 'Quitter le plein écran' : 'Plein écran'}</button></div>
       <div class="combat-scene">
         <div class="combat-terr-boite"><canvas id="cb-terr" class="combat-terr"></canvas>
           <div class="legende-ages">${(() => { const h = (RECUL[periode] || RECUL.jour).horizon; const lib = periode === 'total' ? ['à l\'instant', 'il y a 12 h', 'hier'] : [`à l'instant`, `il y a ${h / 2 === 1 ? '1 h' : `${String(h / 2).replace('.', ',')} h`}`, `il y a ${h} h`]; return `<span>Pris</span>${lib.map((t, i) => `<span class="lg-a"><i style="opacity:${[1, 0.55, 0.2][i]}"></i>${t}</span>`).join('')}`; })()}</div>
@@ -130,8 +168,8 @@ export function brancherCombat(el, ctx) {
   const viserBtn = el.querySelector('#cb-viser');
   viserBtn?.addEventListener('click', () => { K.vise = !K.vise; ctx.rafraichir(); });
   el.querySelector('#cb-sans-cible')?.addEventListener('click', () => {
-    const n = { ...ctx.reglages }; delete n.combatCible;
-    K.vise = false; ctx.appliquer([{ op: 'set', cle: 'reglages', valeur: n }]);
+    K.vise = false;
+    ctx.appliquer([{ op: 'set', cle: 'reglages', valeur: { ...ctx.reglages, combatFoyers: ajouterFoyer(ctx.reglages.combatFoyers, -1, -1, Date.now()) } }]);
   });
   const terr = el.querySelector('#cb-terr');
   if (terr) {
@@ -141,7 +179,7 @@ export function brancherCombat(el, ctx) {
       const r = terr.getBoundingClientRect();
       const x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
       K.vise = false;
-      ctx.appliquer([{ op: 'set', cle: 'reglages', valeur: { ...ctx.reglages, combatCible: [Math.round(x * 1000) / 1000, Math.round(y * 1000) / 1000] } }]);
+      ctx.appliquer([{ op: 'set', cle: 'reglages', valeur: { ...ctx.reglages, combatFoyers: ajouterFoyer(ctx.reglages.combatFoyers, Math.round(x * 1000) / 1000, Math.round(y * 1000) / 1000, Date.now()) } }]);
     };
   }
   if (!K.ecoutePlein) { K.ecoutePlein = true; document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && K.plein) { K.plein = false; ctx.rafraichir(); } }); }
@@ -179,17 +217,17 @@ export function majCombat(el, ctx) {
   const periode = ctx.ui.combatPeriode || 'jour', f = fen(ctx, js);
   // rejeu : la période défile en accéléré
   let curseur = null;
+  let etatCarte = null;
   if (K.rejeu) {
     const a = Math.min(1, (performance.now() - K.rejeu.t0) / K.rejeu.duree);
     const t = f.debut + (f.fin - f.debut) * (a * a * (3 - 2 * a));
-    // pendant le rejeu, l'île se conquiert peu à peu : la part de chacun se compte sur le total de fin de période
-    const mins = js.map((j) => minutesA(j, t, periode, f)), ref = Math.max(1e-9, js.reduce((x, j) => x + minutesA(j, f.fin, periode, f), 0));
-    const pris = Math.min(1, mins.reduce((x, m) => x + m, 0) / ref), forces = ile(js.map((j) => poidsA(j, t, periode, f)));
-    const pr = forces.map((x) => x * pris);
-    js = js.map((j, k) => ({ ...j, min: mins[k], part: pr[k], tempsPart: partsDe(mins)[k], matiere: null, travaille: a < 1 && j.frise ? j.frise.some(([d, fi]) => d <= t && t < fi) : false }));
+    simulation(js, periode, f);
+    etatCarte = a >= 1 ? null : etatRejeu(t);
+    const mins = js.map((j) => minutesA(j, t, periode, f));
+    js = js.map((j, k) => ({ ...j, min: mins[k], part: etatCarte ? etatCarte.cnt[k] / CASES_TERRE : j.part, tempsPart: partsDe(mins)[k], matiere: null, cible: foyerA(j.foyers, t), travaille: a < 1 && j.frise ? j.frise.some(([d, fi]) => d <= t && t < fi) : false }));
     horlogeCarte(new Date(t).toLocaleString('fr-FR', periode === 'jour' ? { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' } : periode === 'semaine' ? { weekday: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' } : { day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }));
     curseur = (t - f.debut) / Math.max(1, f.fin - f.debut);
-    if (a >= 1) { K.rejeu = null; setTimeout(() => { horlogeCarte(''); ctx.rafraichir(); }, 1500); }
+    if (a >= 1) { K.rejeu = null; K.rej = null; setTimeout(() => { horlogeCarte(''); ctx.rafraichir(); }, 1500); }
   }
   // dix minutes plus tôt, pour le compteur de cases conquises
   const avant = ile(js.map((j) => poidsA(j, Date.now() - 10 * 60e3, periode, f)));
@@ -207,26 +245,11 @@ export function majCombat(el, ctx) {
   }
   const t = zone.querySelector('#cb-terr');
   if (t) {
-    const libre = js.every((j) => j.min <= 0) ? 1 : Math.max(0, 1 - js.reduce((x, j) => x + j.part, 0));
-    if (js.every((j) => j.min <= 0)) js = js.map((j) => ({ ...j, part: 0 }));
-    if (libre > 1e-4) js = [...js, { id: 'libre', nom: 'Terres libres', part: libre, couleur: '#b8b0a2', look: {} }];
-    const cle = js.map((j) => `${j.id}:${casesDe(j.part)}:${j.travaille ? 1 : 0}:${j.endormi ? 1 : 0}:${j.cible ? j.cible.join(',') : ''}`).join('|');
-    if (cle !== K.cle) { K.cle = cle; majCarte(js, { annonces: false }); }
-    if (K.rejeu) { effacerAges(); K.agesT = 0; }
-    else if (!K.agesT || performance.now() - K.agesT > 60e3 || K.agesCle !== periode + js.map((j) => j.id).join('|')) {
-      K.agesT = performance.now(); K.agesCle = periode + js.map((j) => j.id).join('|');
-      const ids = js.map((j) => j.id), r = RECUL[periode] || RECUL.jour, ech = [];
-      for (const h of r.pas) {
-        const t = Date.now() - h * 3600e3;
-        const vrais = js.filter((j) => j.id !== 'libre');
-        const forces = ile(vrais.map((j) => poidsA(j, t, periode, f)));
-        const somme = forces.reduce((x, y) => x + y, 0);
-        if (!(somme > 0) && !ids.includes('libre')) break;
-        let k = 0;
-        ech.push({ h, parts: js.map((j) => (j.id === 'libre' ? (somme > 0 ? Math.max(0, 1 - somme) : 1) : somme > 0 ? forces[k++] : (k++, 0))) });
-      }
-      agesConquete(ech, ids, r.horizon);
-    }
+    const etat = etatCarte || simulation(js, periode, f);
+    const L = CASES_TERRE, nL = etat.cnt[js.length];
+    const jsCarte = [...js.map((j, k) => ({ ...j, part: etat.cnt[k] / L })), { id: 'libre', nom: 'Terres libres', part: nL / L, couleur: '#b8b0a2', look: {} }];
+    const cle = jsCarte.map((j, k) => `${j.id}:${etat.cnt[k]}:${j.travaille ? 1 : 0}:${j.endormi ? 1 : 0}:${j.cible ? j.cible.join(',') : ''}`).join('|') + (K.rejeu ? 'r' : '');
+    if (cle !== K.cle) { K.cle = cle; majCarte(jsCarte, { annonces: false, etat, horizon: K.rejeu ? 0 : (RECUL[periode] || RECUL.jour).horizon }); }
   }
   const cv = zone.querySelector('#cb-courbe');
   if (cv && (K.rejeu || performance.now() - K.courbeT > 30e3 || !K.courbeT)) { K.courbeT = performance.now(); dessinerCourbe(cv, js, serie(js, periode, f, 100), curseur); }
@@ -265,9 +288,10 @@ function ouvrirRegles() {
     <p>Exemple : vous avez chacun travaillé 10 h. Tu t'arrêtes, l'autre fait 2 h par jour.</p>
     <table class="regles-t"><tr><th></th><th>Ta force</th><th>Sa force</th><th>Île</th></tr>
       <tr><td>Départ</td><td>10</td><td>10</td><td>50 / 50</td></tr><tr><td>3 jours après</td><td>5</td><td>10</td><td>11 / 89</td></tr><tr><td>6 jours après</td><td>2,5</td><td>9,8</td><td>2 / 98</td></tr></table>
-    <h3>4. Ta stratégie : viser un point</h3>
-    <p>Touche <b>Viser un point</b> puis un endroit de l'île : ton territoire <b>s'étire de ta capitale vers ce point</b>, comme une offensive. La cible apparaît sur la carte à ta couleur, et les autres la voient.</p>
-    <p>La stratégie change <b>la forme</b> de ton territoire, jamais sa taille : le nombre de cases reste fixé par ton temps de travail. Tu peux déplacer ou retirer ta cible quand tu veux.</p>
+    <h3>4. Ta stratégie : poser un foyer</h3>
+    <p>Touche <b>Poser un foyer</b> puis un endroit de l'île : tu y poses un <b>foyer</b>. Tes cases actuelles ne bougent pas, mais <b>toutes les cases que tu gagnes ensuite naissent autour du foyer</b> et s'étendent depuis là, de façon organique, même en plein territoire ennemi.</p>
+    <p>Le prix : <b>ton front principal n'est plus renforcé</b>. Quand les autres gagnent du terrain sur toi, c'est là qu'ils t'enfoncent, et ils visent en priorité les joueurs qui ont lancé un foyer.</p>
+    <p>Le nombre de cases reste fixé uniquement par ton temps de travail. Tu peux déplacer ton foyer (les nouvelles cases naissent alors au nouvel endroit) ou le retirer (tu repousses de nouveau sur ton front).</p>
     <h3>5. Les périodes</h3>
     <ul><li><b>Aujourd'hui</b> : seules les heures de la journée comptent ; l'usure joue à peine.</li>
       <li><b>Semaine</b> : les heures depuis lundi ; celles du lundi pèsent moins le dimanche.</li>
@@ -275,7 +299,7 @@ function ouvrirRegles() {
     <h3>6. Sur la carte</h3>
     <ul><li><b>Attaque</b> : celui qui travaille a un front qui brille, des étincelles qui partent vers les autres, et sa matière en cours s'affiche.</li>
       <li><b>Endormi</b> : sans travail depuis plus d'un jour, ses frontières se fissurent (seulement visuel).</li>
-      <li><b>Revoir la bataille</b> : la période défile en accéléré ; l'île part vierge et se conquiert au rythme des vraies heures de travail.</li>
+      <li><b>Revoir la bataille</b> : la période défile en accéléré, case par case, avec les foyers de chacun.</li>
       <li><b>Contre</b> : coche les joueurs à affronter ; « Tout le monde » les met tous sur l'île.</li></ul>
   </div>`;
   document.body.appendChild(voile);
