@@ -69,13 +69,22 @@ function capitales(n) {
 // ——— Partage des cases ———
 const R = { poids: [], ids: '', base: null };
 function preparer(ids) {
-  const n = ids.length, cap = capitales(n);
-  R.base = Array.from({ length: n }, (_, k) => {
-    const rel = champ(1000 + k * 7919, [[3, 1], [6, 0.7], [14, 0.25]]), b = new Float32Array(CASES);
-    for (const c of MONDE.terres) { const x = c % N, y = (c / N) | 0; b[c] = -Math.hypot(x / N - cap[k][0], y / N - cap[k][1]) + 0.45 * rel[c]; }
+  // les terres libres (rejeu) n'ont pas de capitale : elles occupent ce qui est loin de tout le monde,
+  // et les capitales des joueurs restent à la même place qu'en direct (pas de saut à la fin du rejeu)
+  const vrais = ids.filter((id) => id !== 'libre'), cap = capitales(vrais.length);
+  let v = 0;
+  R.base = ids.map((id, k) => {
+    if (id === 'libre') {
+      const rel = champ(4242, [[4, 1], [9, 0.4]]), b = new Float32Array(CASES);
+      for (const c of MONDE.terres) { const x = c % N, y = (c / N) | 0; b[c] = -0.55 + 0.9 * Math.hypot(x / N - 0.5, y / N - 0.5) + 0.2 * rel[c]; }
+      return b;
+    }
+    const kk = v++;
+    const rel = champ(1000 + kk * 7919, [[3, 1], [6, 0.7], [14, 0.25]]), b = new Float32Array(CASES);
+    for (const c of MONDE.terres) { const x = c % N, y = (c / N) | 0; b[c] = -Math.hypot(x / N - cap[kk][0], y / N - cap[kk][1]) + 0.45 * rel[c]; }
     return b;
   });
-  R.poids = new Array(n).fill(0); R.ids = ids.join('|');
+  R.poids = new Array(ids.length).fill(0); R.ids = ids.join('|');
 }
 
 /** Propriétaire de chaque case de terre (−1 pour la mer), parts exactes. */
@@ -123,7 +132,7 @@ function sprites(look) {
 }
 
 /** Nouvelle répartition : on garde l'ancienne pour faire briller les cases qui changent de main. */
-export function majCarte(js, { annonces = true } = {}) {
+export function majCarte(js, { annonces = false } = {}) {
   const ids = js.map((j) => j.id), cleIds = ids.join('|');
   const nouveau = repartir(js.map((j) => j.part), ids);
   const maintenant = performance.now();

@@ -601,3 +601,8 @@ a.bouton{display:inline-flex;align-items:center;justify-content:center;text-deco
   .combat .combat-scene .combat-terr{width:min(calc(100vh - 330px),560px);min-width:280px}
 }
 @media (min-width:1000px){.combat.plein .combat-scene .combat-terr{width:min(calc(100vh - 90px),62vw)}}
+.cj-mat{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600}
+.cj-mat:empty{display:none}
+.pastille-mat{width:8px;height:8px;border-radius:50%}
+.cj-tp{font-size:11.5px;color:var(--muted,#777)}
+.autre-mat{display:flex;align-items:center;gap:5px;font-size:12.5px;font-weight:600}

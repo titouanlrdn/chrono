@@ -4,7 +4,8 @@ import { segmentsParJour, bornesPeriode } from '../temps.js';
 import { statsCombat } from '../stats.js';
 import { combatAutre } from '../partage.js';
 import { couleurTrace } from './apparence.js';
-import { friseDe, joursDe, fenetre, minutesA, serie, journal, parts as partsDe, derniereAttaque } from '../combat-histoire.js';
+import { friseDe, joursDe, fenetre, minutesA, poidsA, ile, serie, journal, parts as partsDe, derniereAttaque } from '../combat-histoire.js';
+import { positionProgramme } from '../programme.js';
 import { majCarte, attacherCarte, horlogeCarte, casesDe, CASES_TERRE } from './combat-carte.js';
 
 const K = { autres: [], t: 0, charge: false, erreur: '', rejeu: null, plein: false, cle: '', courbeT: 0 };
@@ -35,7 +36,9 @@ function joueurs(ctx) {
   const auj = ctx.aujourdHui, deb = bornesPeriode('semaine', auj).debut, p = ctx.ui.combatPeriode || 'jour', now = Date.now();
   const segs = segmentsParJour(ctx.blocs, ctx.enCours, now), moi = statsCombat(segs, auj);
   const pz = ctx.programme?.pauses?.at(-1);
-  const liste = [{ id: 'moi', nom: ctx.reglages.nomPersonnage || 'Toi', look: ctx.boutique?.porte || {}, min: moi[p] || 0, travaille: !!ctx.enCours || (!!ctx.programme && !(pz && pz.a == null)), couleur: couleurTrace(ctx.boutique?.porte), frise: friseDe(segs, deb), jours: joursDe(segs), maj: new Date(now).toISOString() }];
+  const pos = ctx.programme ? positionProgramme(ctx.programme, now) : null;
+  const idM = ctx.enCours?.matiereId || (pos && !pos.termine && !pos.enPause && pos.etape?.type !== 'pause' ? pos.etape?.matiereId : null);
+  const liste = [{ matiere: idM ? { nom: ctx.nom(idM), couleur: ctx.couleur(idM) } : null, id: 'moi', nom: ctx.reglages.nomPersonnage || 'Toi', look: ctx.boutique?.porte || {}, min: moi[p] || 0, travaille: !!ctx.enCours || (!!ctx.programme && !(pz && pz.a == null)), couleur: couleurTrace(ctx.boutique?.porte), frise: friseDe(segs, deb), jours: joursDe(segs), maj: new Date(now).toISOString() }];
   const prises = new Set([liste[0].couleur]);
   const coches = contre().filter((id) => K.autres.some((a) => a.user_id === id));
   [...K.autres].sort((x, y) => String(x.user_id).localeCompare(String(y.user_id))).forEach((a, i) => {
@@ -44,12 +47,14 @@ function joueurs(ctx) {
     if (prises.has(c)) c = PALETTE.find((x) => !prises.has(x)) || PALETTE[i % PALETTE.length];
     prises.add(c);
     const fr = a.stats?.frise?.filter((x) => x[2] >= deb);
-    liste.push({ id: a.user_id, nom: a.nom, look: a.look || {}, min: (combatAutre(a, now, auj, deb) || {})[p] || 0, travaille: !!a.travaille, couleur: c, frise: fr?.length || a.stats?.frise ? fr : null, jours: a.stats?.jours || null, maj: a.maj });
+    liste.push({ matiere: a.travaille ? a.stats?.matiere || null : null, id: a.user_id, nom: a.nom, look: a.look || {}, min: (combatAutre(a, now, auj, deb) || {})[p] || 0, travaille: !!a.travaille, couleur: c, frise: fr?.length || a.stats?.frise ? fr : null, jours: a.stats?.jours || null, maj: a.maj });
   });
   const f = fenetre(p, auj, deb, now, liste);
   for (const j of liste) if (j.frise && (p !== 'total' || j.jours)) j.min = minutesA(j, now, p, f);
-  const pr = partsDe(liste.map((j) => j.min));
-  liste.forEach((j, k) => { j.part = pr[k]; const d = derniereAttaque(j); j.endormi = !j.travaille && (!d || now - d > 24 * 3600e3); });
+  // l'île : temps avec usure, puissance 3 ; le temps brut reste affiché à côté
+  const tp = partsDe(liste.map((j) => j.min)), pr = ile(liste.map((j) => poidsA(j, now, p, f)));
+  const sansIle = pr.every((x) => x === 0);
+  liste.forEach((j, k) => { j.tempsPart = tp[k]; j.part = sansIle ? tp[k] : pr[k]; const d = derniereAttaque(j); j.endormi = !j.travaille && (!d || now - d > 24 * 3600e3); });
   return liste;
 }
 
@@ -84,7 +89,7 @@ export function contenuCombat(ctx) {
           ? `<div class="combat-barre">${js.map((j) => `<div class="cb-part" data-j="${esc(j.id)}" style="background:${j.couleur}"></div>`).join('')}</div>`
           : '<canvas id="cb-terr" class="combat-terr"></canvas>'}
         <div class="combat-cote">
-          <div class="combat-joueurs">${js.map((j) => `<div class="cj" data-j="${esc(j.id)}"><span class="cj-pt" style="background:${j.couleur}"></span><span class="cj-nom"><b>${esc(j.nom)}</b><em class="cj-etat" style="color:${j.couleur}"></em><span class="cj-cases"></span></span><span class="cj-chiffres"><b class="cj-pct" style="color:${j.couleur}"></b><span class="cj-t"></span></span></div>`).join('')}</div>
+          <div class="combat-joueurs">${js.map((j) => `<div class="cj" data-j="${esc(j.id)}"><span class="cj-pt" style="background:${j.couleur}"></span><span class="cj-nom"><b>${esc(j.nom)}</b><em class="cj-etat" style="color:${j.couleur}"></em><span class="cj-mat"></span><span class="cj-cases"></span></span><span class="cj-chiffres"><b class="cj-pct" style="color:${j.couleur}"></b><span class="cj-tp"></span><span class="cj-t"></span></span></div>`).join('')}</div>
           <p class="combat-msg" id="cb-msg"></p>
         </div>
       </div>
@@ -155,14 +160,15 @@ export function majCombat(el, ctx) {
     const t = f.debut + (f.fin - f.debut) * (a * a * (3 - 2 * a));
     // pendant le rejeu, l'île se conquiert peu à peu : la part de chacun se compte sur le total de fin de période
     const mins = js.map((j) => minutesA(j, t, periode, f)), ref = Math.max(1e-9, js.reduce((x, j) => x + minutesA(j, f.fin, periode, f), 0));
-    const pr = mins.map((m) => m / ref);
-    js = js.map((j, k) => ({ ...j, min: mins[k], part: pr[k], travaille: a < 1 && j.frise ? j.frise.some(([d, fi]) => d <= t && t < fi) : false }));
+    const pris = Math.min(1, mins.reduce((x, m) => x + m, 0) / ref), forces = ile(js.map((j) => poidsA(j, t, periode, f)));
+    const pr = forces.map((x) => x * pris);
+    js = js.map((j, k) => ({ ...j, min: mins[k], part: pr[k], tempsPart: partsDe(mins)[k], matiere: null, travaille: a < 1 && j.frise ? j.frise.some(([d, fi]) => d <= t && t < fi) : false }));
     horlogeCarte(new Date(t).toLocaleString('fr-FR', periode === 'jour' ? { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' } : periode === 'semaine' ? { weekday: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' } : { day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }));
     curseur = (t - f.debut) / Math.max(1, f.fin - f.debut);
     if (a >= 1) { K.rejeu = null; setTimeout(() => { horlogeCarte(''); ctx.rafraichir(); }, 1500); }
   }
   // dix minutes plus tôt, pour le compteur de cases conquises
-  const avant = partsDe(js.map((j) => (j.frise || j.jours ? minutesA(j, Date.now() - 10 * 60e3, periode, f) : j.min)));
+  const avant = ile(js.map((j) => poidsA(j, Date.now() - 10 * 60e3, periode, f)));
   for (const [k, j] of js.entries()) {
     const sel = `[data-j="${CSS.escape(j.id)}"]`;
     const b = zone.querySelector(`.cb-part${sel}`);
@@ -172,6 +178,8 @@ export function majCombat(el, ctx) {
     l.querySelector('.cj-pct').textContent = pct(j.part);
     l.querySelector('.cj-t').textContent = duree(j.min);
     l.querySelector('.cj-etat').textContent = j.travaille ? 'attaque' : j.endormi ? 'endormi' : '';
+    l.querySelector('.cj-mat').innerHTML = j.matiere ? `<span class="pastille-mat" style="background:${esc(j.matiere.couleur || '#999')}"></span>${esc(j.matiere.nom)}` : '';
+    l.querySelector('.cj-tp').textContent = `temps ${(j.tempsPart * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %`;
     const n = casesDe(j.part), dn = K.rejeu ? 0 : n - casesDe(avant[k]);
     l.querySelector('.cj-cases').textContent = `${n.toLocaleString('fr-FR')} cases${dn ? ` · ${dn > 0 ? '+' : '−'}${Math.abs(dn).toLocaleString('fr-FR')} en 10 min` : ''}`;
   }
@@ -181,7 +189,7 @@ export function majCombat(el, ctx) {
     if (js.every((j) => j.min <= 0)) js = js.map((j) => ({ ...j, part: 0 }));
     if (libre > 1e-4) js = [...js, { id: 'libre', nom: 'Terres libres', part: libre, couleur: '#b8b0a2', look: {} }];
     const cle = js.map((j) => `${j.id}:${casesDe(j.part)}:${j.travaille ? 1 : 0}:${j.endormi ? 1 : 0}`).join('|');
-    if (cle !== K.cle) { K.cle = cle; majCarte(js); }
+    if (cle !== K.cle) { K.cle = cle; majCarte(js, { annonces: false }); }
   }
   const cv = zone.querySelector('#cb-courbe');
   if (cv && (K.rejeu || performance.now() - K.courbeT > 30e3 || !K.courbeT)) { K.courbeT = performance.now(); dessinerCourbe(cv, js, serie(js, periode, f, 100), curseur); }

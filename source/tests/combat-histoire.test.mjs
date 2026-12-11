@@ -46,3 +46,22 @@ test('serie et journal : la tête change quand l’autre rattrape', () => {
 test('parts : égalité quand personne n’a travaillé', () => {
   assert.deepEqual(parts([0, 0]), [0.5, 0.5]);
 });
+
+test('ile : puissance 3 (54/46 devient environ 62/38)', async () => {
+  const { ile } = await import('../src/combat-histoire.js');
+  const p = ile([54, 46]);
+  assert.ok(Math.abs(p[0] - 0.618) < 0.005, String(p[0]));
+  assert.deepEqual(ile([0, 0]), [0, 0]);
+});
+
+test('poidsA : avec l’usure, une heure d’il y a 3 jours compte moitié moins', async () => {
+  const { poidsA, USURE_MS } = await import('../src/combat-histoire.js');
+  const t = h(12);
+  const recent = { frise: [[t - 3600e3, t, J]], min: 60 };
+  const vieux = { frise: [[t - 3 * 86400e3 - 3600e3, t - 3 * 86400e3, '2026-12-07']], min: 60 };
+  const f = fenetre('semaine', J, LUN, t);
+  const a = poidsA(recent, t, 'semaine', f), b = poidsA(vieux, t, 'semaine', f);
+  assert.ok(Math.abs(a - 60) < 1, String(a));
+  assert.ok(Math.abs(b / a - 0.5) < 0.02, String(b / a));
+  assert.equal(USURE_MS, 3 * 86400e3);
+});

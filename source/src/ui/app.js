@@ -209,7 +209,7 @@ async function synchroPartage() {
     } else {
       const infos = infosPartage(ctx());
       if (infos) {
-        const cle = JSON.stringify([infos.nom, infos.trajet, infos.pos.map((x) => x.toFixed(3)), Math.round(infos.km24), infos.chemin?.reste?.length, infos.travaille, infos.look, Math.floor((infos.stats?.total || 0) / 10), infos.stats?.j, Math.floor(infos.stats?.km?.total || 0)]);
+        const cle = JSON.stringify([infos.nom, infos.trajet, infos.pos.map((x) => x.toFixed(3)), Math.round(infos.km24), infos.chemin?.reste?.length, infos.travaille, infos.look, Math.floor((infos.stats?.total || 0) / 10), infos.stats?.j, Math.floor(infos.stats?.km?.total || 0), infos.stats?.matiere?.nom || '']);
         const force = Date.now() - dernierPartage.t > 30 * 60e3;
         if (cle !== dernierPartage.cle || force) {
           // le trajet complet n'est renvoyé que s'il a changé (ou toutes les 30 min)

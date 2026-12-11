@@ -7,6 +7,7 @@ import { decoder, couper, etatTrajet, minutesTravaillees, trajetActif, debutProc
 import { compacterTrajet, etatAutre } from '../partage.js';
 import { statsCombat } from '../stats.js';
 import { friseDe, joursDe } from '../combat-histoire.js';
+import { positionProgramme } from '../programme.js';
 import { construireVoyageObligatoire, chercherLieux, lieuProche, itineraires, combinerItineraires, marcheParcours, avecParcours } from '../routage.js';
 
 import { marqueur, bleuir, couleurTrace } from './apparence.js';
@@ -254,6 +255,13 @@ export function infosPartage(ctx) {
   const stats = statsCombat(segsC, ctx.aujourdHui);
   stats.frise = friseDe(segsC, stats.s);
   stats.jours = joursDe(segsC);
+  // ce qu'on travaille en ce moment, et le détail du jour par matière
+  { const pos = ctx.programme ? positionProgramme(ctx.programme, ctx.maintenant) : null;
+    const id = ctx.enCours?.matiereId || (pos && !pos.termine && !pos.enPause && pos.etape?.type !== 'pause' ? pos.etape?.matiereId : null);
+    stats.matiere = id ? { nom: ctx.nom(id), couleur: ctx.couleur(id) } : null;
+    const pm = {};
+    for (const x of segsC) if (x.jour === ctx.aujourdHui) { const n = ctx.nom(x.matiereId); pm[n] = Math.round(((pm[n] || 0) + (x.fin - x.debut) / 60e3) * 10) / 10; }
+    stats.matieresJour = pm; }
   { const k = kmParType(ctx.voyages, minutesTotal(ctx)); stats.km = { pied: k.pied, train: k.train, bateau: k.bateau, avion: k.avion, total: k.pied + k.train + k.bateau + k.avion }; }
   return { stats, look: ctx.boutique?.porte || {}, travaille, minTotal: Math.round(total * 1000) / 1000, trajetActif: compacterTrajet(t), chemin: { fait, reste }, nom: nomPerso(ctx), trajet: t.nom, pos: et.pos, pct: et.pct, km24: kmEntre(ctx.voyages, total - r, total),
     etape: et.arrive ? `Arrivé : ${t.arrivee?.nom || ''}` : libelleEtape(t.etapes[et.etape]) };
@@ -324,7 +332,7 @@ function dessinerAutres() {
     const et = etatAutre(a, now);
     a._cle = null;
     a.marqueur = L.marker(posCarte(et?.pos || a.pos), { icon: iconeAutre(a, et), zIndexOffset: 500, keyboard: false })
-      .bindTooltip(esc(a.nom) + (a.travaille ? ' · au travail' : ''), { permanent: true, direction: 'top', offset: [0, -40], className: `nom-autre ${a.travaille ? 'actif' : ''}` });
+      .bindTooltip(esc(a.nom) + (a.travaille ? ` · ${a.stats?.matiere?.nom ? esc(a.stats.matiere.nom) : 'au travail'}` : ''), { permanent: true, direction: 'top', offset: [0, -40], className: `nom-autre ${a.travaille ? 'actif' : ''}` });
     return a.marqueur;
   });
   V.autresCouche = L.layerGroup([...traits, ...marqueurs]).addTo(V.carte);
@@ -352,11 +360,12 @@ function listeAutres() {
   return `<ol class="autres-v">${[...V.autres].sort((a, b) => (b.stats?.km?.total || 0) - (a.stats?.km?.total || 0) || (b.pct || 0) - (a.pct || 0)).map((a) => {
     const k = a.stats?.km;
     const detail = k ? [['À pied', k.pied], ['Train', k.train], ['Bateau', k.bateau], ['Avion', k.avion]].filter(([, v]) => v >= 0.05).map(([n, v]) => `${n} ${km(v)}`).join(' · ') : '';
-    return `<li><span class="pt-autre" style="background:${couleurTrace(a.look, true)}"></span><span class="autre-lib"><b>${esc(a.nom)}${a.travaille ? ' <span class="point-actif" title="Au travail"></span>' : ''}</b><span class="h">${esc(a.etape || a.trajet || '')}</span>${detail ? `<span class="h autre-km">${detail}</span>` : ''}</span><span class="num">${k ? `<b>${km(k.total)}</b>` : ''}<span>${(a.pct || 0).toFixed(1).replace('.', ',')} % du trajet${a.km_24h ? ` · ${Math.round(a.km_24h)} km en 24 h` : ''}</span></span></li>`;
+    return `<li><span class="pt-autre" style="background:${couleurTrace(a.look, true)}"></span><span class="autre-lib"><b>${esc(a.nom)}${a.travaille ? ' <span class="point-actif" title="Au travail"></span>' : ''}</b><span class="h">${esc(a.etape || a.trajet || '')}</span>${detail ? `<span class="h autre-km">${detail}</span>` : ''}${a.travaille && a.stats?.matiere ? `<span class="autre-mat"><span class="pastille-mat" style="background:${esc(a.stats.matiere.couleur || '#999')}"></span>travaille en ${esc(a.stats.matiere.nom)}</span>` : ''}${a.stats?.matieresJour && Object.keys(a.stats.matieresJour).length && a.stats.j === V.auj ? `<span class="h autre-km">Aujourd'hui : ${Object.entries(a.stats.matieresJour).sort((x, y) => y[1] - x[1]).map(([n, m]) => `${esc(n)} ${m >= 60 ? `${Math.floor(m / 60)} h ${String(Math.round(m % 60)).padStart(2, '0')}` : `${Math.round(m)} min`}`).join(' · ')}</span>` : ''}</span><span class="num">${k ? `<b>${km(k.total)}</b>` : ''}<span>${(a.pct || 0).toFixed(1).replace('.', ',')} % du trajet${a.km_24h ? ` · ${Math.round(a.km_24h)} km en 24 h` : ''}</span></span></li>`;
   }).join('')}</ol>${V.autres.some((a) => !a.stats?.km) ? '<p class="h" style="font-size:12px">Les kilomètres de chacun s\'affichent quand il a ouvert la dernière version de l\'appli.</p>' : ''}`;
 }
 
 export function rendreVoyage(zone, ctx) {
+  V.auj = ctx.aujourdHui;
   if (!V.carte) creerCarte();
   if (!ctx.partage && window.__autresEssai && !V.autres.length) { V.autres = window.__autresEssai; setTimeout(dessinerAutres, 100); }
   const voyages = ctx.voyages;

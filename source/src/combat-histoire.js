@@ -69,6 +69,46 @@ function cumulFrise(frise, t, garder, joueur) {
   return Math.max(0, m);
 }
 
+/** Demi-vie de l'usure : une heure de travail compte moitié moins au bout de 3 jours. */
+export const USURE_MS = 3 * 86400e3;
+/** Puissance qui amplifie les écarts sur l'île. */
+export const PUISSANCE = 3;
+
+/** Parts de l'île : temps (avec usure) élevés à la puissance 3, puis partagés. 0 pour tous si personne n'a travaillé. */
+export function ile(poids) {
+  const a = poids.map((x) => Math.max(0, x) ** PUISSANCE), tot = a.reduce((x, y) => x + y, 0);
+  return a.map((x) => (tot > 0 ? x / tot : 0));
+}
+
+/**
+ * « Force » d'un joueur à l'instant t : ses minutes de travail sur la période, chacune comptée selon son âge
+ * (100 % sur le moment, 50 % trois jours plus tard, 25 % six jours plus tard…).
+ */
+export function poidsA(joueur, t, periode, f) {
+  const k = Math.LN2 / USURE_MS;
+  const morceau = (d, e) => (e <= d ? 0 : (Math.exp(-k * (t - e)) - Math.exp(-k * (t - d))) / k / 60e3);
+  const frise = joueur.frise;
+  let w = 0;
+  if (frise) {
+    const [j0, j1] = f.jours;
+    for (const [d, fi, j] of frise) {
+      if (d >= t || (periode !== 'total' && (j < j0 || j > j1))) continue;
+      const fin = joueur.travaille && fi >= Date.parse(joueur.maj || 0) - 2000 ? Math.max(fi, Math.min(t, fi + 12 * 3600e3)) : fi;
+      w += morceau(d, Math.min(fin, t));
+    }
+  }
+  if (periode === 'total' && joueur.jours) {
+    const premierFrise = frise?.length ? frise[0][2] : null;
+    for (const [j, v] of Object.entries(joueur.jours)) {
+      if ((premierFrise && j >= premierFrise) || debutJour(j) >= t) continue;
+      const milieu = Math.min(t, (debutJour(j) + finJour(j)) / 2);
+      w += v * Math.exp(-k * (t - milieu));
+    }
+  }
+  if (!frise && !(periode === 'total' && joueur.jours)) return minutesA(joueur, t, periode, f);
+  return w;
+}
+
 /** Parts de chacun (somme 1) à partir de minutes. */
 export function parts(minutes) {
   const tot = minutes.reduce((x, m) => x + m, 0);
@@ -86,7 +126,7 @@ export function serie(joueurs, periode, f, n = 120) {
   return Array.from({ length: n + 1 }, (_, i) => {
     const t = f.debut + ((f.fin - f.debut) * i) / n;
     const min = joueurs.map((j) => minutesA(j, t, periode, f));
-    return { t, min, parts: partsOuRien(min) };
+    return { t, min, parts: ile(joueurs.map((j) => poidsA(j, t, periode, f))) };
   });
 }
 
