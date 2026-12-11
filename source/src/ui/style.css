@@ -559,10 +559,6 @@ a.bouton{display:inline-flex;align-items:center;justify-content:center;text-deco
   .voyage>*{grid-column:1;min-width:0}
   .voyage>.carte-col{grid-column:2;grid-row:1 / span 60;position:sticky;top:12px;display:grid;gap:10px}
   .voyage>.carte-col .carte-voyage{height:calc(100vh - 210px)}
-  .combat:has(.combat-terr){display:grid;grid-template-columns:auto minmax(260px,1fr);gap:8px 28px;align-items:center}
-  .combat:has(.combat-terr) .combat-terr{grid-row:1 / span 2;width:min(calc(100vh - 330px),560px);min-width:280px}
-  .combat:has(.combat-terr) .combat-joueurs{margin-top:0;align-self:end}
-  .combat:has(.combat-terr) .combat-msg{align-self:start;text-align:left}
   .combat-barre{height:110px}
   .combat-reglages{display:grid;grid-template-columns:3fr 2fr;gap:12px}
 }
@@ -582,3 +578,26 @@ a.bouton{display:inline-flex;align-items:center;justify-content:center;text-deco
 .autres-v .num b{font-size:15px}
 .voir-autres{margin:0}
 .voir-autres:empty{display:none}
+.combat-actions{display:flex;gap:8px;justify-content:flex-end;margin-bottom:10px}
+.combat-scene{display:grid;gap:12px}
+.combat-terr{display:block;width:100%;aspect-ratio:1;border-radius:14px;image-rendering:pixelated}
+.cj-cases{font-size:11.5px;color:var(--muted,#777);font-variant-numeric:tabular-nums}
+.combat-courbe{display:block;width:100%;height:90px;border-radius:10px;background:var(--soft)}
+.courbe-axe{display:flex;justify-content:space-between;font-size:11px;color:var(--muted,#777);margin-top:3px}
+.combat-journal{list-style:none;margin:0;padding:0;display:grid;gap:6px;max-height:260px;overflow:auto}
+.combat-journal li{display:flex;align-items:center;gap:8px;font-size:13.5px}
+.combat-journal .jt{min-width:74px;font-variant-numeric:tabular-nums;color:var(--muted,#777);font-size:12px}
+.combat.plein{position:fixed;inset:0;z-index:900;border-radius:0;margin:0;overflow:auto;padding:max(14px,env(safe-area-inset-top)) 16px 20px;background:var(--bg)}
+.combat.plein .combat-scene{grid-template-columns:1fr;justify-items:center}
+.combat.plein .combat-terr{width:min(100%,calc(100vh - 210px))}
+.combat.plein .combat-cote{width:100%;max-width:520px}
+.combat.plein>.sous,.combat.plein>.combat-courbe,.combat.plein>.courbe-axe,.combat.plein>.combat-journal{display:none}
+@media (min-width:900px),(orientation:landscape) and (min-width:600px){
+  .combat.plein .combat-scene{grid-template-columns:auto minmax(260px,420px);align-items:center;justify-content:center}
+  .combat.plein .combat-terr{width:calc(100vh - 110px)}
+}
+@media (min-width:1000px){
+  .combat .combat-scene{grid-template-columns:auto minmax(260px,1fr);align-items:center;gap:8px 28px}
+  .combat .combat-scene .combat-terr{width:min(calc(100vh - 330px),560px);min-width:280px}
+}
+@media (min-width:1000px){.combat.plein .combat-scene .combat-terr{width:min(calc(100vh - 90px),62vw)}}

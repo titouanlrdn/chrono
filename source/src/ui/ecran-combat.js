@@ -4,8 +4,10 @@ import { segmentsParJour, bornesPeriode } from '../temps.js';
 import { statsCombat } from '../stats.js';
 import { combatAutre } from '../partage.js';
 import { couleurTrace } from './apparence.js';
+import { friseDe, joursDe, fenetre, minutesA, serie, journal, parts as partsDe, derniereAttaque } from '../combat-histoire.js';
+import { majCarte, attacherCarte, horlogeCarte, casesDe, CASES_TERRE } from './combat-carte.js';
 
-const K = { autres: [], t: 0, charge: false, erreur: '' };
+const K = { autres: [], t: 0, charge: false, erreur: '', rejeu: null, plein: false, cle: '', courbeT: 0 };
 const PERIODES = [['jour', "Aujourd'hui"], ['semaine', 'Semaine'], ['total', 'Total']];
 const MODES = [['barre', 'Barre'], ['territoire', 'Territoire']];
 
@@ -28,12 +30,12 @@ const contre = () => { try { const v = JSON.parse(localStorage.getItem('chrono.c
 const garderContre = (l) => { try { localStorage.setItem('chrono.combatContre', JSON.stringify(l)); } catch { /* stockage indisponible */ } };
 const PALETTE = ['#3b6fd8', '#2f9e44', '#f08c00', '#7048e8', '#0c8599', '#e64980', '#5c940d', '#c92a2a', '#1864ab', '#d9480f'];
 
-/** Tous les joueurs (toi d'abord), avec leurs minutes sur la période et leur part du total. */
+/** Tous les joueurs (toi d'abord), avec leurs heures de travail, leurs minutes sur la période et leur part. */
 function joueurs(ctx) {
-  const auj = ctx.aujourdHui, deb = bornesPeriode('semaine', auj).debut, p = ctx.ui.combatPeriode || 'jour';
-  const moi = statsCombat(segmentsParJour(ctx.blocs, ctx.enCours, Date.now()), auj);
+  const auj = ctx.aujourdHui, deb = bornesPeriode('semaine', auj).debut, p = ctx.ui.combatPeriode || 'jour', now = Date.now();
+  const segs = segmentsParJour(ctx.blocs, ctx.enCours, now), moi = statsCombat(segs, auj);
   const pz = ctx.programme?.pauses?.at(-1);
-  const liste = [{ id: 'moi', nom: ctx.reglages.nomPersonnage || 'Toi', min: moi[p] || 0, travaille: !!ctx.enCours || (!!ctx.programme && !(pz && pz.a == null)), couleur: couleurTrace(ctx.boutique?.porte) }];
+  const liste = [{ id: 'moi', nom: ctx.reglages.nomPersonnage || 'Toi', look: ctx.boutique?.porte || {}, min: moi[p] || 0, travaille: !!ctx.enCours || (!!ctx.programme && !(pz && pz.a == null)), couleur: couleurTrace(ctx.boutique?.porte), frise: friseDe(segs, deb), jours: joursDe(segs), maj: new Date(now).toISOString() }];
   const prises = new Set([liste[0].couleur]);
   const coches = contre().filter((id) => K.autres.some((a) => a.user_id === id));
   [...K.autres].sort((x, y) => String(x.user_id).localeCompare(String(y.user_id))).forEach((a, i) => {
@@ -41,98 +43,23 @@ function joueurs(ctx) {
     let c = couleurTrace(a.look, true);
     if (prises.has(c)) c = PALETTE.find((x) => !prises.has(x)) || PALETTE[i % PALETTE.length];
     prises.add(c);
-    liste.push({ id: a.user_id, nom: a.nom, min: (combatAutre(a, Date.now(), auj, deb) || {})[p] || 0, travaille: !!a.travaille, couleur: c });
+    const fr = a.stats?.frise?.filter((x) => x[2] >= deb);
+    liste.push({ id: a.user_id, nom: a.nom, look: a.look || {}, min: (combatAutre(a, now, auj, deb) || {})[p] || 0, travaille: !!a.travaille, couleur: c, frise: fr?.length || a.stats?.frise ? fr : null, jours: a.stats?.jours || null, maj: a.maj });
   });
-  const tot = liste.reduce((x, j) => x + j.min, 0);
-  liste.forEach((j) => { j.part = tot > 0 ? j.min / tot : 1 / liste.length; });
+  const f = fenetre(p, auj, deb, now, liste);
+  for (const j of liste) if (j.frise && (p !== 'total' || j.jours)) j.min = minutesA(j, now, p, f);
+  const pr = partsDe(liste.map((j) => j.min));
+  liste.forEach((j, k) => { j.part = pr[k]; const d = derniereAttaque(j); j.endormi = !j.travaille && (!d || now - d > 24 * 3600e3); });
   return liste;
 }
 
-// Territoire : 100 × 100 cases. Chaque joueur a une « capitale » ; une case revient au joueur qui la « tire » le plus fort :
-// proximité de sa capitale + un relief propre à chacun (bruit doux à plusieurs échelles) + un poids qui grandit avec son temps.
-// Les poids sont ajustés pour que chacun ait exactement sa part de cases : les frontières sont des courbes organiques
-// qui glissent doucement quand les pourcentages changent.
-const N = 100, CASES = N * N;
-const T = { reliefs: [], poids: [], ids: [], cle: '' };
-
-function relief(k) {
-  if (T.reliefs[k]) return T.reliefs[k];
-  let graine = 1000 + k * 7919;
-  const hasard = () => (graine = (graine * 16807) % 2147483647) / 2147483647;
-  const r = new Float32Array(CASES);
-  for (const [g, amp] of [[3, 1], [7, 0.4], [16, 0.12]]) {
-    const v = Array.from({ length: (g + 1) * (g + 1) }, hasard);
-    const lisse = (t) => t * t * (3 - 2 * t);
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-      const fx = (x / N) * g, fy = (y / N) * g, i = Math.floor(fx), j = Math.floor(fy), u = lisse(fx - i), w = lisse(fy - j);
-      const at = (a, b) => v[Math.min(g, b) * (g + 1) + Math.min(g, a)];
-      r[y * N + x] += amp * ((at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - w) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * w);
-    }
-  }
-  return (T.reliefs[k] = r);
-}
-
-function capitales(n) {
-  if (n === 1) return [[0.5, 0.5]];
-  if (n === 2) return [[0.25, 0.45], [0.75, 0.55]];
-  return Array.from({ length: n }, (_, i) => { const a = -Math.PI / 2 + (i / n) * 2 * Math.PI; return [0.5 + 0.32 * Math.cos(a), 0.5 + 0.32 * Math.sin(a)]; });
-}
-
-/** Attribue les 10 000 cases selon les parts (exactes), en partant des poids du calcul précédent. */
-function repartir(parts, ids) {
-  const n = parts.length, quotas = parts.map((p) => Math.round(p * CASES));
-  quotas[quotas.indexOf(Math.max(...quotas))] += CASES - quotas.reduce((x, q) => x + q, 0);
-  if (T.ids.join() !== ids.join()) { T.poids = new Array(n).fill(0); T.ids = ids; }
-  const cap = capitales(n), rel = ids.map((_, k) => relief(k));
-  const base = Array.from({ length: n }, (_, k) => {
-    const b = new Float32Array(CASES);
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) b[y * N + x] = -Math.hypot(x / N - cap[k][0], y / N - cap[k][1]) + 0.17 * rel[k][y * N + x];
-    return b;
-  });
-  const proprio = new Int8Array(CASES), w = T.poids;
-  for (let it = 0; it < 80; it++) {
-    const cnt = new Array(n).fill(0);
-    for (let c = 0; c < CASES; c++) {
-      let best = 0, bv = -Infinity;
-      for (let k = 0; k < n; k++) { const v = base[k][c] + w[k]; if (v > bv) { bv = v; best = k; } }
-      proprio[c] = best; cnt[best]++;
-    }
-    let ecart = 0;
-    for (let k = 0; k < n; k++) { ecart += Math.abs(quotas[k] - cnt[k]); w[k] += ((quotas[k] - cnt[k]) / CASES) * 0.6; }
-    if (ecart <= 2 * n) break;
-  }
-  // ajustement exact : les cases en trop passent au voisin en manque qui les « tire » le plus
-  const cnt = new Array(n).fill(0);
-  for (let c = 0; c < CASES; c++) cnt[proprio[c]]++;
-  for (let garde = 0; garde < n * 2; garde++) {
-    const trop = cnt.findIndex((x, k) => x > quotas[k]);
-    if (trop < 0) break;
-    const manque = cnt.map((x, k) => (x < quotas[k] ? k : -1)).filter((k) => k >= 0);
-    const cands = [];
-    for (let c = 0; c < CASES; c++) if (proprio[c] === trop) for (const k of manque) cands.push([base[trop][c] + w[trop] - base[k][c] - w[k], c, k]);
-    cands.sort((p, q) => p[0] - q[0]);
-    for (const [, c, k] of cands) { if (cnt[trop] <= quotas[trop]) break; if (cnt[k] >= quotas[k] || proprio[c] !== trop) continue; proprio[c] = k; cnt[trop]--; cnt[k]++; }
-  }
-  return proprio;
-}
-const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-
-function dessinerTerritoire(canvas, js) {
-  const cle = js.map((j) => `${j.id}:${Math.round(j.part * CASES)}:${j.couleur}`).join('|');
-  if (cle === T.cle && canvas.dataset.pret) return;
-  T.cle = cle; canvas.dataset.pret = '1';
-  const proprio = repartir(js.map((j) => j.part), js.map((j) => j.id));
-  const c = canvas.getContext('2d'), img = c.createImageData(N, N), cols = js.map((j) => rgb(j.couleur));
-  for (let k = 0; k < CASES; k++) {
-    const x = k % N, y = (k / N) | 0, p = proprio[k];
-    // un liseré plus sombre le long des frontières, et un léger grain
-    const bord = (x > 0 && proprio[k - 1] !== p) || (x < N - 1 && proprio[k + 1] !== p) || (y > 0 && proprio[k - N] !== p) || (y < N - 1 && proprio[k + N] !== p);
-    const f = (bord ? 0.72 : 0.92) + (Math.abs(Math.sin(k * 12.9898) * 43758.5453) % 1) * 0.1;
-    const i = k * 4, col = cols[p];
-    img.data[i] = Math.min(255, col[0] * f); img.data[i + 1] = Math.min(255, col[1] * f); img.data[i + 2] = Math.min(255, col[2] * f); img.data[i + 3] = 255;
-  }
-  c.putImageData(img, 0, 0);
-}
+const fen = (ctx, js) => fenetre(ctx.ui.combatPeriode || 'jour', ctx.aujourdHui, bornesPeriode('semaine', ctx.aujourdHui).debut, Date.now(), js);
+const heureCourte = (ms, periode) => {
+  const d = new Date(ms);
+  if (periode === 'jour') return d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' });
+  if (periode === 'semaine') return `${d.toLocaleDateString('fr-FR', { weekday: 'short', timeZone: 'Europe/Paris' })} ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' })}`;
+  return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'Europe/Paris' });
+};
 
 export function contenuCombat(ctx) {
   charger(ctx);
@@ -143,16 +70,30 @@ export function contenuCombat(ctx) {
     return `<div class="carte combat-vide"><p>${K.charge ? esc(K.erreur || 'Personne d’autre sur la carte pour l’instant.') : 'Chargement…'}</p>
       <p class="h" style="font-size:13px">Le combat partage la carte entre tous ceux qui utilisent l'appli, selon leur temps de travail. Pour y apparaître, il faut un voyage en cours et la case « Les autres voient mon voyage » cochée dans les Réglages.</p></div>`;
   }
-  const js = joueurs(ctx), choix = contre();
+  const js = joueurs(ctx), choix = contre(), f = fen(ctx, js), periode = ui.combatPeriode;
   const coches = choix.filter((id) => K.autres.some((a) => a.user_id === id));
   const adversaires = `<div class="combat-contre"><span>Contre</span><button class="cc ${coches.length ? '' : 'on'}" data-cc="tous">Tout le monde</button>${[...K.autres].sort((x, y) => String(x.nom).localeCompare(String(y.nom))).map((a) => `<button class="cc ${coches.includes(a.user_id) ? 'on' : ''}" data-cc="${esc(a.user_id)}" aria-pressed="${coches.includes(a.user_id)}"><span class="coche-cc"></span>${esc(a.nom)}</button>`).join('')}</div>`;
-  return `${adversaires}<div class="combat-reglages">${seg(PERIODES, 'cp', ui.combatPeriode)}${seg(MODES, 'cm', ui.combatMode)}</div>
-    <div class="carte combat">
-      ${ui.combatMode === 'barre'
-        ? `<div class="combat-barre">${js.map((j) => `<div class="cb-part" data-j="${esc(j.id)}" style="background:${j.couleur}"></div>`).join('')}</div>`
-        : '<canvas id="cb-terr" class="combat-terr" width="100" height="100"></canvas>'}
-      <div class="combat-joueurs">${js.map((j) => `<div class="cj" data-j="${esc(j.id)}"><span class="cj-pt" style="background:${j.couleur}"></span><span class="cj-nom"><b>${esc(j.nom)}</b><em class="cj-etat" style="color:${j.couleur}"></em></span><span class="cj-chiffres"><b class="cj-pct" style="color:${j.couleur}"></b><span class="cj-t"></span></span></div>`).join('')}</div>
-      <p class="combat-msg" id="cb-msg"></p>
+  const nomDe = (j) => (j.id === 'moi' ? 'Tu' : j.nom);
+  const ev = journal(js, periode, f, nomDe).map((e) => ({ ...e, texte: e.texte.replace(/^Tu lance/, 'Tu lances').replace(/^Tu passe/, 'Tu passes').replace(/^Tu tient/, 'Tu tiens').replace(/^Tu conquiert/, 'Tu conquiers') }));
+  const sansFrise = js.filter((j) => !j.frise && j.id !== 'moi');
+  return `${adversaires}<div class="combat-reglages">${seg(PERIODES, 'cp', periode)}${seg(MODES, 'cm', ui.combatMode)}</div>
+    <div class="carte combat ${K.plein ? 'plein' : ''}">
+      <div class="combat-actions"><button class="petit" id="cb-rejeu">${K.rejeu ? 'Arrêter le rejeu' : 'Revoir la bataille'}</button><button class="petit" id="cb-plein">${K.plein ? 'Quitter le plein écran' : 'Plein écran'}</button></div>
+      <div class="combat-scene">
+        ${ui.combatMode === 'barre'
+          ? `<div class="combat-barre">${js.map((j) => `<div class="cb-part" data-j="${esc(j.id)}" style="background:${j.couleur}"></div>`).join('')}</div>`
+          : '<canvas id="cb-terr" class="combat-terr"></canvas>'}
+        <div class="combat-cote">
+          <div class="combat-joueurs">${js.map((j) => `<div class="cj" data-j="${esc(j.id)}"><span class="cj-pt" style="background:${j.couleur}"></span><span class="cj-nom"><b>${esc(j.nom)}</b><em class="cj-etat" style="color:${j.couleur}"></em><span class="cj-cases"></span></span><span class="cj-chiffres"><b class="cj-pct" style="color:${j.couleur}"></b><span class="cj-t"></span></span></div>`).join('')}</div>
+          <p class="combat-msg" id="cb-msg"></p>
+        </div>
+      </div>
+      <div class="sous">Qui domine, au fil ${periode === 'jour' ? 'de la journée' : periode === 'semaine' ? 'de la semaine' : 'du temps'}</div>
+      <canvas id="cb-courbe" class="combat-courbe"></canvas>
+      <div class="courbe-axe"><span>${esc(heureCourte(f.debut, periode))}</span><span>maintenant</span></div>
+      <div class="sous">Journal de bataille</div>
+      ${ev.length ? `<ol class="combat-journal">${ev.map((e) => `<li><span class="jt">${esc(heureCourte(e.t, periode))}</span><span class="cj-pt" style="background:${js[e.qui]?.couleur || '#999'}"></span><span>${esc(e.texte)}</span></li>`).join('')}</ol>` : '<p class="h" style="font-size:13px">Rien encore sur cette période.</p>'}
+      ${sansFrise.length ? `<p class="h" style="font-size:12px">${esc(sansFrise.map((j) => j.nom).join(', '))} : l'historique heure par heure arrivera quand ${sansFrise.length > 1 ? 'ils auront' : 'il ou elle aura'} ouvert la dernière version de l'appli.</p>` : ''}
     </div>`;
 }
 
@@ -160,29 +101,90 @@ export function brancherCombat(el, ctx) {
   el.querySelectorAll('[data-cc]').forEach((b) => b.onclick = () => {
     const id = b.dataset.cc, l = contre().filter((x) => K.autres.some((a) => a.user_id === x));
     garderContre(id === 'tous' ? [] : l.includes(id) ? l.filter((x) => x !== id) : [...l, id]);
-    T.cle = ''; ctx.rafraichir();
+    K.cle = ''; ctx.rafraichir();
   });
-  el.querySelectorAll('[data-cp]').forEach((b) => b.onclick = () => { ctx.ui.combatPeriode = b.dataset.cp; ctx.rafraichir(); });
-  el.querySelectorAll('[data-cm]').forEach((b) => b.onclick = () => { ctx.ui.combatMode = b.dataset.cm; T.cle = ''; ctx.rafraichir(); });
+  el.querySelectorAll('[data-cp]').forEach((b) => b.onclick = () => { ctx.ui.combatPeriode = b.dataset.cp; K.cle = ''; K.rejeu = null; horlogeCarte(''); ctx.rafraichir(); });
+  el.querySelectorAll('[data-cm]').forEach((b) => b.onclick = () => { ctx.ui.combatMode = b.dataset.cm; K.cle = ''; ctx.rafraichir(); });
+  el.querySelector('#cb-rejeu')?.addEventListener('click', () => {
+    if (K.rejeu) { K.rejeu = null; horlogeCarte(''); }
+    else K.rejeu = { t0: performance.now(), duree: { jour: 14000, semaine: 20000, total: 24000 }[ctx.ui.combatPeriode] || 16000 };
+    K.cle = ''; ctx.rafraichir();
+  });
+  el.querySelector('#cb-plein')?.addEventListener('click', () => {
+    K.plein = !K.plein;
+    try { if (K.plein) document.documentElement.requestFullscreen?.().catch(() => {}); else if (document.fullscreenElement) document.exitFullscreen?.(); } catch { /* plein écran du navigateur indisponible */ }
+    K.cle = ''; ctx.rafraichir();
+  });
+  if (!K.ecoutePlein) { K.ecoutePlein = true; document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && K.plein) { K.plein = false; ctx.rafraichir(); } }); }
+  const t = el.querySelector('#cb-terr');
+  if (t) { K.cle = ''; attacherCarte(t); }
+  K.courbeT = 0;
   majCombat(el, ctx);
 }
 
-/** Appelé plusieurs fois par seconde : les pourcentages et les temps défilent. */
+function dessinerCourbe(cv, js, s, curseur) {
+  const r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+  const c = cv.getContext('2d'), W = cv.width, H = cv.height;
+  c.clearRect(0, 0, W, H);
+  const bas = new Array(s.length).fill(0);
+  js.forEach((j, k) => {
+    c.beginPath();
+    s.forEach((p, i) => { const x = (i / (s.length - 1)) * W; c.lineTo(x, H - (bas[i] + p.parts[k]) * H); });
+    for (let i = s.length - 1; i >= 0; i--) c.lineTo((i / (s.length - 1)) * W, H - bas[i] * H);
+    c.closePath(); c.fillStyle = j.couleur; c.globalAlpha = 0.85; c.fill(); c.globalAlpha = 1;
+    s.forEach((p, i) => { bas[i] += p.parts[k]; });
+  });
+  c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = dpr; c.setLineDash([4 * dpr, 4 * dpr]);
+  c.beginPath(); c.moveTo(0, H / 2); c.lineTo(W, H / 2); c.stroke(); c.setLineDash([]);
+  if (curseur != null) { c.fillStyle = '#fff'; c.fillRect(curseur * W - dpr, 0, 2 * dpr, H); }
+}
+
+/** Appelé plusieurs fois par seconde : chiffres, carte, rejeu. */
 export function majCombat(el, ctx) {
   const zone = el.querySelector('.combat');
   if (!K.autres.length || !zone) return;
   charger(ctx);
-  const js = joueurs(ctx);
+  let js = joueurs(ctx);
   if (zone.querySelectorAll('.cj').length !== js.length) { ctx.rafraichir(); return; }
-  for (const j of js) {
+  const periode = ctx.ui.combatPeriode || 'jour', f = fen(ctx, js);
+  // rejeu : la période défile en accéléré
+  let curseur = null;
+  if (K.rejeu) {
+    const a = Math.min(1, (performance.now() - K.rejeu.t0) / K.rejeu.duree);
+    const t = f.debut + (f.fin - f.debut) * (a * a * (3 - 2 * a));
+    // pendant le rejeu, l'île se conquiert peu à peu : la part de chacun se compte sur le total de fin de période
+    const mins = js.map((j) => minutesA(j, t, periode, f)), ref = Math.max(1e-9, js.reduce((x, j) => x + minutesA(j, f.fin, periode, f), 0));
+    const pr = mins.map((m) => m / ref);
+    js = js.map((j, k) => ({ ...j, min: mins[k], part: pr[k], travaille: a < 1 && j.frise ? j.frise.some(([d, fi]) => d <= t && t < fi) : false }));
+    horlogeCarte(new Date(t).toLocaleString('fr-FR', periode === 'jour' ? { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' } : periode === 'semaine' ? { weekday: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' } : { day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }));
+    curseur = (t - f.debut) / Math.max(1, f.fin - f.debut);
+    if (a >= 1) { K.rejeu = null; setTimeout(() => { horlogeCarte(''); ctx.rafraichir(); }, 1500); }
+  }
+  // dix minutes plus tôt, pour le compteur de cases conquises
+  const avant = partsDe(js.map((j) => (j.frise || j.jours ? minutesA(j, Date.now() - 10 * 60e3, periode, f) : j.min)));
+  for (const [k, j] of js.entries()) {
     const sel = `[data-j="${CSS.escape(j.id)}"]`;
     const b = zone.querySelector(`.cb-part${sel}`);
     if (b) b.style.width = `${j.part * 100}%`;
     const l = zone.querySelector(`.cj${sel}`);
-    if (l) { l.querySelector('.cj-pct').textContent = pct(j.part); l.querySelector('.cj-t').textContent = duree(j.min); l.querySelector('.cj-etat').textContent = j.travaille ? 'attaque' : ''; }
+    if (!l) continue;
+    l.querySelector('.cj-pct').textContent = pct(j.part);
+    l.querySelector('.cj-t').textContent = duree(j.min);
+    l.querySelector('.cj-etat').textContent = j.travaille ? 'attaque' : j.endormi ? 'endormi' : '';
+    const n = casesDe(j.part), dn = K.rejeu ? 0 : n - casesDe(avant[k]);
+    l.querySelector('.cj-cases').textContent = `${n.toLocaleString('fr-FR')} cases${dn ? ` · ${dn > 0 ? '+' : '−'}${Math.abs(dn).toLocaleString('fr-FR')} en 10 min` : ''}`;
   }
   const t = zone.querySelector('#cb-terr');
-  if (t) dessinerTerritoire(t, js);
+  if (t) {
+    const libre = js.every((j) => j.min <= 0) ? 1 : Math.max(0, 1 - js.reduce((x, j) => x + j.part, 0));
+    if (js.every((j) => j.min <= 0)) js = js.map((j) => ({ ...j, part: 0 }));
+    if (libre > 1e-4) js = [...js, { id: 'libre', nom: 'Terres libres', part: libre, couleur: '#b8b0a2', look: {} }];
+    const cle = js.map((j) => `${j.id}:${casesDe(j.part)}:${j.travaille ? 1 : 0}:${j.endormi ? 1 : 0}`).join('|');
+    if (cle !== K.cle) { K.cle = cle; majCarte(js); }
+  }
+  const cv = zone.querySelector('#cb-courbe');
+  if (cv && (K.rejeu || performance.now() - K.courbeT > 30e3 || !K.courbeT)) { K.courbeT = performance.now(); dessinerCourbe(cv, js, serie(js, periode, f, 100), curseur); }
   const tri = [...js].sort((x, y) => y.min - x.min), att = js.filter((j) => j.travaille);
   const ecart = tri.length > 1 ? tri[0].min - tri[1].min : 0;
   const qui = (l) => {
@@ -195,3 +197,4 @@ export function majCombat(el, ctx) {
   const fmt = (e) => (e >= 60 ? `${Math.floor(e / 60)} h ${String(Math.floor(e % 60)).padStart(2, '0')}` : e >= 1 ? `${Math.floor(e)} min` : `${Math.floor(e * 60)} s`);
   zone.querySelector('#cb-msg').textContent = (ecart <= 0 ? 'Égalité en tête.' : `${tri[0].id === 'moi' ? 'Tu mènes' : `${tri[0].nom} mène`} avec ${fmt(ecart)} d'avance`) + (att.length ? ` · ${qui(att)} du terrain.` : '.');
 }
+export { CASES_TERRE };

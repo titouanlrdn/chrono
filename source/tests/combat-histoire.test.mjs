@@ -1,0 +1,48 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { friseDe, joursDe, fenetre, minutesA, serie, journal, parts } from '../src/combat-histoire.js';
+import { debutJour } from '../src/temps.js';
+
+const J = '2026-12-10', LUN = '2026-12-07';
+const h = (hh, mm = 0) => debutJour(J) + ((hh - 4) * 60 + mm) * 60e3; // la journée commence à 4 h
+const seg = (d, f, jour = J) => ({ debut: d, fin: f, jour });
+
+test('friseDe : fusionne les morceaux contigus de la semaine', () => {
+  const fr = friseDe([seg(h(9), h(10)), seg(h(10), h(11)), seg(h(14), h(15)), seg(h(9), h(10), '2026-12-01')], LUN);
+  assert.equal(fr.length, 2);
+  assert.deepEqual(fr[0].slice(0, 2), [h(9), h(11)]);
+});
+
+test('minutesA : minutes à un instant donné, sur la journée', () => {
+  const j = { frise: friseDe([seg(h(9), h(11)), seg(h(14), h(15))], LUN), min: 180 };
+  const f = fenetre('jour', J, LUN, h(18));
+  assert.equal(minutesA(j, h(8), 'jour', f), 0);
+  assert.equal(minutesA(j, h(10), 'jour', f), 60);
+  assert.equal(minutesA(j, h(12), 'jour', f), 120);
+  assert.equal(minutesA(j, h(18), 'jour', f), 180);
+});
+
+test('minutesA : total = jours d’avant + frise de la semaine', () => {
+  const segs = [seg(h(9), h(10)), seg(debutJour('2026-12-01') + 6 * 3600e3, debutJour('2026-12-01') + 8 * 3600e3, '2026-12-01')];
+  const j = { frise: friseDe(segs, LUN), jours: joursDe(segs), min: 180 };
+  const f = fenetre('total', J, LUN, h(18), [j]);
+  assert.equal(f.jours[0], '2026-12-01');
+  assert.equal(Math.round(minutesA(j, h(18), 'total', f)), 180);
+  assert.equal(Math.round(minutesA(j, debutJour('2026-12-05'), 'total', f)), 120);
+});
+
+test('serie et journal : la tête change quand l’autre rattrape', () => {
+  const a = { nom: 'A', frise: friseDe([seg(h(8), h(10))], LUN), min: 120 };
+  const b = { nom: 'B', frise: friseDe([seg(h(11), h(15))], LUN), min: 240 };
+  const f = fenetre('jour', J, LUN, h(16));
+  const s = serie([a, b], 'jour', f, 24);
+  assert.ok(s.at(-1).parts[1] > 0.6);
+  const ev = journal([a, b], 'jour', f);
+  assert.ok(ev.some((e) => e.texte === 'B passe en tête'));
+  assert.ok(ev.some((e) => e.texte === 'A lance une attaque'));
+  assert.ok(ev[0].t >= ev.at(-1).t);
+});
+
+test('parts : égalité quand personne n’a travaillé', () => {
+  assert.deepEqual(parts([0, 0]), [0.5, 0.5]);
+});

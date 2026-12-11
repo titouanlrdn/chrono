@@ -6,6 +6,7 @@ import { travailRestantMin } from '../programme.js';
 import { decoder, couper, etatTrajet, minutesTravaillees, trajetActif, debutProchainTrajet, etapeMarche, mettreANiveauObligatoire, minutesDepuis, bornesEtape, minutesAuPoint, densifier, tronquer, encoder, simplifier, kmParType, toursTerre, morceauxCarte, posCarte, distanceKm, VOYAGE_OBLIGATOIRE } from '../voyage.js';
 import { compacterTrajet, etatAutre } from '../partage.js';
 import { statsCombat } from '../stats.js';
+import { friseDe, joursDe } from '../combat-histoire.js';
 import { construireVoyageObligatoire, chercherLieux, lieuProche, itineraires, combinerItineraires, marcheParcours, avecParcours } from '../routage.js';
 
 import { marqueur, bleuir, couleurTrace } from './apparence.js';
@@ -249,7 +250,10 @@ export function infosPartage(ctx) {
   const reste = et.arrive ? '' : encoder(simplifier(t.etapes.flatMap((x, i) => { const k = bornesEtape(t, i, et); return i < et.etape ? [] : couper(decoder(x.poly), k)[1]; }), 0.5));
   const pz = ctx.programme?.pauses?.at(-1);
   const travaille = !!ctx.enCours || (!!ctx.programme && !(pz && pz.a == null) && travailRestantMin(ctx.programme, ctx.maintenant) > 0);
-  const stats = statsCombat(segmentsParJour(ctx.blocs, ctx.enCours, ctx.maintenant), ctx.aujourdHui);
+  const segsC = segmentsParJour(ctx.blocs, ctx.enCours, ctx.maintenant);
+  const stats = statsCombat(segsC, ctx.aujourdHui);
+  stats.frise = friseDe(segsC, stats.s);
+  stats.jours = joursDe(segsC);
   { const k = kmParType(ctx.voyages, minutesTotal(ctx)); stats.km = { pied: k.pied, train: k.train, bateau: k.bateau, avion: k.avion, total: k.pied + k.train + k.bateau + k.avion }; }
   return { stats, look: ctx.boutique?.porte || {}, travaille, minTotal: Math.round(total * 1000) / 1000, trajetActif: compacterTrajet(t), chemin: { fait, reste }, nom: nomPerso(ctx), trajet: t.nom, pos: et.pos, pct: et.pct, km24: kmEntre(ctx.voyages, total - r, total),
     etape: et.arrive ? `Arrivé : ${t.arrivee?.nom || ''}` : libelleEtape(t.etapes[et.etape]) };
