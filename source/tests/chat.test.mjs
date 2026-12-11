@@ -43,3 +43,11 @@ test('à répondre se compte conversation par conversation', () => {
   const m = [{ id: 1, user_id: 'b', destinataire: 'a' }, { id: 2, user_id: 'c', destinataire: null }, { id: 3, user_id: 'a', destinataire: null }];
   assert.deepEqual(aRepondre(m, 'a', 0).map((x) => x.id), [1]);
 });
+import { clotDiscussion } from '../src/chat.js';
+test('un message qui finit par :poulet: ne demande pas de réponse', () => {
+  assert.equal(clotDiscussion(':poulet:'), true);
+  assert.equal(clotDiscussion('ok à demain :poulet:  '), true);
+  assert.equal(clotDiscussion(':poulet: tu viens ?'), false);
+  const m = [{ id: 1, user_id: 'b', texte: 'ça va ?' }, { id: 2, user_id: 'a', texte: 'oui et toi' }, { id: 3, user_id: 'b', texte: 'top :poulet:' }];
+  assert.deepEqual(aRepondre(m, 'a', 0), []);
+});

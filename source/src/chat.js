@@ -79,6 +79,9 @@ export function creerChatDemo() {
   };
 }
 
+/** Un message qui se termine par la poule (:poulet:) clôt l'échange : pas besoin d'y répondre. */
+export const clotDiscussion = (texte) => /:poulet:\s*$/.test(String(texte || ''));
+
 /** Conversation d'un message : 'tous' pour le fil commun, sinon l'identifiant de l'autre personne. */
 export const convDe = (m, uid) => (m.destinataire ? (m.user_id === uid ? m.destinataire : m.user_id) : 'tous');
 
@@ -98,5 +101,5 @@ export function conversations(messages, uid) {
 export function aRepondre(messages, uid, depart) {
   const dernier = new Map();
   for (const m of messages) if (m.user_id === uid) { const c = convDe(m, uid); dernier.set(c, Math.max(dernier.get(c) || 0, m.id)); }
-  return messages.filter((m) => m.user_id !== uid && m.id > Math.max(depart || 0, dernier.get(convDe(m, uid)) || 0));
+  return messages.filter((m) => m.user_id !== uid && !clotDiscussion(m.texte) && m.id > Math.max(depart || 0, dernier.get(convDe(m, uid)) || 0));
 }

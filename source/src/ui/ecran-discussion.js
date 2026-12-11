@@ -92,7 +92,7 @@ function pickerHtml(ctx) {
   return `<div class="picker-d">${Object.entries(EMOTES).map(([id, nom]) => a.has(id)
     ? `<button class="em-btn" data-emote="${id}" title="${esc(nom)}">${dessinEmote(id)}<span>${esc(nom)}</span></button>`
     : `<button class="em-btn verrou" data-emote-verrou="${id}" title="${esc(nom)} : ${esc(SOURCE_EMOTE[id] || 'succès')}">${dessinEmote(id)}<span>${esc(SOURCE_EMOTE[id] || 'Succès')}</span></button>`).join('')}
-    <p class="h" style="grid-column:1/-1;font-size:12px;margin:4px 0 0">Les emotes grisées se gagnent dans Activité → Succès.</p></div>`;
+    <p class="h" style="grid-column:1/-1;font-size:12px;margin:4px 0 0">Finis un message par Picore picore pour clore l'échange : l'autre n'aura pas à répondre. Les emotes grisées se gagnent dans Activité → Succès.</p></div>`;
 }
 
 function marquerLu() {
@@ -225,19 +225,25 @@ export function majBlocage() {
       <div class="titre-bl" id="bl-titre"></div>
       <div class="msgs-bl"></div>
       <div class="rapide-bl"></div>
+      <button type="button" class="picore-bl" id="bl-picore">${dessinEmote('poulet')}<span><b>Picore picore</b><br>Répondre et clore : l'autre n'aura pas à répondre</span></button>
       <form class="saisie-d" id="bl-form">
         ${ctx.reglages.nomPersonnage ? '' : '<input id="bl-nom" maxlength="30" placeholder="Ton nom (visible par les autres)" required>'}
         <textarea id="bl-texte" rows="2" maxlength="${LONGUEUR_MAX}" placeholder="${conv === 'tous' ? 'Ta réponse à tout le monde…' : 'Ta réponse, en privé…'}"></textarea>
         <button class="achat envoi-d">Répondre</button>
       </form>
       <p class="erreur" id="bl-err" role="alert"></p>
-      <p class="h" style="font-size:12px;margin:2px 0 0;text-align:center">Le chrono continue de tourner. Tu retrouves l'appli dès que tu as répondu.</p>
+      <p class="h" style="font-size:12px;margin:2px 0 0;text-align:center">Le chrono continue de tourner. Tu retrouves l'appli dès que tu as répondu. Un message qui finit par Picore picore n'oblige pas l'autre à répondre.</p>
     </div>`;
     document.body.appendChild(el);
     document.body.classList.add('bloque-d');
     const ta = el.querySelector('#bl-texte');
     ta.value = D.brouillonBloc;
     ta.oninput = () => { D.brouillonBloc = ta.value; };
+    el.querySelector('#bl-picore').onclick = () => {
+      D.brouillonBloc = (D.brouillonBloc.trim() ? D.brouillonBloc.replace(/\s*$/, ' ') : '') + ':poulet:';
+      el.querySelector('#bl-texte').value = D.brouillonBloc;
+      el.querySelector('#bl-form').requestSubmit();
+    };
     el.querySelector('#bl-form').onsubmit = async (e) => {
       e.preventDefault();
       const c = D.lireCtx();

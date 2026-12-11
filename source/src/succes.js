@@ -7,7 +7,7 @@ const de = (nom) => (/^[aeiouyéèêàâîôûh]/i.test(nom) ? "d'" : 'de ') + n
 const nb = (n) => n.toLocaleString('fr-FR').replace(/ | /g, ' ');
 
 /** Emotes offertes à tout le monde. */
-export const EMOTES_GRATUITES = ['pouce', 'coeur', 'salut'];
+export const EMOTES_GRATUITES = ['poulet', 'pouce', 'coeur', 'salut'];
 
 const P = (n) => ({ type: 'pieces', n });
 const O = (id) => ({ type: 'objet', id });
@@ -60,7 +60,7 @@ export function calculerSucces({ segments, matieres }) {
   const journees = { 6: P(40), 8: E('fusee'), 10: E('dodo'), 12: P(250) };
   for (const [c, r] of Object.entries(journees)) ajout('journee-' + c, 'Grosses journées', `Journée de ${c} h`, `Travailler ${c} h dans la même journée`, maxJourH, +c, r);
 
-  const series = { 3: E('poulet'), 7: P(70), 14: E('danse'), 30: P(300), 60: E('arcenciel') };
+  const series = { 3: P(25), 7: P(70), 14: E('danse'), 30: P(300), 60: E('arcenciel') };
   for (const [c, r] of Object.entries(series)) ajout('serie-' + c, 'Régularité', `${c} jours de suite`, `Travailler au moins 30 min par jour, ${c} jours d'affilée`, serie, +c, r, 'j');
 
   ajout('leve-tot', 'Défis', 'Lève-tôt', 'Commencer à travailler avant 7 h du matin', tot, 1, E('soleil'), '');
@@ -112,6 +112,6 @@ export const SOURCE_OBJET = {
 /** D'où vient chaque emote (pour la discussion). */
 export const SOURCE_EMOTE = {
   cafe: '50 heures de travail', trophee: '100 heures de travail', feu: "3 h d'affilée", cerveau: "5 h d'affilée",
-  fusee: 'Journée de 8 h', dodo: 'Journée de 10 h', poulet: '3 jours de suite', danse: '14 jours de suite', arcenciel: '60 jours de suite',
+  fusee: 'Journée de 8 h', dodo: 'Journée de 10 h', danse: '14 jours de suite', arcenciel: '60 jours de suite',
   soleil: 'Lève-tôt (avant 7 h)', chouette: 'Oiseau de nuit (après 23 h)', escargot: '4 matières dans une journée',
 };
