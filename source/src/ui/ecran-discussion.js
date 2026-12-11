@@ -1,5 +1,5 @@
 import { esc } from '../defauts.js';
-import { fusionner, nonLus, preparerTexte, aRepondre, LONGUEUR_MAX } from '../chat.js';
+import { fusionner, preparerTexte, aRepondre, convDe, messagesDe, conversations, LONGUEUR_MAX } from '../chat.js';
 import { emotesPossedees } from '../succes.js';
 import { SOURCE_EMOTE } from '../succes.js';
 import { EMOTES, dessinEmote, texteAvecEmotes } from './emotes.js';
@@ -7,15 +7,24 @@ import { bonhomme, habiller } from './apparence.js';
 import { ADMIN_UID } from '../admin.js';
 
 // État partagé de la discussion (chargée une fois, puis tenue à jour en direct).
-const D = { lireCtx: null, brouillonBloc: '', envoiBloc: false, chat: null, messages: [], charge: false, erreur: '', brouillon: '', picker: false, envoi: false, avertir: () => {}, choisi: null };
+const D = { conv: 'tous', personnes: [], lireCtx: null, brouillonBloc: '', envoiBloc: false, chat: null, messages: [], charge: false, erreur: '', brouillon: '', picker: false, envoi: false, avertir: () => {}, choisi: null };
 
-const lireVu = () => { try { return +localStorage.getItem('chrono.chatVu') || 0; } catch { return 0; } };
-const ecrireVu = (id) => { try { localStorage.setItem('chrono.chatVu', String(id)); } catch { /* stockage indisponible */ } };
+// dernier message lu, conversation par conversation ({ tous: 12, <id>: 30, _: point de départ })
+const lireVus = () => { try { const v = localStorage.getItem('chrono.chatVus'); if (v) return JSON.parse(v); const ancien = +localStorage.getItem('chrono.chatVu') || 0; return ancien ? { _: ancien } : {}; } catch { return {}; } };
+const ecrireVus = (v) => { try { localStorage.setItem('chrono.chatVus', JSON.stringify(v)); } catch { /* stockage indisponible */ } };
+const lireVu = () => lireVus()._ || 0;
+const ecrireVu = (id) => ecrireVus({ ...lireVus(), _: id });
+const vuDe = (conv) => { const v = lireVus(); return Math.max(v[conv] || 0, v._ || 0); };
+const nonLusDe = (conv) => (D.chat ? messagesDe(D.messages, D.chat.uid, conv).filter((m) => m.user_id !== D.chat.uid && m.id > vuDe(conv)).length : 0);
 
 const lireDepart = () => { try { return +localStorage.getItem('chrono.chatDepart') || 0; } catch { return 0; } };
 const ecrireDepart = (id) => { try { localStorage.setItem('chrono.chatDepart', String(id)); } catch { /* stockage indisponible */ } };
 
-export const nbNonLus = () => (D.chat ? nonLus(D.messages, D.chat.uid, lireVu()) : 0);
+export const nbNonLus = () => (D.chat ? D.messages.filter((m) => m.user_id !== D.chat.uid && m.id > vuDe(convDe(m, D.chat.uid))).length : 0);
+
+const nomDe = (id) => (id === 'tous' ? 'Tout le monde' : D.personnes.find((p) => p.id === id)?.nom || D.messages.find((m) => m.user_id === id)?.nom || 'Quelqu\'un');
+const lookDe = (id) => D.personnes.find((p) => p.id === id)?.look || [...D.messages].reverse().find((m) => m.user_id === id)?.look || {};
+function chargerPersonnes() { D.chat?.personnes?.().then((p) => { D.personnes = p; D.avertir(); }).catch(() => {}); }
 
 /** Lance la discussion : premier chargement, écoute en direct et relève de secours toutes les 30 s. */
 export function demarrerChat(chat, avertir, lireCtx) {
@@ -29,6 +38,8 @@ export function demarrerChat(chat, avertir, lireCtx) {
   chat.charger().then((m) => { D.messages = m; D.charge = true; D.erreur = ''; if (!lireVu() && m.length) ecrireVu(m.at(-1).id); if (!lireDepart()) ecrireDepart(m.at(-1)?.id || 1); D.avertir(); })
     .catch(() => { D.erreur = 'Discussion indisponible pour l\'instant.'; D.charge = true; D.avertir(); });
   try { chat.ecouter((m) => recevoir([m]), (id) => { D.messages = D.messages.filter((x) => x.id !== id); D.avertir(); }); } catch { /* le direct est un bonus */ }
+  chargerPersonnes();
+  setInterval(chargerPersonnes, 5 * 60e3);
   setInterval(() => {
     if (!D.charge || document.hidden) return;
     chat.apres(D.messages.at(-1)?.id || 0).then(recevoir).catch(() => {});
@@ -44,7 +55,7 @@ const jourDe = (iso) => {
   return d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
 };
 
-function avatar(m) {
+function avatar(m, taille = '') {
   const look = m.look || {};
   const svg = bonhomme(look, 'accueil').replace('viewBox="0 0 48 58" width="40" height="48"', 'viewBox="7 -1 34 32" width="30" height="28"');
   return `<span class="avatar-d">${habiller(svg, look).replace(/id="bh-/g, `id="d${m.id}-`).replace(/url\(#bh-/g, `url(#d${m.id}-`)}</span>`;
@@ -53,10 +64,11 @@ function avatar(m) {
 function listeHtml(uid) {
   if (!D.charge) return '<p class="h vide-d">Chargement…</p>';
   if (D.erreur) return `<p class="erreur vide-d">${esc(D.erreur)}</p>`;
-  if (!D.messages.length) return '<p class="h vide-d">Aucun message. Lance la conversation !</p>';
+  const liste = messagesDe(D.messages, uid, D.conv);
+  if (!liste.length) return `<p class="h vide-d">${D.conv === 'tous' ? 'Aucun message. Lance la conversation !' : `Écris à ${esc(nomDe(D.conv))} : seuls vous deux verrez ces messages.`}</p>`;
   let jour = '', prec = null;
   const admin = uid === ADMIN_UID;
-  return D.messages.map((m) => {
+  return liste.map((m) => {
     const j = jourDe(m.cree);
     const sep = j !== jour ? `<div class="jour-d">${esc(j)}</div>` : '';
     if (j !== jour) prec = null;
@@ -83,7 +95,21 @@ function pickerHtml(ctx) {
     <p class="h" style="grid-column:1/-1;font-size:12px;margin:4px 0 0">Les emotes grisées se gagnent dans Activité → Succès.</p></div>`;
 }
 
-function marquerLu() { const d = D.messages.at(-1); if (d && d.id > lireVu()) ecrireVu(d.id); }
+function marquerLu() {
+  const d = messagesDe(D.messages, D.chat?.uid, D.conv).at(-1);
+  if (d && d.id > vuDe(D.conv)) ecrireVus({ ...lireVus(), [D.conv]: d.id });
+}
+
+function barreHtml() {
+  const uid = D.chat.uid, ordre = conversations(D.messages, uid).map((c) => c.id);
+  const ids = ['tous', ...ordre.filter((x) => x !== 'tous'), ...D.personnes.map((p) => p.id).filter((x) => !ordre.includes(x)).sort((a, b) => nomDe(a).localeCompare(nomDe(b), 'fr'))];
+  return `<div class="convs-d" role="tablist">${[...new Set(ids)].map((id) => {
+    const n = id === D.conv ? 0 : nonLusDe(id);
+    return `<button role="tab" aria-selected="${id === D.conv}" class="conv-d ${id === D.conv ? 'actif' : ''}" data-conv="${esc(id)}">
+      ${id === 'tous' ? '<span class="tous-d">Tous</span>' : avatar({ id: 'c' + id.slice(0, 8), look: lookDe(id) })}
+      <span class="nom-c">${esc(id === 'tous' ? 'Tout le monde' : nomDe(id))}</span>${n ? `<span class="nb-c">${n}</span>` : ''}</button>`;
+  }).join('')}</div>`;
+}
 
 export function majDiscussion(zone, ctx) {
   const liste = zone.querySelector('.liste-d');
@@ -92,6 +118,8 @@ export function majDiscussion(zone, ctx) {
   liste.innerHTML = listeHtml(D.chat?.uid);
   if (enBas) liste.scrollTop = liste.scrollHeight;
   marquerLu();
+  const barre = zone.querySelector('.convs-d');
+  if (barre) { const x = barre.scrollLeft; barre.outerHTML = barreHtml(); const nb = zone.querySelector('.convs-d'); nb.scrollLeft = x; nb.querySelectorAll('[data-conv]').forEach((b) => b.onclick = () => { D.conv = b.dataset.conv; D.choisi = null; rendreDiscussion(zone, ctx); }); }
   brancherListe(zone, ctx);
   return true;
 }
@@ -127,11 +155,13 @@ export function rendreDiscussion(zone, ctx) {
   }
   const actif = document.activeElement?.id === 'd-texte';
   zone.innerHTML = `<div class="discussion">
+    ${barreHtml()}
+    ${D.conv !== 'tous' ? `<p class="prive-d">Conversation privée avec <b>${esc(nomDe(D.conv))}</b> · personne d'autre ne la voit</p>` : ''}
     <div class="liste-d" aria-live="polite">${listeHtml(D.chat.uid)}</div>
     ${D.picker ? pickerHtml(ctx) : ''}
     <form class="saisie-d" id="d-form">
       <button type="button" class="icone em-ouvrir ${D.picker ? 'actif' : ''}" id="d-emotes" aria-label="Emotes" title="Emotes">${dessinEmote('poulet')}</button>
-      <textarea id="d-texte" rows="1" maxlength="${LONGUEUR_MAX}" placeholder="Écris à tout le monde…">${esc(D.brouillon)}</textarea>
+      <textarea id="d-texte" rows="1" maxlength="${LONGUEUR_MAX}" placeholder="${D.conv === 'tous' ? 'Écris à tout le monde…' : `Écris à ${esc(nomDe(D.conv))}…`}">${esc(D.brouillon)}</textarea>
       <button class="achat envoi-d" id="d-envoi" ${D.envoi ? 'disabled' : ''}>Envoyer</button>
     </form>
     <p class="erreur" id="d-err" role="alert"></p>
@@ -147,6 +177,7 @@ export function rendreDiscussion(zone, ctx) {
   ta.oninput = () => { D.brouillon = ta.value; ajuster(); };
   ta.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !matchMedia('(pointer:coarse)').matches) { e.preventDefault(); zone.querySelector('#d-form').requestSubmit(); } };
   zone.querySelector('#d-emotes').onclick = () => { D.picker = !D.picker; rendreDiscussion(zone, ctx); };
+  zone.querySelectorAll('[data-conv]').forEach((b) => b.onclick = () => { D.conv = b.dataset.conv; D.choisi = null; D.avertir(); rendreDiscussion(zone, ctx); });
   zone.querySelectorAll('[data-emote]').forEach((b) => b.onclick = () => {
     const tok = `:${b.dataset.emote}:`;
     D.brouillon = D.brouillon ? D.brouillon.replace(/\s*$/, ' ') + tok : tok;
@@ -164,7 +195,7 @@ export function rendreDiscussion(zone, ctx) {
     if (!texte || D.envoi) return;
     D.envoi = true;
     try {
-      const m = await D.chat.envoyer({ nom, texte, look: ctx.boutique?.porte || {} });
+      const m = await D.chat.envoyer({ nom, texte, look: ctx.boutique?.porte || {}, destinataire: D.conv === 'tous' ? null : D.conv });
       D.messages = fusionner(D.messages, [m]);
       D.brouillon = ''; D.picker = false;
       majBlocage();
@@ -178,13 +209,17 @@ export function rendreDiscussion(zone, ctx) {
 // ——— Message reçu : il s'affiche en grand et bloque l'appli tant qu'on n'a pas répondu ———
 export function majBlocage() {
   const ctx = D.lireCtx?.();
-  const attente = D.chat && D.charge && ctx ? aRepondre(D.messages, D.chat.uid, lireDepart()) : [];
+  const tous = D.chat && D.charge && ctx ? aRepondre(D.messages, D.chat.uid, lireDepart()) : [];
   let el = document.getElementById('blocage-d');
-  if (!attente.length) { if (el) { el.remove(); document.body.classList.remove('bloque-d'); } return; }
+  if (!tous.length) { if (el) { el.remove(); document.body.classList.remove('bloque-d'); } return; }
+  // une conversation à la fois : celle du message en attente le plus ancien
+  const conv = convDe(tous[0], D.chat.uid), attente = tous.filter((m) => convDe(m, D.chat.uid) === conv);
+  if (el && el.dataset.conv !== conv) { el.remove(); el = null; }
   const nouveau = !el;
   if (nouveau) {
     el = document.createElement('div');
     el.id = 'blocage-d';
+    el.dataset.conv = conv;
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'bl-titre');
     el.innerHTML = `<div class="carte-bl">
       <div class="titre-bl" id="bl-titre"></div>
@@ -192,7 +227,7 @@ export function majBlocage() {
       <div class="rapide-bl"></div>
       <form class="saisie-d" id="bl-form">
         ${ctx.reglages.nomPersonnage ? '' : '<input id="bl-nom" maxlength="30" placeholder="Ton nom (visible par les autres)" required>'}
-        <textarea id="bl-texte" rows="2" maxlength="${LONGUEUR_MAX}" placeholder="Ta réponse…"></textarea>
+        <textarea id="bl-texte" rows="2" maxlength="${LONGUEUR_MAX}" placeholder="${conv === 'tous' ? 'Ta réponse à tout le monde…' : 'Ta réponse, en privé…'}"></textarea>
         <button class="achat envoi-d">Répondre</button>
       </form>
       <p class="erreur" id="bl-err" role="alert"></p>
@@ -214,7 +249,7 @@ export function majBlocage() {
       if (!texte || D.envoiBloc) return;
       D.envoiBloc = true;
       try {
-        const m = await D.chat.envoyer({ nom, texte, look: c.boutique?.porte || {} });
+        const m = await D.chat.envoyer({ nom, texte, look: c.boutique?.porte || {}, destinataire: conv === 'tous' ? null : conv });
         D.messages = fusionner(D.messages, [m]);
         D.brouillonBloc = '';
         D.envoiBloc = false;
@@ -224,7 +259,7 @@ export function majBlocage() {
     setTimeout(() => ta.focus(), 50);
   }
   const noms = [...new Set(attente.map((m) => m.nom))];
-  el.querySelector('#bl-titre').textContent = `${noms.join(', ')} ${noms.length > 1 ? 'vous ont' : "t'a"} écrit`.replace('vous ont', "t'ont");
+  el.querySelector('#bl-titre').textContent = conv === 'tous' ? `${noms.join(', ')} ${noms.length > 1 ? "t'ont" : "t'a"} écrit` : `${noms[0]} t'a écrit en privé`;
   el.querySelector('.msgs-bl').innerHTML = attente.slice(-6).map((m) => `<div class="msg-bl"><b>${esc(m.nom)}</b><span class="h"> · ${heure(m.cree)}</span><div class="texte-bl">${texteAvecEmotes(esc(m.texte).replace(/\n/g, '<br>'))}</div></div>`).join('')
     + (attente.length > 6 ? `<p class="h" style="font-size:12px">+ ${attente.length - 6} message${attente.length - 6 > 1 ? 's' : ''} plus ancien${attente.length - 6 > 1 ? 's' : ''}</p>` : '');
   const ems = emotesPossedees(ctx.boutique);

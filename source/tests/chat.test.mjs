@@ -25,3 +25,21 @@ test('à répondre : les messages des autres après notre dernier message', () =
   assert.deepEqual(aRepondre(m, 'a', 4), []);
   assert.deepEqual(aRepondre([...m, { id: 5, user_id: 'a' }], 'a', 0), []);
 });
+import { convDe, messagesDe, conversations } from '../src/chat.js';
+test('conversations privées : chacun voit le fil à deux, le général reste à part', () => {
+  const m = [
+    { id: 1, user_id: 'b', destinataire: null }, { id: 2, user_id: 'b', destinataire: 'a' },
+    { id: 3, user_id: 'a', destinataire: 'b' }, { id: 4, user_id: 'c', destinataire: 'a' },
+  ];
+  assert.equal(convDe(m[1], 'a'), 'b');
+  assert.equal(convDe(m[2], 'a'), 'b');
+  assert.equal(convDe(m[0], 'a'), 'tous');
+  assert.deepEqual(messagesDe(m, 'a', 'b').map((x) => x.id), [2, 3]);
+  assert.deepEqual(messagesDe(m, 'a', 'tous').map((x) => x.id), [1]);
+  assert.deepEqual(conversations(m, 'a').map((c) => c.id), ['c', 'b', 'tous']);
+});
+test('à répondre se compte conversation par conversation', () => {
+  // répondre dans le fil commun ne compte pas comme réponse au message privé
+  const m = [{ id: 1, user_id: 'b', destinataire: 'a' }, { id: 2, user_id: 'c', destinataire: null }, { id: 3, user_id: 'a', destinataire: null }];
+  assert.deepEqual(aRepondre(m, 'a', 0).map((x) => x.id), [1]);
+});

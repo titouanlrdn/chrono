@@ -18,10 +18,10 @@ export function fusionner(liste, nouveaux) {
 export const nonLus = (messages, uid, dernierVu) => messages.filter((m) => m.id > (dernierVu || 0) && m.user_id !== uid).length;
 
 export function creerChat(client, uid) {
-  const COLS = 'id, user_id, nom, texte, look, cree';
+  const COLS = 'id, user_id, destinataire, nom, texte, look, cree';
   return {
     uid,
-    async charger(limite = 150) {
+    async charger(limite = 400) {
       const { data, error } = await client.from('messages').select(COLS).order('id', { ascending: false }).limit(limite);
       if (error) throw error;
       return (data || []).reverse();
@@ -31,8 +31,13 @@ export function creerChat(client, uid) {
       if (error) throw error;
       return data || [];
     },
-    async envoyer({ nom, texte, look }) {
-      const { data, error } = await client.from('messages').insert({ nom: String(nom).slice(0, 30), texte, look: look || null }).select(COLS).single();
+    async personnes() {
+      const { data, error } = await client.from('voyageurs').select('user_id, nom, look').neq('user_id', uid).limit(300);
+      if (error) throw error;
+      return (data || []).map((p) => ({ id: p.user_id, nom: p.nom, look: p.look }));
+    },
+    async envoyer({ nom, texte, look, destinataire = null }) {
+      const { data, error } = await client.from('messages').insert({ nom: String(nom).slice(0, 30), texte, look: look || null, destinataire }).select(COLS).single();
       if (error) throw error;
       return data;
     },
@@ -63,22 +68,35 @@ export function creerChatDemo() {
     uid: 'demo',
     async charger() { return msgs.slice(); },
     async apres(id) { return msgs.filter((m) => m.id > id); },
-    async envoyer({ nom, texte, look }) { const m = { id: n++, user_id: 'demo', nom, texte, look, cree: new Date().toISOString() }; msgs.push(m); return m; },
+    async personnes() { return [{ id: 'x', nom: 'Joane', look: { couleur: 'rose' } }, { id: 'y', nom: 'Geoffroy', look: { couleur: 'vert' } }]; },
+    async envoyer({ nom, texte, look, destinataire = null }) { const m = { id: n++, user_id: 'demo', destinataire, nom, texte, look, cree: new Date().toISOString() }; msgs.push(m); return m; },
     async supprimer(id) { msgs = msgs.filter((m) => m.id !== id); },
     ecouter(surNouveau) {
       // essai : window.__messageEssai('Salut') simule un message reçu
-      if (typeof window !== 'undefined') window.__messageEssai = (texte, nom = 'Joane') => { const m = { id: n++, user_id: 'x', nom, texte, cree: new Date().toISOString() }; msgs.push(m); surNouveau(m); };
+      if (typeof window !== 'undefined') window.__messageEssai = (texte, nom = 'Joane', prive = false) => { const m = { id: n++, user_id: nom === 'Joane' ? 'x' : 'y', destinataire: prive ? 'demo' : null, nom, texte, cree: new Date().toISOString() }; msgs.push(m); surNouveau(m); };
       return () => {};
     },
   };
 }
 
+/** Conversation d'un message : 'tous' pour le fil commun, sinon l'identifiant de l'autre personne. */
+export const convDe = (m, uid) => (m.destinataire ? (m.user_id === uid ? m.destinataire : m.user_id) : 'tous');
+
+export const messagesDe = (messages, uid, conv) => messages.filter((m) => convDe(m, uid) === conv);
+
+/** Conversations existantes, la plus récente d'abord. */
+export function conversations(messages, uid) {
+  const der = new Map();
+  for (const m of messages) der.set(convDe(m, uid), m.id);
+  return [...der.entries()].sort((a, b) => b[1] - a[1]).map(([id, dernier]) => ({ id, dernier }));
+}
+
 /**
- * Messages reçus auxquels on n'a pas encore répondu : ceux des autres arrivés après
- * notre dernier message (ou après le point de départ, pour ne pas rouvrir l'historique).
+ * Messages reçus auxquels on n'a pas encore répondu : dans chaque conversation, ceux des autres
+ * arrivés après notre dernier message (et après le point de départ, pour ne pas rouvrir l'historique).
  */
 export function aRepondre(messages, uid, depart) {
-  let dernier = depart || 0;
-  for (const m of messages) if (m.user_id === uid && m.id > dernier) dernier = m.id;
-  return messages.filter((m) => m.user_id !== uid && m.id > dernier);
+  const dernier = new Map();
+  for (const m of messages) if (m.user_id === uid) { const c = convDe(m, uid); dernier.set(c, Math.max(dernier.get(c) || 0, m.id)); }
+  return messages.filter((m) => m.user_id !== uid && m.id > Math.max(depart || 0, dernier.get(convDe(m, uid)) || 0));
 }
