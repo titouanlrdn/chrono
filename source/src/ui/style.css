@@ -662,9 +662,9 @@ a.bouton{display:inline-flex;align-items:center;justify-content:center;text-deco
 @keyframes tourne-aura{to{transform:rotate(360deg)}}
 .aura-etoiles .tourne-aura{animation-duration:4s}
 .bh.effet-arcenciel{animation:arc-bh 3s linear infinite}
-@keyframes arc-bh{to{filter:hue-rotate(360deg)}}
+@keyframes arc-bh{from{filter:drop-shadow(0 2px 2px rgba(0,0,0,.3)) hue-rotate(0deg) saturate(1.25)}to{filter:drop-shadow(0 2px 2px rgba(0,0,0,.3)) hue-rotate(360deg) saturate(1.25)}}
 .bh.effet-dore{animation:dore-bh 2.4s ease-in-out infinite}
-@keyframes dore-bh{0%,100%{filter:drop-shadow(0 0 1px #ffd84a) brightness(1)}50%{filter:drop-shadow(0 0 6px #ffc61a) drop-shadow(0 0 2px #fff3b0) brightness(1.12)}}
+@keyframes dore-bh{0%,100%{filter:drop-shadow(0 2px 2px rgba(0,0,0,.3)) drop-shadow(0 0 1px #ffd84a) brightness(1)}50%{filter:drop-shadow(0 2px 2px rgba(0,0,0,.3)) drop-shadow(0 0 7px #ffc61a) brightness(1.14)}}
 
 /* ——— Discussion ——— */
 .discussion{display:flex;flex-direction:column;gap:8px;height:calc(100dvh - 190px);min-height:360px}
