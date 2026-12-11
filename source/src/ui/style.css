@@ -781,3 +781,7 @@ body.bloque-d{overflow:hidden}
 .prio-m{color:#e0213a;opacity:1}
 .prio-t{display:block;font-family:Inter,system-ui,sans-serif;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#e0213a;margin-bottom:2px}
 .saisie-d{flex-wrap:nowrap}
+.faits-d{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;flex:none;padding:1px 0}
+.faits-d::-webkit-scrollbar{display:none}
+.fait-d{flex:none;min-height:34px;padding:0 12px;border-radius:999px;font-size:13.5px;white-space:nowrap}
+.fait-d:active{background:var(--soft)}

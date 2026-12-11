@@ -6,6 +6,10 @@ import { EMOTES, dessinEmote, texteAvecEmotes } from './emotes.js';
 import { bonhomme, habiller } from './apparence.js';
 import { ADMIN_UID } from '../admin.js';
 
+// Messages tout faits (un appui les met dans le champ, on peut les modifier avant d'envoyer).
+export const TOUT_FAITS = ['Tu es où ?', 'Tu fais une pause à quelle heure ?', 'Pause ?', 'Tu déjeunes à quelle heure ?', 'On bosse ensemble ?', 'Tu travailles quoi ?', 'Je suis à la bibli', "J'arrive"];
+export const REPONSES_RAPIDES = ['Oui', 'Non', 'Dans 10 min', 'À 12 h 30', 'Je suis à la bibli', "J'arrive", 'Pas maintenant'];
+
 // État partagé de la discussion (chargée une fois, puis tenue à jour en direct).
 const D = { prio: false, conv: 'tous', personnes: [], lireCtx: null, brouillonBloc: '', envoiBloc: false, chat: null, messages: [], charge: false, erreur: '', brouillon: '', picker: false, envoi: false, avertir: () => {}, choisi: null };
 
@@ -159,6 +163,7 @@ export function rendreDiscussion(zone, ctx) {
     ${D.conv !== 'tous' ? `<p class="prive-d">Conversation privée avec <b>${esc(nomDe(D.conv))}</b> · personne d'autre ne la voit</p>` : ''}
     <div class="liste-d" aria-live="polite">${listeHtml(D.chat.uid)}</div>
     ${D.picker ? pickerHtml(ctx) : ''}
+    <div class="faits-d">${TOUT_FAITS.map((t) => `<button type="button" class="fait-d" data-fait="${esc(t)}">${esc(t)}</button>`).join('')}</div>
     <form class="saisie-d" id="d-form">
       <button type="button" class="icone em-ouvrir ${D.picker ? 'actif' : ''}" id="d-emotes" aria-label="Emotes" title="Emotes">${dessinEmote('poulet')}</button>
       <textarea id="d-texte" rows="1" maxlength="${LONGUEUR_MAX}" placeholder="${D.conv === 'tous' ? 'Écris à tout le monde…' : `Écris à ${esc(nomDe(D.conv))}…`}">${esc(D.brouillon)}</textarea>
@@ -179,6 +184,10 @@ export function rendreDiscussion(zone, ctx) {
   ta.oninput = () => { D.brouillon = ta.value; ajuster(); };
   ta.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !matchMedia('(pointer:coarse)').matches) { e.preventDefault(); zone.querySelector('#d-form').requestSubmit(); } };
   zone.querySelector('#d-emotes').onclick = () => { D.picker = !D.picker; rendreDiscussion(zone, ctx); };
+  zone.querySelectorAll('[data-fait]').forEach((b) => b.onclick = () => {
+    D.brouillon = b.dataset.fait;
+    const t = zone.querySelector('#d-texte'); t.value = D.brouillon; ajuster(); t.focus(); t.setSelectionRange(t.value.length, t.value.length);
+  });
   zone.querySelector('#d-prio').onclick = () => { D.prio = !D.prio; rendreDiscussion(zone, ctx); };
   zone.querySelectorAll('[data-conv]').forEach((b) => b.onclick = () => { D.conv = b.dataset.conv; D.choisi = null; D.avertir(); rendreDiscussion(zone, ctx); });
   zone.querySelectorAll('[data-emote]').forEach((b) => b.onclick = () => {
@@ -227,6 +236,7 @@ export function majBlocage() {
     el.innerHTML = `<div class="carte-bl">
       <div class="titre-bl" id="bl-titre"></div>
       <div class="msgs-bl"></div>
+      <div class="faits-d">${REPONSES_RAPIDES.map((t) => `<button type="button" class="fait-d" data-bl-fait="${esc(t)}">${esc(t)}</button>`).join('')}</div>
       <div class="rapide-bl"></div>
 
       <form class="saisie-d" id="bl-form">
@@ -242,6 +252,7 @@ export function majBlocage() {
     const ta = el.querySelector('#bl-texte');
     ta.value = D.brouillonBloc;
     ta.oninput = () => { D.brouillonBloc = ta.value; };
+    el.querySelectorAll('[data-bl-fait]').forEach((b) => b.onclick = () => { D.brouillonBloc = b.dataset.blFait; ta.value = D.brouillonBloc; ta.focus(); });
     el.querySelector('#bl-form').onsubmit = async (e) => {
       e.preventDefault();
       const c = D.lireCtx();
