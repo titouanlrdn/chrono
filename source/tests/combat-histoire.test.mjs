@@ -78,3 +78,15 @@ testF('foyer actif selon l\'heure, retrait compris', () => {
   assertF.equal(ajouterFoyer([], 0.1, 0.1, 5).length, 1);
   assertF.equal(ajouterFoyer(Array.from({ length: 30 }, (_, i) => [0, 0, i]), 1, 1, 40).length, 20);
 });
+
+import { conquis, fenetre as fen2 } from '../src/combat-histoire.js';
+testF('l\'île se conquiert en 2 h cumulées pour la journée, 50 h pour le mois', () => {
+  const t0 = Date.UTC(2026, 11, 11, 8), H = 3600e3;
+  const f = { debut: t0 - 4 * H, fin: t0 + 10 * H, jours: ['2026-12-11', '2026-12-11'] };
+  const a = { frise: [[t0, t0 + H, '2026-12-11']], maj: new Date(t0 + 10 * H).toISOString() };
+  const b = { frise: [[t0, t0 + 0.5 * H, '2026-12-11']], maj: new Date(t0 + 10 * H).toISOString() };
+  assertF.equal(conquis([a, b], t0, 'jour', f), 0);
+  assertF.equal(conquis([a, b], t0 + 0.5 * H, 'jour', f), 0.5);
+  assertF.equal(conquis([a, b], t0 + 2 * H, 'jour', f), 0.75);
+  assertF.deepEqual(fen2('mois', '2026-12-11', '2026-12-07', t0, []).jours, ['2026-12-01', '2026-12-11']);
+});

@@ -27,6 +27,7 @@ export function joursDe(segments) {
 export function fenetre(periode, aujourdHui, debutSemaine, maintenant, joueurs = []) {
   if (periode === 'jour') return { debut: debutJour(aujourdHui), fin: maintenant, jours: [aujourdHui, aujourdHui] };
   if (periode === 'semaine') return { debut: debutJour(debutSemaine), fin: maintenant, jours: [debutSemaine, aujourdHui] };
+  if (periode === 'mois') { const p = aujourdHui.slice(0, 8) + '01'; return { debut: debutJour(p), fin: maintenant, jours: [p, aujourdHui] }; }
   const premiers = joueurs.flatMap((j) => Object.keys(j.jours || {})).sort();
   const p = premiers[0] || aujourdHui;
   return { debut: debutJour(p), fin: maintenant, jours: [p, aujourdHui] };
@@ -39,17 +40,17 @@ export function fenetre(periode, aujourdHui, debutSemaine, maintenant, joueurs =
  */
 export function minutesA(joueur, t, periode, f) {
   const frise = joueur.frise;
-  if (periode === 'total') {
+  if (periode === 'total' || periode === 'mois') {
     // jours d'avant la semaine partagée : au jour près ; ensuite, à la minute près grâce à la frise
     const jt = jourMetier(Math.min(t, f.fin));
     const premierFrise = frise?.length ? frise[0][2] : null;
     let m = 0;
     for (const [j, v] of Object.entries(joueur.jours || {})) {
-      if (premierFrise && j >= premierFrise) continue;
+      if ((premierFrise && j >= premierFrise) || j < f.jours[0]) continue;
       if (j < jt) m += v;
       else if (j === jt) m += v * Math.min(1, Math.max(0, (t - debutJour(j)) / (finJour(j) - debutJour(j))));
     }
-    if (frise) m += cumulFrise(frise, t, () => true, joueur);
+    if (frise) m += cumulFrise(frise, t, (j) => j >= f.jours[0], joueur);
     else if (!joueur.jours) return t >= f.fin ? joueur.min : joueur.min * ((t - f.debut) / Math.max(1, f.fin - f.debut));
     return m;
   }
@@ -92,20 +93,21 @@ export function poidsA(joueur, t, periode, f) {
   if (frise) {
     const [j0, j1] = f.jours;
     for (const [d, fi, j] of frise) {
-      if (d >= t || (periode !== 'total' && (j < j0 || j > j1))) continue;
+      if (d >= t || j < j0 || (periode !== 'total' && j > j1)) continue;
       const fin = joueur.travaille && fi >= Date.parse(joueur.maj || 0) - 2000 ? Math.max(fi, Math.min(t, fi + 12 * 3600e3)) : fi;
       w += morceau(d, Math.min(fin, t));
     }
   }
-  if (periode === 'total' && joueur.jours) {
+  const long = periode === 'total' || periode === 'mois';
+  if (long && joueur.jours) {
     const premierFrise = frise?.length ? frise[0][2] : null;
     for (const [j, v] of Object.entries(joueur.jours)) {
-      if ((premierFrise && j >= premierFrise) || debutJour(j) >= t) continue;
+      if ((premierFrise && j >= premierFrise) || j < f.jours[0] || debutJour(j) >= t) continue;
       const milieu = Math.min(t, (debutJour(j) + finJour(j)) / 2);
       w += v * Math.exp(-k * (t - milieu));
     }
   }
-  if (!frise && !(periode === 'total' && joueur.jours)) return minutesA(joueur, t, periode, f);
+  if (!frise && !(long && joueur.jours)) return minutesA(joueur, t, periode, f);
   return w;
 }
 
@@ -196,4 +198,12 @@ export function foyerA(foyers, t) {
 export function ajouterFoyer(foyers, x, y, t) {
   const l = (Array.isArray(foyers) ? foyers : []).filter((f) => Array.isArray(f) && f.length >= 3 && t - f[2] < 35 * 86400e3);
   return [...l, [x, y, t]].slice(-20);
+}
+
+/** Heures de travail cumulées (tous joueurs ensemble) pour conquérir toute l'île. */
+export const SEUIL_CONQUETE_H = { jour: 2, semaine: 10, mois: 50, total: 100 };
+/** Part de l'île conquise à l'instant t (0 = vierge, 1 = entièrement conquise). */
+export function conquis(joueurs, t, periode, f) {
+  const tot = joueurs.reduce((x, j) => x + minutesA(j, t, periode, f), 0);
+  return Math.min(1, tot / 60 / (SEUIL_CONQUETE_H[periode] || 2));
 }
