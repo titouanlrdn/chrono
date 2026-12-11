@@ -47,6 +47,21 @@ function simulation(js, periode, f) {
   return K.aff;
 }
 
+/** Parts de l'île (joueurs puis terres libres) à n + 1 moments de la période, d'après la simulation. */
+function serieCarte(f, n = 160) {
+  if (!K.sim) return [];
+  if (K.sim.serie && K.sim.serie.n === n) return K.sim.serie.pts;
+  const e = copierEtat(K.sim.initial), J = K.sim.journal, L = CASES_TERRE, fin = K.sim.calcule, pts = [];
+  let i = 0;
+  for (let k = 0; k <= n; k++) {
+    const t = f.debut + ((fin - f.debut) * k) / n;
+    while (i < J.length && J[i][3] <= t) { const [, o, g] = J[i++]; e.cnt[o]--; e.cnt[g]++; }
+    pts.push({ t, parts: e.cnt.map((x) => x / L) });
+  }
+  K.sim.serie = { n, pts };
+  return pts;
+}
+
 /** État de la carte à l'instant t du rejeu (on rejoue le journal dans l'ordre). */
 function etatRejeu(t) {
   if (!K.sim) return null;
@@ -131,7 +146,7 @@ export function contenuCombat(ctx) {
   const sansFrise = js.filter((j) => !j.frise && j.id !== 'moi');
   return `${adversaires}<div class="combat-reglages">${seg(PERIODES, 'cp', periode)}</div>
     <div class="carte combat ${K.plein ? 'plein' : ''}">
-      <div class="combat-actions"><button class="petit" id="cb-regles">Règles</button><button class="petit" id="cb-rejeu">${K.rejeu ? 'Arrêter le rejeu' : 'Revoir la bataille'}</button><button class="petit ${K.vise ? 'actif-v' : ''}" id="cb-viser">${K.vise ? 'Touche la carte…' : foyerA(ctx.reglages.combatFoyers, Date.now()) ? 'Déplacer mon foyer' : 'Poser un foyer'}</button>${foyerA(ctx.reglages.combatFoyers, Date.now()) ? '<button class="petit" id="cb-sans-cible">Retirer mon foyer</button>' : ''}<button class="petit" id="cb-plein">${K.plein ? 'Quitter le plein écran' : 'Plein écran'}</button></div>
+      <div class="combat-actions"><button class="petit" id="cb-regles">Règles</button>${K.voir != null ? '<button class="petit actif-v" id="cb-direct">Revenir au direct</button>' : ''}<button class="petit" id="cb-rejeu">${K.rejeu ? 'Arrêter le rejeu' : 'Revoir la bataille'}</button><button class="petit ${K.vise ? 'actif-v' : ''}" id="cb-viser">${K.vise ? 'Touche la carte…' : foyerA(ctx.reglages.combatFoyers, Date.now()) ? 'Déplacer mon foyer' : 'Poser un foyer'}</button>${foyerA(ctx.reglages.combatFoyers, Date.now()) ? '<button class="petit" id="cb-sans-cible">Retirer mon foyer</button>' : ''}<button class="petit" id="cb-plein">${K.plein ? 'Quitter le plein écran' : 'Plein écran'}</button></div>
       <div class="combat-scene">
         <div class="combat-terr-boite"><canvas id="cb-terr" class="combat-terr"></canvas>
           <div class="legende-ages">${(() => { const h = (RECUL[periode] || RECUL.jour).horizon; const lib = periode === 'total' ? ['à l\'instant', 'il y a 12 h', 'hier'] : [`à l'instant`, `il y a ${h / 2 === 1 ? '1 h' : `${String(h / 2).replace('.', ',')} h`}`, `il y a ${h} h`]; return `<span>Pris</span>${lib.map((t, i) => `<span class="lg-a"><i style="opacity:${[1, 0.55, 0.2][i]}"></i>${t}</span>`).join('')}`; })()}</div>
@@ -143,7 +158,7 @@ export function contenuCombat(ctx) {
       </div>
       <div class="sous">Qui domine, au fil ${periode === 'jour' ? 'de la journée' : periode === 'semaine' ? 'de la semaine' : 'du temps'}</div>
       <canvas id="cb-courbe" class="combat-courbe"></canvas>
-      <div class="courbe-axe"><span>${esc(heureCourte(f.debut, periode))}</span><span>maintenant</span></div>
+      <div class="courbe-axe"><span>${esc(heureCourte(f.debut, periode))}</span><span class="h">glisse le doigt pour remonter le temps</span><span>maintenant</span></div>
       <div class="sous">Journal de bataille</div>
       ${ev.length ? `<ol class="combat-journal">${ev.map((e) => `<li><span class="jt">${esc(heureCourte(e.t, periode))}</span><span class="cj-pt" style="background:${js[e.qui]?.couleur || '#999'}"></span><span>${esc(e.texte)}</span></li>`).join('')}</ol>` : '<p class="h" style="font-size:13px">Rien encore sur cette période.</p>'}
       ${sansFrise.length ? `<p class="h" style="font-size:12px">${esc(sansFrise.map((j) => j.nom).join(', '))} : l'historique heure par heure arrivera quand ${sansFrise.length > 1 ? 'ils auront' : 'il ou elle aura'} ouvert la dernière version de l'appli.</p>` : ''}
@@ -156,9 +171,10 @@ export function brancherCombat(el, ctx) {
     garderContre(id === 'tous' ? [] : l.includes(id) ? l.filter((x) => x !== id) : [...l, id]);
     K.cle = ''; ctx.rafraichir();
   });
-  el.querySelectorAll('[data-cp]').forEach((b) => b.onclick = () => { ctx.ui.combatPeriode = b.dataset.cp; K.cle = ''; K.rejeu = null; horlogeCarte(''); ctx.rafraichir(); });
+  el.querySelectorAll('[data-cp]').forEach((b) => b.onclick = () => { ctx.ui.combatPeriode = b.dataset.cp; K.cle = ''; K.rejeu = null; K.voir = null; horlogeCarte(''); ctx.rafraichir(); });
   el.querySelector('#cb-regles')?.addEventListener('click', ouvrirRegles);
   el.querySelector('#cb-rejeu')?.addEventListener('click', () => {
+    K.voir = null;
     if (K.rejeu) { K.rejeu = null; horlogeCarte(''); }
     else K.rejeu = { t0: performance.now(), duree: { jour: 14000, semaine: 20000, total: 24000 }[ctx.ui.combatPeriode] || 16000 };
     K.cle = ''; ctx.rafraichir();
@@ -175,6 +191,22 @@ export function brancherCombat(el, ctx) {
     K.vise = false;
     ctx.appliquer([{ op: 'set', cle: 'reglages', valeur: { ...ctx.reglages, combatFoyers: ajouterFoyer(ctx.reglages.combatFoyers, -1, -1, Date.now()) } }]);
   });
+  // la courbe sert de ligne du temps : on glisse le doigt pour voir l'île à n'importe quel moment
+  const courbe = el.querySelector('#cb-courbe');
+  if (courbe) {
+    const aller = (e) => {
+      const r = courbe.getBoundingClientRect(), a = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+      const f = fen(ctx, joueurs(ctx));
+      K.rejeu = null;
+      K.voir = a > 0.995 ? null : f.debut + (Date.now() - f.debut) * a;
+      if (K.voir == null) horlogeCarte('');
+      majCombat(el, ctx);
+    };
+    courbe.onpointerdown = (e) => { courbe.setPointerCapture?.(e.pointerId); K.glisse = true; aller(e); };
+    courbe.onpointermove = (e) => { if (K.glisse) aller(e); };
+    courbe.onpointerup = courbe.onpointercancel = () => { if (!K.glisse) return; K.glisse = false; ctx.rafraichir(); };
+  }
+  el.querySelector('#cb-direct')?.addEventListener('click', () => { K.voir = null; horlogeCarte(''); K.cle = ''; ctx.rafraichir(); });
   const terr = el.querySelector('#cb-terr');
   if (terr) {
     terr.classList.toggle('vise', !!K.vise);
@@ -194,6 +226,7 @@ export function brancherCombat(el, ctx) {
 }
 
 function dessinerCourbe(cv, js, s, curseur) {
+  if (!s.length) return;
   const r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
   cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
   const c = cv.getContext('2d'), W = cv.width, H = cv.height;
@@ -221,17 +254,20 @@ export function majCombat(el, ctx) {
   const periode = ctx.ui.combatPeriode || 'jour', f = fen(ctx, js);
   // rejeu : la période défile en accéléré
   let curseur = null;
-  let etatCarte = null;
+  let etatCarte = null, tVue = null;
   if (K.rejeu) {
     const a = Math.min(1, (performance.now() - K.rejeu.t0) / K.rejeu.duree);
-    const t = f.debut + (f.fin - f.debut) * (a * a * (3 - 2 * a));
-    simulation(js, periode, f);
-    etatCarte = a >= 1 ? null : etatRejeu(t);
-    const mins = js.map((j) => minutesA(j, t, periode, f));
-    js = js.map((j, k) => ({ ...j, min: mins[k], part: etatCarte ? etatCarte.cnt[k] / CASES_TERRE : j.part, tempsPart: partsDe(mins)[k], matiere: null, cible: null, travaille: a < 1 && j.frise ? j.frise.some(([d, fi]) => d <= t && t < fi) : false }));
-    horlogeCarte(new Date(t).toLocaleString('fr-FR', periode === 'jour' ? { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' } : periode === 'semaine' ? { weekday: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' } : { day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }));
-    curseur = (t - f.debut) / Math.max(1, f.fin - f.debut);
+    tVue = a >= 1 ? null : f.debut + (f.fin - f.debut) * (a * a * (3 - 2 * a));
     if (a >= 1) { K.rejeu = null; K.rej = null; setTimeout(() => { horlogeCarte(''); ctx.rafraichir(); }, 1500); }
+  } else if (K.voir != null) tVue = Math.max(f.debut, Math.min(Date.now(), K.voir));
+  if (tVue != null) {
+    const t = tVue;
+    simulation(js, periode, f);
+    etatCarte = etatRejeu(t);
+    const mins = js.map((j) => minutesA(j, t, periode, f));
+    js = js.map((j, k) => ({ ...j, min: mins[k], part: etatCarte ? etatCarte.cnt[k] / CASES_TERRE : j.part, tempsPart: partsDe(mins)[k], matiere: null, cible: null, endormi: false, travaille: j.frise ? j.frise.some(([d, fi]) => d <= t && t < fi) : false }));
+    horlogeCarte(new Date(t).toLocaleString('fr-FR', periode === 'jour' ? { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' } : periode === 'semaine' ? { weekday: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' } : { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }));
+    curseur = (t - f.debut) / Math.max(1, Date.now() - f.debut);
   }
   // dix minutes plus tôt, pour le compteur de cases conquises
   const avant = ile(js.map((j) => poidsA(j, Date.now() - 10 * 60e3, periode, f)));
@@ -244,7 +280,7 @@ export function majCombat(el, ctx) {
     l.querySelector('.cj-etat').textContent = j.travaille ? 'attaque' : j.endormi ? 'endormi' : '';
     l.querySelector('.cj-mat').innerHTML = j.matiere ? `<span class="pastille-mat" style="background:${esc(j.matiere.couleur || '#999')}"></span>${esc(j.matiere.nom)}` : '';
     l.querySelector('.cj-tp').textContent = `temps ${(j.tempsPart * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %`;
-    const n = casesDe(j.part), dn = K.rejeu ? 0 : n - casesDe(avant[k]);
+    const n = casesDe(j.part), dn = tVue != null ? 0 : n - casesDe(avant[k]);
     l.querySelector('.cj-cases').textContent = `${n.toLocaleString('fr-FR')} cases${dn ? ` · ${dn > 0 ? '+' : '−'}${Math.abs(dn).toLocaleString('fr-FR')} en 10 min` : ''}`;
   }
   const t = zone.querySelector('#cb-terr');
@@ -252,11 +288,15 @@ export function majCombat(el, ctx) {
     const etat = etatCarte || simulation(js, periode, f);
     const L = CASES_TERRE, nL = etat.cnt[js.length];
     const jsCarte = [...js.map((j, k) => ({ ...j, part: etat.cnt[k] / L })), { id: 'libre', nom: 'Terres libres', part: nL / L, couleur: '#b8b0a2', look: {} }];
-    const cle = jsCarte.map((j, k) => `${j.id}:${etat.cnt[k]}:${j.travaille ? 1 : 0}:${j.endormi ? 1 : 0}:${j.cible ? j.cible.join(',') : ''}`).join('|') + (K.rejeu ? 'r' : '');
-    if (cle !== K.cle) { K.cle = cle; majCarte(jsCarte, { annonces: false, etat, horizon: K.rejeu ? 0 : (RECUL[periode] || RECUL.jour).horizon }); }
+    const cle = jsCarte.map((j, k) => `${j.id}:${etat.cnt[k]}:${j.travaille ? 1 : 0}:${j.endormi ? 1 : 0}:${j.cible ? j.cible.join(',') : ''}`).join('|') + (tVue != null ? 'r' : '');
+    if (cle !== K.cle) { K.cle = cle; majCarte(jsCarte, { annonces: false, etat, horizon: tVue != null ? 0 : (RECUL[periode] || RECUL.jour).horizon }); }
   }
   const cv = zone.querySelector('#cb-courbe');
-  if (cv && (K.rejeu || performance.now() - K.courbeT > 30e3 || !K.courbeT)) { K.courbeT = performance.now(); dessinerCourbe(cv, js, serie(js, periode, f, 100), curseur); }
+  if (cv && (tVue != null || K.courbeVue || performance.now() - K.courbeT > 30e3 || !K.courbeT)) {
+    K.courbeT = performance.now(); K.courbeVue = tVue != null;
+    simulation(js, periode, f);
+    dessinerCourbe(cv, [...js, { couleur: '#b8b0a2' }], serieCarte(f), curseur);
+  }
   const tri = [...js].sort((x, y) => y.min - x.min), att = js.filter((j) => j.travaille);
   const ecart = tri.length > 1 ? tri[0].min - tri[1].min : 0;
   const qui = (l) => {
