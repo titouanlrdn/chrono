@@ -6,7 +6,7 @@ import { combatAutre } from '../partage.js';
 import { couleurTrace } from './apparence.js';
 import { friseDe, joursDe, fenetre, minutesA, poidsA, ile, serie, journal, parts as partsDe, derniereAttaque } from '../combat-histoire.js';
 import { positionProgramme } from '../programme.js';
-import { majCarte, attacherCarte, horlogeCarte, casesDe, CASES_TERRE, agesConquete, effacerAges } from './combat-carte.js';
+import { majCarte, attacherCarte, horlogeCarte, casesDe, CASES_TERRE, agesConquete, effacerAges, cibleValide } from './combat-carte.js';
 
 // Dégradé des cases récemment prises : jusqu'où on regarde en arrière, et à quels moments (en heures).
 export const RECUL = {
@@ -44,7 +44,7 @@ function joueurs(ctx) {
   const pz = ctx.programme?.pauses?.at(-1);
   const pos = ctx.programme ? positionProgramme(ctx.programme, now) : null;
   const idM = ctx.enCours?.matiereId || (pos && !pos.termine && !pos.enPause && pos.etape?.type !== 'pause' ? pos.etape?.matiereId : null);
-  const liste = [{ matiere: idM ? { nom: ctx.nom(idM), couleur: ctx.couleur(idM) } : null, id: 'moi', nom: ctx.reglages.nomPersonnage || 'Toi', look: ctx.boutique?.porte || {}, min: moi[p] || 0, travaille: !!ctx.enCours || (!!ctx.programme && !(pz && pz.a == null)), couleur: couleurTrace(ctx.boutique?.porte), frise: friseDe(segs, deb), jours: joursDe(segs), maj: new Date(now).toISOString() }];
+  const liste = [{ matiere: idM ? { nom: ctx.nom(idM), couleur: ctx.couleur(idM) } : null, id: 'moi', nom: ctx.reglages.nomPersonnage || 'Toi', look: ctx.boutique?.porte || {}, min: moi[p] || 0, travaille: !!ctx.enCours || (!!ctx.programme && !(pz && pz.a == null)), couleur: couleurTrace(ctx.boutique?.porte), cible: cibleValide(ctx.reglages.combatCible) ? ctx.reglages.combatCible : null, frise: friseDe(segs, deb), jours: joursDe(segs), maj: new Date(now).toISOString() }];
   const prises = new Set([liste[0].couleur]);
   const coches = contre().filter((id) => K.autres.some((a) => a.user_id === id));
   [...K.autres].sort((x, y) => String(x.user_id).localeCompare(String(y.user_id))).forEach((a, i) => {
@@ -53,7 +53,7 @@ function joueurs(ctx) {
     if (prises.has(c)) c = PALETTE.find((x) => !prises.has(x)) || PALETTE[i % PALETTE.length];
     prises.add(c);
     const fr = a.stats?.frise?.filter((x) => x[2] >= deb);
-    liste.push({ matiere: a.travaille ? a.stats?.matiere || null : null, id: a.user_id, nom: a.nom, look: a.look || {}, min: (combatAutre(a, now, auj, deb) || {})[p] || 0, travaille: !!a.travaille, couleur: c, frise: fr?.length || a.stats?.frise ? fr : null, jours: a.stats?.jours || null, maj: a.maj });
+    liste.push({ matiere: a.travaille ? a.stats?.matiere || null : null, id: a.user_id, nom: a.nom, look: a.look || {}, min: (combatAutre(a, now, auj, deb) || {})[p] || 0, travaille: !!a.travaille, couleur: c, cible: cibleValide(a.stats?.cible) ? a.stats.cible : null, frise: fr?.length || a.stats?.frise ? fr : null, jours: a.stats?.jours || null, maj: a.maj });
   });
   const f = fenetre(p, auj, deb, now, liste);
   for (const j of liste) if (j.frise && (p !== 'total' || j.jours)) j.min = minutesA(j, now, p, f);
@@ -89,7 +89,7 @@ export function contenuCombat(ctx) {
   const sansFrise = js.filter((j) => !j.frise && j.id !== 'moi');
   return `${adversaires}<div class="combat-reglages">${seg(PERIODES, 'cp', periode)}</div>
     <div class="carte combat ${K.plein ? 'plein' : ''}">
-      <div class="combat-actions"><button class="petit" id="cb-regles">Règles</button><button class="petit" id="cb-rejeu">${K.rejeu ? 'Arrêter le rejeu' : 'Revoir la bataille'}</button><button class="petit" id="cb-plein">${K.plein ? 'Quitter le plein écran' : 'Plein écran'}</button></div>
+      <div class="combat-actions"><button class="petit" id="cb-regles">Règles</button><button class="petit" id="cb-rejeu">${K.rejeu ? 'Arrêter le rejeu' : 'Revoir la bataille'}</button><button class="petit ${K.vise ? 'actif-v' : ''}" id="cb-viser">${K.vise ? 'Touche la carte…' : ctx.reglages.combatCible ? 'Déplacer ma cible' : 'Viser un point'}</button>${ctx.reglages.combatCible ? '<button class="petit" id="cb-sans-cible">Retirer ma cible</button>' : ''}<button class="petit" id="cb-plein">${K.plein ? 'Quitter le plein écran' : 'Plein écran'}</button></div>
       <div class="combat-scene">
         <div class="combat-terr-boite"><canvas id="cb-terr" class="combat-terr"></canvas>
           <div class="legende-ages">${(() => { const h = (RECUL[periode] || RECUL.jour).horizon; const lib = periode === 'total' ? ['à l\'instant', 'il y a 12 h', 'hier'] : [`à l'instant`, `il y a ${h / 2 === 1 ? '1 h' : `${String(h / 2).replace('.', ',')} h`}`, `il y a ${h} h`]; return `<span>Pris</span>${lib.map((t, i) => `<span class="lg-a"><i style="opacity:${[1, 0.55, 0.2][i]}"></i>${t}</span>`).join('')}`; })()}</div>
@@ -126,6 +126,24 @@ export function brancherCombat(el, ctx) {
     try { if (K.plein) document.documentElement.requestFullscreen?.().catch(() => {}); else if (document.fullscreenElement) document.exitFullscreen?.(); } catch { /* plein écran du navigateur indisponible */ }
     K.cle = ''; ctx.rafraichir();
   });
+  // stratégie : viser un point de l'île pour y concentrer ses forces
+  const viserBtn = el.querySelector('#cb-viser');
+  viserBtn?.addEventListener('click', () => { K.vise = !K.vise; ctx.rafraichir(); });
+  el.querySelector('#cb-sans-cible')?.addEventListener('click', () => {
+    const n = { ...ctx.reglages }; delete n.combatCible;
+    K.vise = false; ctx.appliquer([{ op: 'set', cle: 'reglages', valeur: n }]);
+  });
+  const terr = el.querySelector('#cb-terr');
+  if (terr) {
+    terr.classList.toggle('vise', !!K.vise);
+    terr.onclick = (e) => {
+      if (!K.vise) return;
+      const r = terr.getBoundingClientRect();
+      const x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+      K.vise = false;
+      ctx.appliquer([{ op: 'set', cle: 'reglages', valeur: { ...ctx.reglages, combatCible: [Math.round(x * 1000) / 1000, Math.round(y * 1000) / 1000] } }]);
+    };
+  }
   if (!K.ecoutePlein) { K.ecoutePlein = true; document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && K.plein) { K.plein = false; ctx.rafraichir(); } }); }
   const t = el.querySelector('#cb-terr');
   if (t) { K.cle = ''; attacherCarte(t); }
@@ -192,7 +210,7 @@ export function majCombat(el, ctx) {
     const libre = js.every((j) => j.min <= 0) ? 1 : Math.max(0, 1 - js.reduce((x, j) => x + j.part, 0));
     if (js.every((j) => j.min <= 0)) js = js.map((j) => ({ ...j, part: 0 }));
     if (libre > 1e-4) js = [...js, { id: 'libre', nom: 'Terres libres', part: libre, couleur: '#b8b0a2', look: {} }];
-    const cle = js.map((j) => `${j.id}:${casesDe(j.part)}:${j.travaille ? 1 : 0}:${j.endormi ? 1 : 0}`).join('|');
+    const cle = js.map((j) => `${j.id}:${casesDe(j.part)}:${j.travaille ? 1 : 0}:${j.endormi ? 1 : 0}:${j.cible ? j.cible.join(',') : ''}`).join('|');
     if (cle !== K.cle) { K.cle = cle; majCarte(js, { annonces: false }); }
     if (K.rejeu) { effacerAges(); K.agesT = 0; }
     else if (!K.agesT || performance.now() - K.agesT > 60e3 || K.agesCle !== periode + js.map((j) => j.id).join('|')) {
@@ -247,11 +265,14 @@ function ouvrirRegles() {
     <p>Exemple : vous avez chacun travaillé 10 h. Tu t'arrêtes, l'autre fait 2 h par jour.</p>
     <table class="regles-t"><tr><th></th><th>Ta force</th><th>Sa force</th><th>Île</th></tr>
       <tr><td>Départ</td><td>10</td><td>10</td><td>50 / 50</td></tr><tr><td>3 jours après</td><td>5</td><td>10</td><td>11 / 89</td></tr><tr><td>6 jours après</td><td>2,5</td><td>9,8</td><td>2 / 98</td></tr></table>
-    <h3>4. Les périodes</h3>
+    <h3>4. Ta stratégie : viser un point</h3>
+    <p>Touche <b>Viser un point</b> puis un endroit de l'île : ton territoire <b>s'étire de ta capitale vers ce point</b>, comme une offensive. La cible apparaît sur la carte à ta couleur, et les autres la voient.</p>
+    <p>La stratégie change <b>la forme</b> de ton territoire, jamais sa taille : le nombre de cases reste fixé par ton temps de travail. Tu peux déplacer ou retirer ta cible quand tu veux.</p>
+    <h3>5. Les périodes</h3>
     <ul><li><b>Aujourd'hui</b> : seules les heures de la journée comptent ; l'usure joue à peine.</li>
       <li><b>Semaine</b> : les heures depuis lundi ; celles du lundi pèsent moins le dimanche.</li>
       <li><b>Total</b> : tout l'historique ; ce que tu as fait il y a un mois ne vaut presque plus rien.</li></ul>
-    <h3>5. Sur la carte</h3>
+    <h3>6. Sur la carte</h3>
     <ul><li><b>Attaque</b> : celui qui travaille a un front qui brille, des étincelles qui partent vers les autres, et sa matière en cours s'affiche.</li>
       <li><b>Endormi</b> : sans travail depuis plus d'un jour, ses frontières se fissurent (seulement visuel).</li>
       <li><b>Revoir la bataille</b> : la période défile en accéléré ; l'île part vierge et se conquiert au rythme des vraies heures de travail.</li>

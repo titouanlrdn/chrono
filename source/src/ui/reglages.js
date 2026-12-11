@@ -1,4 +1,5 @@
 import { esc, PALETTE } from '../defauts.js';
+import { TOUT_FAITS, REPONSES_RAPIDES, listeFaits } from './ecran-discussion.js';
 
 export function rendreReglages(el, ctx) {
   const r = ctx.reglages;
@@ -44,6 +45,13 @@ export function rendreReglages(el, ctx) {
     <div class="sous">Application</div>
     <p class="h" style="font-size:13px;margin:0 0 8px">Version du ${esc(typeof __VERSION__ !== 'undefined' ? __VERSION__ : 'dev')}</p>
     <div style="display:flex;align-items:center;gap:10px"><button id="r-maj">Forcer la mise à jour</button><span class="h" style="font-size:13px">${typeof __NUMERO__ !== 'undefined' && __NUMERO__ ? 'Version ' + esc(__NUMERO__) : ''}</span></div>
+    <div class="sous">Discussion</div>
+    <label class="champ">Messages tout faits <span class="h" style="font-size:12px">· un par ligne</span>
+      <textarea id="r-faits" rows="6" class="zone-r">${esc(listeFaits(r.messagesTousFaits, TOUT_FAITS).join('\n'))}</textarea></label>
+    <label class="champ">Réponses rapides aux messages prioritaires <span class="h" style="font-size:12px">· une par ligne</span>
+      <textarea id="r-reponses" rows="5" class="zone-r">${esc(listeFaits(r.reponsesRapides, REPONSES_RAPIDES).join('\n'))}</textarea></label>
+    <button id="r-faits-defaut" class="petit">Remettre les phrases par défaut</button>
+    <p class="h" id="r-faits-msg" role="status" style="font-size:13px"></p>
     <div class="sous">Compte</div>
     <button id="r-deco">Se déconnecter</button>
     ${ctx.admin ? `<div class="sous">Comptes</div>
@@ -100,6 +108,11 @@ export function rendreReglages(el, ctx) {
     el.querySelector('#r-imp').value = '';
   };
   el.querySelector('#r-deco').onclick = () => ctx.deconnecter();
+  const lignes = (v) => v.split('\n').map((x) => x.trim().slice(0, 80)).filter(Boolean).slice(0, 15);
+  const majFaits = (cle, v) => { sauver((n) => { n[cle] = lignes(v); }); };
+  el.querySelector('#r-faits').onchange = (e) => majFaits('messagesTousFaits', e.target.value);
+  el.querySelector('#r-reponses').onchange = (e) => majFaits('reponsesRapides', e.target.value);
+  el.querySelector('#r-faits-defaut').onclick = () => sauver((n) => { delete n.messagesTousFaits; delete n.reponsesRapides; });
   if (ctx.admin) brancherComptes(el.querySelector('#r-comptes'), ctx.admin);
   el.querySelector('#r-maj').onclick = async () => {
     try { for (const r of (await navigator.serviceWorker?.getRegistrations()) || []) await r.unregister(); } catch {}

@@ -785,3 +785,6 @@ body.bloque-d{overflow:hidden}
 .faits-d::-webkit-scrollbar{display:none}
 .fait-d{flex:none;min-height:34px;padding:0 12px;border-radius:999px;font-size:13.5px;white-space:nowrap}
 .fait-d:active{background:var(--soft)}
+.zone-r{width:100%;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 10px;font:inherit;font-size:15px;line-height:1.45;resize:vertical}
+.combat-terr.vise{cursor:crosshair;box-shadow:0 0 0 3px #e0213a}
+.actif-v{background:#e0213a!important;color:#fff!important;border-color:#e0213a!important}

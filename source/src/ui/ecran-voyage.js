@@ -255,6 +255,7 @@ export function infosPartage(ctx) {
   const stats = statsCombat(segsC, ctx.aujourdHui);
   stats.frise = friseDe(segsC, stats.s);
   stats.jours = joursDe(segsC);
+  if (Array.isArray(ctx.reglages.combatCible)) stats.cible = ctx.reglages.combatCible;
   // ce qu'on travaille en ce moment, et le détail du jour par matière
   { const pos = ctx.programme ? positionProgramme(ctx.programme, ctx.maintenant) : null;
     const id = ctx.enCours?.matiereId || (pos && !pos.termine && !pos.enPause && pos.etape?.type !== 'pause' ? pos.etape?.matiereId : null);
