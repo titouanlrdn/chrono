@@ -82,7 +82,7 @@ export function contenuCombat(ctx) {
   const sansFrise = js.filter((j) => !j.frise && j.id !== 'moi');
   return `${adversaires}<div class="combat-reglages">${seg(PERIODES, 'cp', periode)}</div>
     <div class="carte combat ${K.plein ? 'plein' : ''}">
-      <div class="combat-actions"><button class="petit" id="cb-rejeu">${K.rejeu ? 'Arrêter le rejeu' : 'Revoir la bataille'}</button><button class="petit" id="cb-plein">${K.plein ? 'Quitter le plein écran' : 'Plein écran'}</button></div>
+      <div class="combat-actions"><button class="petit" id="cb-regles">Règles</button><button class="petit" id="cb-rejeu">${K.rejeu ? 'Arrêter le rejeu' : 'Revoir la bataille'}</button><button class="petit" id="cb-plein">${K.plein ? 'Quitter le plein écran' : 'Plein écran'}</button></div>
       <div class="combat-scene">
         <canvas id="cb-terr" class="combat-terr"></canvas>
         <div class="combat-cote">
@@ -106,6 +106,7 @@ export function brancherCombat(el, ctx) {
     K.cle = ''; ctx.rafraichir();
   });
   el.querySelectorAll('[data-cp]').forEach((b) => b.onclick = () => { ctx.ui.combatPeriode = b.dataset.cp; K.cle = ''; K.rejeu = null; horlogeCarte(''); ctx.rafraichir(); });
+  el.querySelector('#cb-regles')?.addEventListener('click', ouvrirRegles);
   el.querySelector('#cb-rejeu')?.addEventListener('click', () => {
     if (K.rejeu) { K.rejeu = null; horlogeCarte(''); }
     else K.rejeu = { t0: performance.now(), duree: { jour: 14000, semaine: 20000, total: 24000 }[ctx.ui.combatPeriode] || 16000 };
@@ -200,3 +201,38 @@ export function majCombat(el, ctx) {
   zone.querySelector('#cb-msg').textContent = (ecart <= 0 ? 'Égalité en tête.' : `${tri[0].id === 'moi' ? 'Tu mènes' : `${tri[0].nom} mène`} avec ${fmt(ecart)} d'avance`) + (att.length ? ` · ${qui(att)} du terrain.` : '.');
 }
 export { CASES_TERRE };
+
+/** Les règles du combat, expliquées avec des exemples. */
+function ouvrirRegles() {
+  const voile = document.createElement('div');
+  voile.className = 'voile';
+  voile.innerHTML = `<div class="feuille regles-f" role="dialog" aria-modal="true" aria-label="Règles du combat">
+    <div class="sons-tete"><h2>Règles du combat</h2><button class="petit" data-f>Fermer</button></div>
+    <p>L'île se partage <b>uniquement selon le temps de travail</b> de chacun. Rien d'autre ne compte.</p>
+    <h3>1. Ta force</h3>
+    <p>Chaque minute travaillée te donne de la force. Cette force <b>s'use avec le temps</b> : environ <b>1 % par heure</b>, la moitié en 3 jours.</p>
+    <table class="regles-t"><tr><th>Âge de l'heure travaillée</th><th>Ce qu'elle vaut encore</th></tr>
+      <tr><td>à l'instant</td><td>100 %</td></tr><tr><td>1 jour</td><td>79 %</td></tr><tr><td>3 jours</td><td>50 %</td></tr><tr><td>6 jours</td><td>25 %</td></tr><tr><td>2 semaines</td><td>4 %</td></tr></table>
+    <h3>2. Le partage de l'île</h3>
+    <p>La force de chacun est élevée <b>au cube</b>, puis l'île est partagée en proportion. Un petit avantage devient un gros territoire.</p>
+    <table class="regles-t"><tr><th>Forces</th><th>Île</th></tr>
+      <tr><td>50 / 50</td><td>50 % / 50 %</td></tr><tr><td>55 / 45</td><td>65 % / 35 %</td></tr><tr><td>60 / 40</td><td>77 % / 23 %</td></tr><tr><td>70 / 30</td><td>93 % / 7 %</td></tr></table>
+    <p class="h">Le gros pourcentage de chaque joueur est sa part de l'île ; « temps » en dessous est sa vraie part du temps de travail.</p>
+    <h3>3. Comment on perd du terrain</h3>
+    <p>L'usure frappe tout le monde à la même vitesse : <b>si personne ne travaille, la carte ne bouge pas</b>. Tu perds du terrain quand <b>les autres travaillent et pas toi</b>, ou quand ton travail est plus ancien que le leur.</p>
+    <p>Exemple : vous avez chacun travaillé 10 h. Tu t'arrêtes, l'autre fait 2 h par jour.</p>
+    <table class="regles-t"><tr><th></th><th>Ta force</th><th>Sa force</th><th>Île</th></tr>
+      <tr><td>Départ</td><td>10</td><td>10</td><td>50 / 50</td></tr><tr><td>3 jours après</td><td>5</td><td>10</td><td>11 / 89</td></tr><tr><td>6 jours après</td><td>2,5</td><td>9,8</td><td>2 / 98</td></tr></table>
+    <h3>4. Les périodes</h3>
+    <ul><li><b>Aujourd'hui</b> : seules les heures de la journée comptent ; l'usure joue à peine.</li>
+      <li><b>Semaine</b> : les heures depuis lundi ; celles du lundi pèsent moins le dimanche.</li>
+      <li><b>Total</b> : tout l'historique ; ce que tu as fait il y a un mois ne vaut presque plus rien.</li></ul>
+    <h3>5. Sur la carte</h3>
+    <ul><li><b>Attaque</b> : celui qui travaille a un front qui brille, des étincelles qui partent vers les autres, et sa matière en cours s'affiche.</li>
+      <li><b>Endormi</b> : sans travail depuis plus d'un jour, ses frontières se fissurent (seulement visuel).</li>
+      <li><b>Revoir la bataille</b> : la période défile en accéléré ; l'île part vierge et se conquiert au rythme des vraies heures de travail.</li>
+      <li><b>Contre</b> : coche les joueurs à affronter ; « Tout le monde » les met tous sur l'île.</li></ul>
+  </div>`;
+  document.body.appendChild(voile);
+  voile.addEventListener('click', (e) => { if (e.target === voile || e.target.closest('[data-f]')) voile.remove(); });
+}

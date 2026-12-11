@@ -613,3 +613,10 @@ a.bouton{display:inline-flex;align-items:center;justify-content:center;text-deco
 .app.page-biblio .sous-onglets button{color:#f3e6d2}
 .app.page-biblio .sous-onglets button.actif{background:#f3e6d2;color:#3a2313;box-shadow:none}
 .combat-reglages{display:block}
+.regles-f{max-height:88vh;overflow:auto;font-size:14.5px;line-height:1.45}
+.regles-f h3{margin:14px 0 4px;font-size:16px}
+.regles-f p{margin:4px 0}
+.regles-f ul{margin:4px 0;padding-left:18px;display:grid;gap:4px}
+.regles-t{border-collapse:collapse;width:100%;font-size:13.5px;margin:6px 0;font-variant-numeric:tabular-nums}
+.regles-t th,.regles-t td{border-bottom:1px solid var(--line);padding:5px 6px;text-align:left}
+.regles-t th{font-weight:600;color:var(--muted,#777);font-size:12.5px}
