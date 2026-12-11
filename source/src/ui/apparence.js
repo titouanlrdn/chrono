@@ -218,6 +218,7 @@ export function traineePied(id) {
     petales: emettre(8, 1.6, (i) => `<ellipse rx="2.2" ry="1.2" fill="${i % 2 ? '#f28cb1' : '#f9c4d6'}"/>`, { ...o, y: 38, dx: -40, dy: -10, s: 1.1, jitter: 14, rot: 360 }),
     etincelles: emettre(10, 1.1, (i) => etoile(0, 0, 3.4 - (i % 3) * 0.6, i % 3 ? '#ffc61a' : '#ffe680') + '<circle r=".9" fill="#fff"/>', { ...o, y: 36, dx: -36, dy: 0, s: 0.55, jitter: 18, rot: 180 }),
     billets: emettre(8, 1.5, (i) => `<rect x="-3.6" y="-2" width="7.2" height="4" rx=".4" fill="${i % 2 ? '#6cc064' : '#4f9a4a'}"/><circle r="1.1" fill="none" stroke="#e7f7e4" stroke-width=".4"/>`, { ...o, y: 36, dx: -40, dy: -6, s: 1, jitter: 16, rot: 300 }),
+    'trainee-galaxie': emettre(14, 1.4, (i) => (i % 3 === 0 ? etoile(0, 0, 2.6, ['#ffffff', '#ffe680', '#bfe3ff'][i % 3]) : `<circle r="${2.4 - (i % 2)}" fill="${['#7b5cf0', '#3b8ff0', '#e05cc8', '#5de0e6'][i % 4]}" opacity=".85"/>`), { ...o, y: 34, dx: -50, dy: -4, s: 0.4, jitter: 20, rot: 220 }),
     arcenciel: emettre(12, 0.9, () => ['#ff5e57', '#ffa53a', '#ffd84a', '#5fc35a', '#3b8ff0', '#8a6cf0'].map((c, k) => `<rect x="-4" y="${k * 2 - 6}" width="8.4" height="2.1" fill="${c}"/>`).join(''), { ...o, y: 36, dx: -46, dy: 2, s: 1 }),
   }[id];
   return contenu ? svgTrainee(id, 70, 48, -30, 0, contenu) : '';
@@ -236,10 +237,20 @@ export function traineeVehicule(id) {
   return t ? t() : '';
 }
 
+// ——— Auras ultra-rares : derrière le bonhomme ———
+export function aura(id) {
+  if (id === 'aura-arcenciel') return `<svg class="aura-bh aura-arcenciel" viewBox="0 0 70 70" width="70" height="70" style="left:-15px;top:-14px" aria-hidden="true">
+    <defs><linearGradient id="bh-aura-arc" x1="0" y1="0" x2="1" y2="1">${['#ff5e57', '#ffa53a', '#ffd84a', '#5fc35a', '#3b8ff0', '#8a6cf0', '#ff5e57'].map((c, k) => `<stop offset="${(k / 6).toFixed(3)}" stop-color="${c}"/>`).join('')}</linearGradient></defs>
+    <g class="tourne-aura"><circle cx="35" cy="33" r="25" fill="none" stroke="url(#bh-aura-arc)" stroke-width="5" opacity=".75"/><circle cx="35" cy="33" r="29" fill="none" stroke="url(#bh-aura-arc)" stroke-width="2" opacity=".4"/></g></svg>`;
+  if (id === 'aura-etoiles') return `<svg class="aura-bh aura-etoiles" viewBox="0 0 70 70" width="70" height="70" style="left:-15px;top:-16px" aria-hidden="true">
+    <g class="tourne-aura">${Array.from({ length: 6 }, (_, k) => { const an = (k / 6) * Math.PI * 2; return etoile(35 + Math.cos(an) * 26, 33 + Math.sin(an) * 10, k % 2 ? 2.6 : 3.6, k % 2 ? '#fff3b0' : '#ffd84a'); }).join('')}</g></svg>`;
+  return '';
+}
+
 /** Marqueur à pied : bonhomme + compagnon + traînée, dans un seul bloc. */
 export function figure(look, pose = 'marche') {
   const pet = a(look, 'compagnon') !== 'perroquet' ? compagnon(a(look, 'compagnon')) : '';
-  return `<div class="fig-bh">${traineePied(a(look, 'traineePied'))}${pet}${bonhomme(look, pose)}</div>`;
+  return `<div class="fig-bh">${aura(a(look, 'aura'))}${traineePied(a(look, 'traineePied'))}${pet}${bonhomme(look, pose)}</div>`;
 }
 
 // ——— Poses au repos (le bonhomme assis/allongé, sa tête garde ses cosmétiques) ———
@@ -554,7 +565,10 @@ export function coiffer(html, couleur) {
   return CHEV_BASE.reduce((h, base, i) => h.split(base).join(c[i]), html);
 }
 /** Applique les couleurs choisies à un rendu. */
-export const habiller = (html, look) => coiffer(teinter(html, look?.couleur), look?.couleurCheveux);
+export const habiller = (html, look) => {
+  const h = coiffer(teinter(html, look?.couleur), look?.couleurCheveux);
+  return look?.effet ? h.replace(/<svg class="bh /g, `<svg class="bh ${look.effet} `) : h;
+};
 
 /** Couleur du tracé sur la carte, assortie à la couleur du bonhomme. Par défaut : rouge (toi) ou bleu (les autres). */
 const TRACE = { peau1: '#d39a6e', peau2: '#c0844f', peau3: '#a06a3c', peau4: '#764828', peau5: '#4f2f18', rose: '#dd4f92', violet: '#8650dc', bleu: '#356fdc', turquoise: '#1798b0', vert: '#2f9e44', jaune: '#d9a400', orange: '#e2701f', gris: '#76716a', blanc: '#a8a298', or: '#c99400' };

@@ -21,7 +21,8 @@ export function piecesVoyage(voyages, totalMin) {
 }
 
 export function solde(boutique, gagnees) {
-  return gagnees - (boutique?.achats || []).reduce((s, a) => s + a.prix, 0);
+  const bonus = Object.values(boutique?.recus || {}).reduce((s, r) => s + (r.pieces || 0), 0);
+  return gagnees + bonus - (boutique?.achats || []).reduce((s, a) => s + a.prix, 0);
 }
 export const possede = (boutique, id) => (boutique?.achats || []).some((a) => a.id === id);
 
@@ -30,6 +31,7 @@ export function acheter(boutique, id, gagnees) {
   const item = ITEMS[id];
   if (!item) return { erreur: 'Objet inconnu.' };
   if (possede(boutique, id)) return { erreur: 'Tu l\'as déjà.' };
+  if (item.niveau === 'ultra') return { erreur: 'Celui-là se gagne avec un succès.' };
   if (solde(boutique, gagnees) < item.prix) return { erreur: 'Pas assez de pièces.' };
   const b = { achats: [...(boutique?.achats || []), { id, prix: item.prix, t: Date.now() }], porte: { ...(boutique?.porte || {}) } };
   return { boutique: porter(b, id) };
@@ -48,8 +50,9 @@ export function retirer(boutique, id) {
 export const porte = (boutique) => Object.values(boutique?.porte || {}).filter((id) => ITEMS[id]);
 
 // ——— Catalogue (prix modifiables ici) ———
-export const NIVEAUX = { commun: 'Commun', rare: 'Rare', epique: 'Épique', legendaire: 'Légendaire', mythique: 'Mythique' };
+export const NIVEAUX = { commun: 'Commun', rare: 'Rare', epique: 'Épique', legendaire: 'Légendaire', mythique: 'Mythique', ultra: 'Ultra-rare' };
 export const FAMILLES = [
+  ['ultra', 'Ultra-rares · seulement avec les succès'],
   ['tete', 'Chapeaux'], ['visage', 'Lunettes'], ['cou', 'Cou'], ['dos', 'Dos'], ['jambes', 'Jambes et robes'], ['pieds', 'Pieds'],
   ['haut', 'Hauts'], ['main', 'Dans la main'], ['physique', 'Silhouette'], ['corps', 'Visage et corps'], ['compagnon', 'Compagnons'], ['traineePied', 'Traînées à pied'],
   ['pose', 'Poses au repos'], ['train', 'Train ou voiture'], ['traineeTrain', 'Traînées de train'],
@@ -93,6 +96,10 @@ export const CATALOGUE = [
   I('blanche', 'Traînée blanche', 'traineeAvion', 'commun', 20), I('tricolore', 'Fumée tricolore', 'traineeAvion', 'epique', 100), I('etoiles', 'Étoiles filantes', 'traineeAvion', 'mythique', 650),
   I('bateau-rayee', 'Voile rayée', 'bateau', 'commun', 15), I('bateau-pirate', 'Voile de pirate', 'bateau', 'rare', 50), I('bateau-bois', 'Coque en bois verni', 'bateau', 'epique', 110),
   I('bateau-arcenciel', 'Voile arc-en-ciel', 'bateau', 'legendaire', 300), I('bateau-galion', 'Galion doré', 'bateau', 'mythique', 700), I('yacht', 'Yacht de luxe', 'bateau', 'mythique', 850),
+  // Ultra-rares : ne s'achètent pas, ils se gagnent avec les succès.
+  I('aura-arcenciel', 'Aura arc-en-ciel', 'ultra', 'ultra', 0, 'aura'), I('aura-etoiles', 'Ronde d\'étoiles', 'ultra', 'ultra', 0, 'aura'),
+  I('trainee-galaxie', 'Traînée galaxie', 'ultra', 'ultra', 0, 'traineePied'),
+  I('effet-dore', 'Éclat doré', 'ultra', 'ultra', 0, 'effet'), I('effet-arcenciel', 'Corps arc-en-ciel', 'ultra', 'ultra', 0, 'effet'),
 ];
 export const ITEMS = Object.fromEntries(CATALOGUE.map((x) => [x.id, x]));
 

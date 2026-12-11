@@ -6,7 +6,14 @@ import { combatAutre } from '../partage.js';
 import { couleurTrace } from './apparence.js';
 import { friseDe, joursDe, fenetre, minutesA, poidsA, ile, serie, journal, parts as partsDe, derniereAttaque } from '../combat-histoire.js';
 import { positionProgramme } from '../programme.js';
-import { majCarte, attacherCarte, horlogeCarte, casesDe, CASES_TERRE } from './combat-carte.js';
+import { majCarte, attacherCarte, horlogeCarte, casesDe, CASES_TERRE, agesConquete, effacerAges } from './combat-carte.js';
+
+// Dégradé des cases récemment prises : jusqu'où on regarde en arrière, et à quels moments (en heures).
+export const RECUL = {
+  jour: { horizon: 2, pas: [0.25, 0.5, 0.75, 1, 1.5, 2] },
+  semaine: { horizon: 5, pas: [0.5, 1, 2, 3, 4, 5] },
+  total: { horizon: 24, pas: [2, 4, 8, 12, 18, 24] },
+};
 
 const K = { autres: [], t: 0, charge: false, erreur: '', rejeu: null, plein: false, cle: '', courbeT: 0 };
 const PERIODES = [['jour', "Aujourd'hui"], ['semaine', 'Semaine'], ['total', 'Total']];
@@ -84,7 +91,9 @@ export function contenuCombat(ctx) {
     <div class="carte combat ${K.plein ? 'plein' : ''}">
       <div class="combat-actions"><button class="petit" id="cb-regles">Règles</button><button class="petit" id="cb-rejeu">${K.rejeu ? 'Arrêter le rejeu' : 'Revoir la bataille'}</button><button class="petit" id="cb-plein">${K.plein ? 'Quitter le plein écran' : 'Plein écran'}</button></div>
       <div class="combat-scene">
-        <canvas id="cb-terr" class="combat-terr"></canvas>
+        <div class="combat-terr-boite"><canvas id="cb-terr" class="combat-terr"></canvas>
+          <div class="legende-ages">${(() => { const h = (RECUL[periode] || RECUL.jour).horizon; const lib = periode === 'total' ? ['à l\'instant', 'il y a 12 h', 'hier'] : [`à l'instant`, `il y a ${h / 2 === 1 ? '1 h' : `${String(h / 2).replace('.', ',')} h`}`, `il y a ${h} h`]; return `<span>Pris</span>${lib.map((t, i) => `<span class="lg-a"><i style="opacity:${[1, 0.55, 0.2][i]}"></i>${t}</span>`).join('')}`; })()}</div>
+        </div>
         <div class="combat-cote">
           <div class="combat-joueurs">${js.map((j) => `<div class="cj" data-j="${esc(j.id)}"><span class="cj-pt" style="background:${j.couleur}"></span><span class="cj-nom"><b>${esc(j.nom)}</b><em class="cj-etat" style="color:${j.couleur}"></em><span class="cj-mat"></span><span class="cj-cases"></span></span><span class="cj-chiffres"><b class="cj-pct" style="color:${j.couleur}"></b><span class="cj-tp"></span><span class="cj-t"></span></span></div>`).join('')}</div>
           <p class="combat-msg" id="cb-msg"></p>
@@ -185,6 +194,21 @@ export function majCombat(el, ctx) {
     if (libre > 1e-4) js = [...js, { id: 'libre', nom: 'Terres libres', part: libre, couleur: '#b8b0a2', look: {} }];
     const cle = js.map((j) => `${j.id}:${casesDe(j.part)}:${j.travaille ? 1 : 0}:${j.endormi ? 1 : 0}`).join('|');
     if (cle !== K.cle) { K.cle = cle; majCarte(js, { annonces: false }); }
+    if (K.rejeu) { effacerAges(); K.agesT = 0; }
+    else if (!K.agesT || performance.now() - K.agesT > 60e3 || K.agesCle !== periode + js.map((j) => j.id).join('|')) {
+      K.agesT = performance.now(); K.agesCle = periode + js.map((j) => j.id).join('|');
+      const ids = js.map((j) => j.id), r = RECUL[periode] || RECUL.jour, ech = [];
+      for (const h of r.pas) {
+        const t = Date.now() - h * 3600e3;
+        const vrais = js.filter((j) => j.id !== 'libre');
+        const forces = ile(vrais.map((j) => poidsA(j, t, periode, f)));
+        const somme = forces.reduce((x, y) => x + y, 0);
+        if (!(somme > 0) && !ids.includes('libre')) break;
+        let k = 0;
+        ech.push({ h, parts: js.map((j) => (j.id === 'libre' ? (somme > 0 ? Math.max(0, 1 - somme) : 1) : somme > 0 ? forces[k++] : (k++, 0))) });
+      }
+      agesConquete(ech, ids, r.horizon);
+    }
   }
   const cv = zone.querySelector('#cb-courbe');
   if (cv && (K.rejeu || performance.now() - K.courbeT > 30e3 || !K.courbeT)) { K.courbeT = performance.now(); dessinerCourbe(cv, js, serie(js, periode, f, 100), curseur); }

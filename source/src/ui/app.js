@@ -17,6 +17,9 @@ import { figure, renommerIds, mascotteOnglet, habiller } from './apparence.js';
 import { rendreVoyage, majVoyage, majAutres, majTours, infosPartage } from './ecran-voyage.js';
 import { creerPartage } from '../partage.js';
 import { rendreReglages } from './reglages.js';
+import { rendreSucces, nbARecuperer } from './ecran-succes.js';
+import { rendreDiscussion, majDiscussion, demarrerChat, nbNonLus, majBlocage } from './ecran-discussion.js';
+import { creerChat, creerChatDemo } from '../chat.js';
 import { dialogueBloc, dialogueGardeFou, dialogueOuvert, dialoguePerdu } from './dialogues.js';
 import { rendreMinuteur, majMinuteur } from './ecran-minuteur.js';
 import { lancerPerdu, arreterPerdu } from '../perdu.js';
@@ -28,8 +31,8 @@ const S = {
   recu: false, onglet: 'chrono', jourVu: null, store: null, gardeFouVu: new Set(), defautsEcrits: false, ui: {},
 };
 
-const ACTIVITES = ['bibliotheque', 'voyage', 'combat'];
-const lireOnglet = () => { const h = location.hash.slice(1); return ['chrono', 'minuteur', 'stats', 'bibliotheque', 'voyage', 'combat', 'boutique', 'reglages'].includes(h) ? h : 'chrono'; };
+const ACTIVITES = ['bibliotheque', 'voyage', 'combat', 'succes'];
+const lireOnglet = () => { const h = location.hash.slice(1); return ['chrono', 'minuteur', 'stats', 'bibliotheque', 'voyage', 'combat', 'succes', 'discussion', 'boutique', 'reglages'].includes(h) ? h : 'chrono'; };
 
 function ctx() {
   const maintenant = Date.now();
@@ -74,6 +77,7 @@ const ICONES = {
   soleil: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
   casque: svg('<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="7" rx="1.5"/><rect x="17" y="14" width="4" height="7" rx="1.5"/>'),
   lune: svg('<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'),
+  bulle: svg('<path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="M8 10h8M8 13h5"/>'),
   reglages: svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
 };
 const sombre = () => document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
@@ -124,7 +128,7 @@ document.addEventListener('visibilitychange', () => {
 setTimeout(fermerOuverture, dureeOuverture(2600));
 
 function mascotteHtml(c) {
-  if (S.onglet === 'voyage' || S.onglet === 'boutique' || S.onglet === 'combat') return '';
+  if (['voyage', 'boutique', 'combat', 'discussion', 'succes'].includes(S.onglet)) return '';
   const pz = c.programme?.pauses?.at(-1);
   const travaille = !!c.enCours || (!!c.programme && !(pz && pz.a == null));
   const html = mascotteOnglet(c.boutique?.porte || {}, S.onglet, travaille);
@@ -139,11 +143,12 @@ function rendre() {
   const reseau = !S.store.enLigne && S.store.enAttente ? `<p class="etat-reseau">Hors ligne · ${S.store.enAttente} modification${S.store.enAttente > 1 ? 's' : ''} en attente</p>` : '';
   document.body.classList.toggle('fond-biblio', S.onglet === 'bibliotheque');
   majCouleurBarre();
+  const nbSucces = nbARecuperer(c);
   racine.innerHTML = `<div class="app ${large ? 'large' : ''} ${S.onglet === 'bibliotheque' ? 'page-biblio' : ''} page-${S.onglet}">
-      <div class="top" style="justify-content:flex-end;margin-bottom:0;gap:2px">${mascotteHtml(c)}<button class="icone ${sonsJouent() ? 'sons-actifs' : ''}" data-a="sons" aria-label="Ambiance sonore" title="Ambiance sonore">${ICONES.casque}</button><button class="icone" data-a="theme" aria-label="${sombre() ? 'Passer en mode clair' : 'Passer en mode sombre'}" title="${sombre() ? 'Mode clair' : 'Mode sombre'}">${sombre() ? ICONES.soleil : ICONES.lune}</button><button class="icone" data-a="reglages" aria-label="Réglages" title="Réglages">${ICONES.reglages}</button></div>
-      ${reseau}${ACTIVITES.includes(S.onglet) ? `<div class="sous-onglets">${[['bibliotheque', 'Bibliothèque'], ['voyage', 'Voyage'], ['combat', 'Combat']].map(([id, t]) => `<button data-a="onglet" data-id="${id}" class="${S.onglet === id ? 'actif' : ''}">${t}</button>`).join('')}</div>` : ''}<div id="ecran"></div></div>
+      <div class="top" style="justify-content:flex-end;margin-bottom:0;gap:2px">${mascotteHtml(c)}<button class="icone ${sonsJouent() ? 'sons-actifs' : ''}" data-a="sons" aria-label="Ambiance sonore" title="Ambiance sonore">${ICONES.casque}</button><button class="icone" data-a="theme" aria-label="${sombre() ? 'Passer en mode clair' : 'Passer en mode sombre'}" title="${sombre() ? 'Mode clair' : 'Mode sombre'}">${sombre() ? ICONES.soleil : ICONES.lune}</button><button class="icone avec-point" data-a="discussion" aria-label="Discussion${nbNonLus() ? ` (${nbNonLus()} non lus)` : ''}" title="Discussion">${ICONES.bulle}${nbNonLus() ? `<span class="point-n">${Math.min(99, nbNonLus())}</span>` : ''}</button><button class="icone" data-a="reglages" aria-label="Réglages" title="Réglages">${ICONES.reglages}</button></div>
+      ${reseau}${ACTIVITES.includes(S.onglet) ? `<div class="sous-onglets">${[['bibliotheque', 'Bibliothèque'], ['voyage', 'Voyage'], ['combat', 'Combat'], ['succes', 'Succès']].map(([id, t]) => `<button data-a="onglet" data-id="${id}" class="${S.onglet === id ? 'actif' : ''} ${id === 'succes' && nbSucces ? 'avec-point' : ''}">${t}${id === 'succes' && nbSucces ? '<span class="point-p"></span>' : ''}</button>`).join('')}</div>` : ''}<div id="ecran"></div></div>
     <nav class="onglets">
-      ${[['chrono', 'Chrono'], ['minuteur', 'Minuteur'], ['stats', 'Stats'], ['activite', 'Activité'], ['boutique', 'Boutique']].map(([id, t]) => `<button data-a="onglet" data-id="${id}" class="${S.onglet === id || (id === 'activite' && ACTIVITES.includes(S.onglet)) ? 'actif' : ''}">${t}</button>`).join('')}
+      ${[['chrono', 'Chrono'], ['minuteur', 'Minuteur'], ['stats', 'Stats'], ['activite', 'Activité'], ['boutique', 'Boutique']].map(([id, t]) => `<button data-a="onglet" data-id="${id}" class="${S.onglet === id || (id === 'activite' && ACTIVITES.includes(S.onglet)) ? 'actif' : ''} ${id === 'activite' && nbSucces ? 'avec-point' : ''}">${t}${id === 'activite' && nbSucces ? '<span class="point-p"></span>' : ''}</button>`).join('')}
     </nav>`;
   const ecran = racine.querySelector('#ecran');
   if (S.onglet === 'chrono') rendreChrono(ecran, c);
@@ -153,6 +158,8 @@ function rendre() {
   else if (S.onglet === 'voyage') rendreVoyage(ecran, c);
   else if (S.onglet === 'combat') { ecran.innerHTML = `<div class="stats">${contenuCombat(c)}</div>`; brancherCombat(ecran, c); }
   else if (S.onglet === 'boutique') rendreBoutique(ecran, c);
+  else if (S.onglet === 'succes') rendreSucces(ecran, c);
+  else if (S.onglet === 'discussion') rendreDiscussion(ecran, c);
   else rendreReglages(ecran, c);
   verifierGardeFou(c);
 }
@@ -181,6 +188,7 @@ racine.addEventListener('click', (ev) => {
   }
   if (a === 'theme') { basculerTheme(); return; }
   if (a === 'sons') { ouvrirSons(() => rendre()); return; }
+  if (a === 'discussion') { location.hash = S.onglet === 'discussion' ? 'chrono' : 'discussion'; return; }
   if (a === 'reglages') { location.hash = S.onglet === 'reglages' ? 'chrono' : 'reglages'; return; }
   if (a === 'pause') agir((e, t) => pause(e, t));
   else if (a === 'matiere') agir(sansPerdu((e, t) => changerMatiere(e, id, t, nouvelId())));
@@ -296,6 +304,17 @@ function ecranConnexion(client, auConnecte) {
   $('co-crea').onclick = () => agirAuth(true);
 }
 
+function avertirChat() {
+  if (!S.recu) return;
+  const z = racine.querySelector('#ecran');
+  if (S.onglet === 'discussion' && z && majDiscussion(z, ctx())) {
+    const b = racine.querySelector('[data-a="discussion"]');
+    if (b) b.querySelector('.point-n')?.remove();
+    return;
+  }
+  if (!dialogueOuvert() && S.onglet !== 'reglages' && document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA') rendre();
+}
+
 function lancerAvec(db, uid) {
   let stockage;
   try { stockage = window.localStorage; stockage.getItem('x'); } catch { const m = {}; stockage = { getItem: (k) => m[k] ?? null, setItem: (k, v) => { m[k] = v; } }; }
@@ -306,7 +325,9 @@ function lancerAvec(db, uid) {
   S.store.ecouter((d) => {
     clearTimeout(minuteur);
     S.donnees = d;
+    const premier = !S.recu;
     S.recu = true;
+    if (premier) setTimeout(majBlocage, 0);
     if (d.confirme && !d.reglages && !S.defautsEcrits) { S.defautsEcrits = true; S.store.appliquer([{ op: 'set', cle: 'reglages', valeur: REGLAGES_DEFAUT }]); }
     rendre();
     try { if (d.boutique) localStorage.setItem('chrono.look', JSON.stringify(d.boutique.porte || {})); } catch {}
@@ -318,7 +339,7 @@ function lancerAvec(db, uid) {
 
 async function demarrer() {
   S.onglet = lireOnglet();
-  if (location.protocol === 'file:' || new URLSearchParams(location.search).has('demo')) { lancerAvec(demoDb(), 'demo'); return; }
+  if (location.protocol === 'file:' || new URLSearchParams(location.search).has('demo')) { lancerAvec(demoDb(), 'demo'); demarrerChat(creerChatDemo(), avertirChat, () => (S.recu ? ctx() : null)); return; }
   const client = createClient(SUPABASE_URL, SUPABASE_CLE, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
   S.deconnecter = async () => {
     await client.auth.signOut();
@@ -351,6 +372,7 @@ async function demarrer() {
     S.uid = uid;
     S.admin = creerAdmin(client, uid);
     S.partage = creerPartage(client, uid);
+    demarrerChat(creerChat(client, uid), avertirChat, () => (S.recu ? ctx() : null));
     lancerAvec(creerDbSupabase(client, uid, { stockage: window.localStorage }), uid);
     verifierExpulsion();
     setInterval(verifierExpulsion, 60e3);

@@ -119,7 +119,7 @@ export function repartir(parts, ids) {
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const E = {
   canvas: null, proprio: null, ids: '', couleurs: [], joueurs: [], flash: new Float32Array(CASES), front: [], bords: [],
-  centres: [], particules: [], annonce: null, tete: -1, caps: new Set(), boucle: 0, base: null, baseCtx: null, sprites: new Map(), horloge: '',
+  centres: [], particules: [], ages: null, horizon: 2, annonce: null, tete: -1, caps: new Set(), boucle: 0, base: null, baseCtx: null, sprites: new Map(), horloge: '',
 };
 
 function sprites(look) {
@@ -139,6 +139,7 @@ export function majCarte(js, { annonces = false } = {}) {
   if (E.proprio && E.ids === cleIds) {
     for (const c of MONDE.terres) if (E.proprio[c] !== nouveau[c]) E.flash[c] = maintenant;
   } else E.flash.fill(0);
+  if (E.ages && E.ids === cleIds) for (const c of MONDE.terres) if (E.proprio[c] !== nouveau[c]) E.ages[c] = 0;
   E.proprio = nouveau; E.ids = cleIds; E.joueurs = js; E.couleurs = js.map((j) => rgb(j.couleur));
   analyser();
   // annonces : changement de tête, cap des 50 % et 75 %
@@ -153,6 +154,26 @@ export function majCarte(js, { annonces = false } = {}) {
   E.tete = mx;
   E.base = null;
 }
+
+/**
+ * Depuis combien de temps chaque case appartient à son propriétaire actuel (en heures).
+ * echantillons : [{ h, parts }] du plus récent au plus ancien (parts dans l'ordre des ids actuels).
+ * Une case prise entre deux échantillons reçoit l'âge du milieu des deux.
+ */
+export function agesConquete(echantillons, ids, horizon) {
+  if (!E.proprio || E.ids !== ids.join('|')) return;
+  const ages = new Float32Array(CASES).fill(Infinity), reste = new Set(MONDE.terres);
+  let prec = 0;
+  for (const { h, parts } of echantillons) {
+    const avant = repartir(parts, ids);
+    for (const c of [...reste]) if (avant[c] !== E.proprio[c]) { ages[c] = (prec + h) / 2; reste.delete(c); }
+    prec = h;
+  }
+  // on remet le partage actuel en place pour le prochain calcul
+  repartir(E.joueurs.map((j) => j.part), ids);
+  E.ages = ages; E.horizon = horizon; E.base = null;
+}
+export function effacerAges() { if (E.ages) { E.ages = null; E.base = null; } }
 
 /** Frontières, front d'attaque, centres des territoires. */
 function analyser() {
@@ -195,6 +216,12 @@ function dessinerBase() {
     let f = TEINTES[t] + grain - 0.04;
     if (bordSet[c]) f *= 0.72;
     let r = col[0] * f, g = col[1] * f, b = col[2] * f;
+    // dégradé : plus la case a été prise récemment, plus elle est claire et dorée
+    const age = E.ages ? E.ages[c] : Infinity;
+    if (age < E.horizon) {
+      const m = 0.62 * (1 - age / E.horizon) ** 1.2;
+      r += (255 - r) * m; g += (236 - g) * m; b += (170 - b) * m;
+    }
     if (t === 3) { r = r * 0.55 + 60; g = g * 0.55 + 110; b = b * 0.55 + 160; }
     if (t === 4) { r = r * 0.8 + 50; g = g * 0.8 + 45; b = b * 0.8 + 25; }
     d[i] = Math.min(255, r); d[i + 1] = Math.min(255, g); d[i + 2] = Math.min(255, b); d[i + 3] = 255;

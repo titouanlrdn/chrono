@@ -2,6 +2,7 @@ import { esc } from '../defauts.js';
 import { segmentsParJour } from '../temps.js';
 import { minutesTravaillees } from '../voyage.js';
 import { CATALOGUE, FAMILLES, NIVEAUX, ITEMS, piecesVoyage, solde, possede, acheter, porter, retirer, choisirCouleur } from '../boutique.js';
+import { SOURCE_OBJET } from '../succes.js';
 import { marqueur, figure, pose, habiller, COULEURS, COULEURS_CHEVEUX } from './apparence.js';
 
 const PASTILLES = { rouge: '#e0213a', peau1: '#f6d2b4', peau2: '#e8bb92', peau3: '#c99468', peau4: '#9a6a44', peau5: '#6a4428', rose: '#ef8fb7', violet: '#b48ef0', bleu: '#86aef0', turquoise: '#7fd8e6', vert: '#8edc96', jaune: '#f3dc7e', orange: '#f4ad7c', gris: '#b9b4ad', blanc: '#f4f0e8', or: '#f2c94c' };
@@ -41,6 +42,7 @@ export function rendreBoutique(zone, ctx) {
   const action = essai ? (() => {
     const a = possede(b, essai.id), porte = b.porte?.[essai.emplacement] === essai.id;
     if (a) return `<button data-b="${porte ? 'retirer' : 'porter'}" class="gros-b">${porte ? 'Retirer' : 'Porter'}</button>`;
+    if (essai.niveau === 'ultra') return `<button data-a="onglet" data-id="succes" class="gros-b">À gagner : ${esc(SOURCE_OBJET[essai.id] || 'un succès')}</button>`;
     const assez = p.solde >= essai.prix;
     if (B.confirme === essai.id) return `<button data-b="acheter" class="gros-b achat">Confirmer l'achat · ${PIECE} ${nombre(essai.prix)}</button>`;
     return `<button data-b="pre-acheter" class="gros-b ${assez ? 'achat' : ''}" ${assez ? '' : 'aria-disabled="true"'}>${assez ? `Acheter · ${PIECE} ${nombre(essai.prix)}` : `Il manque ${nombre(essai.prix - p.solde)} pièces`}</button>`;
@@ -74,7 +76,7 @@ export function rendreBoutique(zone, ctx) {
           ${vignette(it, { couleur: b.porte?.couleur, couleurCheveux: b.porte?.couleurCheveux })}
           <span class="nom-b">${esc(it.nom)}</span>
           <span class="niv-b ${it.niveau}">${NIVEAUX[it.niveau]}</span>
-          <span class="prix-b">${porte ? 'Porté' : a ? 'Possédé' : `${PIECE} ${nombre(it.prix)}`}</span>
+          <span class="prix-b">${porte ? 'Porté' : a ? 'Possédé' : it.niveau === 'ultra' ? `Succès : ${esc(SOURCE_OBJET[it.id] || '?')}` : `${PIECE} ${nombre(it.prix)}`}</span>
         </button>`;
       }).join('')}</div>`;
     }).join('')}
