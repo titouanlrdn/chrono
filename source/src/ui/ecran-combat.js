@@ -10,7 +10,6 @@ import { majCarte, attacherCarte, horlogeCarte, casesDe, CASES_TERRE } from './c
 
 const K = { autres: [], t: 0, charge: false, erreur: '', rejeu: null, plein: false, cle: '', courbeT: 0 };
 const PERIODES = [['jour', "Aujourd'hui"], ['semaine', 'Semaine'], ['total', 'Total']];
-const MODES = [['barre', 'Barre'], ['territoire', 'Territoire']];
 
 function charger(ctx, force = false) {
   if (!ctx.partage) { K.charge = true; if (window.__combatEssai) K.autres = window.__combatEssai; return; }
@@ -69,7 +68,7 @@ const heureCourte = (ms, periode) => {
 export function contenuCombat(ctx) {
   charger(ctx);
   const ui = ctx.ui;
-  ui.combatPeriode ||= 'jour'; ui.combatMode ||= 'territoire';
+  ui.combatPeriode ||= 'jour';
   const seg = (liste, cle, val) => `<div class="combat-seg">${liste.map(([v, l]) => `<button data-${cle}="${v}" class="${val === v ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>`;
   if (!K.autres.length) {
     return `<div class="carte combat-vide"><p>${K.charge ? esc(K.erreur || 'Personne d’autre sur la carte pour l’instant.') : 'Chargement…'}</p>
@@ -81,13 +80,11 @@ export function contenuCombat(ctx) {
   const nomDe = (j) => (j.id === 'moi' ? 'Tu' : j.nom);
   const ev = journal(js, periode, f, nomDe).map((e) => ({ ...e, texte: e.texte.replace(/^Tu lance/, 'Tu lances').replace(/^Tu passe/, 'Tu passes').replace(/^Tu tient/, 'Tu tiens').replace(/^Tu conquiert/, 'Tu conquiers') }));
   const sansFrise = js.filter((j) => !j.frise && j.id !== 'moi');
-  return `${adversaires}<div class="combat-reglages">${seg(PERIODES, 'cp', periode)}${seg(MODES, 'cm', ui.combatMode)}</div>
+  return `${adversaires}<div class="combat-reglages">${seg(PERIODES, 'cp', periode)}</div>
     <div class="carte combat ${K.plein ? 'plein' : ''}">
       <div class="combat-actions"><button class="petit" id="cb-rejeu">${K.rejeu ? 'Arrêter le rejeu' : 'Revoir la bataille'}</button><button class="petit" id="cb-plein">${K.plein ? 'Quitter le plein écran' : 'Plein écran'}</button></div>
       <div class="combat-scene">
-        ${ui.combatMode === 'barre'
-          ? `<div class="combat-barre">${js.map((j) => `<div class="cb-part" data-j="${esc(j.id)}" style="background:${j.couleur}"></div>`).join('')}</div>`
-          : '<canvas id="cb-terr" class="combat-terr"></canvas>'}
+        <canvas id="cb-terr" class="combat-terr"></canvas>
         <div class="combat-cote">
           <div class="combat-joueurs">${js.map((j) => `<div class="cj" data-j="${esc(j.id)}"><span class="cj-pt" style="background:${j.couleur}"></span><span class="cj-nom"><b>${esc(j.nom)}</b><em class="cj-etat" style="color:${j.couleur}"></em><span class="cj-mat"></span><span class="cj-cases"></span></span><span class="cj-chiffres"><b class="cj-pct" style="color:${j.couleur}"></b><span class="cj-tp"></span><span class="cj-t"></span></span></div>`).join('')}</div>
           <p class="combat-msg" id="cb-msg"></p>
@@ -109,7 +106,6 @@ export function brancherCombat(el, ctx) {
     K.cle = ''; ctx.rafraichir();
   });
   el.querySelectorAll('[data-cp]').forEach((b) => b.onclick = () => { ctx.ui.combatPeriode = b.dataset.cp; K.cle = ''; K.rejeu = null; horlogeCarte(''); ctx.rafraichir(); });
-  el.querySelectorAll('[data-cm]').forEach((b) => b.onclick = () => { ctx.ui.combatMode = b.dataset.cm; K.cle = ''; ctx.rafraichir(); });
   el.querySelector('#cb-rejeu')?.addEventListener('click', () => {
     if (K.rejeu) { K.rejeu = null; horlogeCarte(''); }
     else K.rejeu = { t0: performance.now(), duree: { jour: 14000, semaine: 20000, total: 24000 }[ctx.ui.combatPeriode] || 16000 };
@@ -171,8 +167,6 @@ export function majCombat(el, ctx) {
   const avant = ile(js.map((j) => poidsA(j, Date.now() - 10 * 60e3, periode, f)));
   for (const [k, j] of js.entries()) {
     const sel = `[data-j="${CSS.escape(j.id)}"]`;
-    const b = zone.querySelector(`.cb-part${sel}`);
-    if (b) b.style.width = `${j.part * 100}%`;
     const l = zone.querySelector(`.cj${sel}`);
     if (!l) continue;
     l.querySelector('.cj-pct').textContent = pct(j.part);

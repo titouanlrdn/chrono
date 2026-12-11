@@ -6,7 +6,7 @@ import { jourMetier, ajouterJours, formatDuree } from '../temps.js';
 import { lancer, pause, changerMatiere, besoinGardeFou, corrigerArret } from '../chrono.js';
 import { REGLAGES_DEFAUT, esc } from '../defauts.js';
 import { rendreChrono, majChrono } from './ecran-chrono.js';
-import { majCombat } from './ecran-combat.js';
+import { majCombat, contenuCombat, brancherCombat } from './ecran-combat.js';
 import { ouvrirSons, sonsJouent, suivreTravail, reglerSons, preparerAudio } from './sons.js';
 reglerSons((e) => { e.joue = false; });
 import { rendreStats } from './ecran-stats.js';
@@ -27,7 +27,8 @@ const S = {
   recu: false, onglet: 'chrono', jourVu: null, store: null, gardeFouVu: new Set(), defautsEcrits: false, ui: {},
 };
 
-const lireOnglet = () => { const h = location.hash.slice(1); return ['chrono', 'minuteur', 'stats', 'bibliotheque', 'voyage', 'boutique', 'reglages'].includes(h) ? h : 'chrono'; };
+const ACTIVITES = ['bibliotheque', 'voyage', 'combat'];
+const lireOnglet = () => { const h = location.hash.slice(1); return ['chrono', 'minuteur', 'stats', 'bibliotheque', 'voyage', 'combat', 'boutique', 'reglages'].includes(h) ? h : 'chrono'; };
 
 function ctx() {
   const maintenant = Date.now();
@@ -122,7 +123,7 @@ document.addEventListener('visibilitychange', () => {
 setTimeout(fermerOuverture, dureeOuverture(2600));
 
 function mascotteHtml(c) {
-  if (S.onglet === 'voyage' || S.onglet === 'boutique') return '';
+  if (S.onglet === 'voyage' || S.onglet === 'boutique' || S.onglet === 'combat') return '';
   const pz = c.programme?.pauses?.at(-1);
   const travaille = !!c.enCours || (!!c.programme && !(pz && pz.a == null));
   const html = mascotteOnglet(c.boutique?.porte || {}, S.onglet, travaille);
@@ -139,9 +140,9 @@ function rendre() {
   majCouleurBarre();
   racine.innerHTML = `<div class="app ${large ? 'large' : ''} ${S.onglet === 'bibliotheque' ? 'page-biblio' : ''} page-${S.onglet}">
       <div class="top" style="justify-content:flex-end;margin-bottom:0;gap:2px">${mascotteHtml(c)}<button class="icone ${sonsJouent() ? 'sons-actifs' : ''}" data-a="sons" aria-label="Ambiance sonore" title="Ambiance sonore">${ICONES.casque}</button><button class="icone" data-a="theme" aria-label="${sombre() ? 'Passer en mode clair' : 'Passer en mode sombre'}" title="${sombre() ? 'Mode clair' : 'Mode sombre'}">${sombre() ? ICONES.soleil : ICONES.lune}</button><button class="icone" data-a="reglages" aria-label="Réglages" title="Réglages">${ICONES.reglages}</button></div>
-      ${reseau}<div id="ecran"></div></div>
+      ${reseau}${ACTIVITES.includes(S.onglet) ? `<div class="sous-onglets">${[['bibliotheque', 'Bibliothèque'], ['voyage', 'Voyage'], ['combat', 'Combat']].map(([id, t]) => `<button data-a="onglet" data-id="${id}" class="${S.onglet === id ? 'actif' : ''}">${t}</button>`).join('')}</div>` : ''}<div id="ecran"></div></div>
     <nav class="onglets">
-      ${[['chrono', 'Chrono'], ['minuteur', 'Minuteur'], ['stats', 'Stats'], ['bibliotheque', 'Biblio'], ['voyage', 'Voyage'], ['boutique', 'Boutique']].map(([id, t]) => `<button data-a="onglet" data-id="${id}" class="${S.onglet === id ? 'actif' : ''}">${t}</button>`).join('')}
+      ${[['chrono', 'Chrono'], ['minuteur', 'Minuteur'], ['stats', 'Stats'], ['activite', 'Activité'], ['boutique', 'Boutique']].map(([id, t]) => `<button data-a="onglet" data-id="${id}" class="${S.onglet === id || (id === 'activite' && ACTIVITES.includes(S.onglet)) ? 'actif' : ''}">${t}</button>`).join('')}
     </nav>`;
   const ecran = racine.querySelector('#ecran');
   if (S.onglet === 'chrono') rendreChrono(ecran, c);
@@ -149,6 +150,7 @@ function rendre() {
   else if (S.onglet === 'bibliotheque') rendreBiblio(ecran, c);
   else if (S.onglet === 'minuteur') rendreMinuteur(ecran, c, lancerProg);
   else if (S.onglet === 'voyage') rendreVoyage(ecran, c);
+  else if (S.onglet === 'combat') { ecran.innerHTML = `<div class="stats">${contenuCombat(c)}</div>`; brancherCombat(ecran, c); }
   else if (S.onglet === 'boutique') rendreBoutique(ecran, c);
   else rendreReglages(ecran, c);
   verifierGardeFou(c);
@@ -171,7 +173,11 @@ racine.addEventListener('click', (ev) => {
   preparerAudio();
   const a = b.dataset.a, id = b.dataset.id;
   const c = ctx();
-  if (a === 'onglet') { location.hash = id; return; }
+  if (a === 'onglet') {
+    if (id === 'activite') { let d = 'voyage'; try { d = localStorage.getItem('chrono.activite') || 'voyage'; } catch { /* stockage indisponible */ } location.hash = ACTIVITES.includes(d) ? d : 'voyage'; return; }
+    if (ACTIVITES.includes(id)) { try { localStorage.setItem('chrono.activite', id); } catch { /* stockage indisponible */ } }
+    location.hash = id; return;
+  }
   if (a === 'theme') { basculerTheme(); return; }
   if (a === 'sons') { ouvrirSons(() => rendre()); return; }
   if (a === 'reglages') { location.hash = S.onglet === 'reglages' ? 'chrono' : 'reglages'; return; }
@@ -228,7 +234,7 @@ let dernierEnvoi = 0;
 
 let dernierTours = 0, dernierSons = 0, dernierCombat = 0;
 function tic(t) {
-  if (t - dernierCombat > 90 && S.recu && S.onglet === 'stats' && S.ui.vueStats === 'combat') { dernierCombat = t; const z = racine.querySelector('#ecran'); if (z) majCombat(z, ctx()); }
+  if (t - dernierCombat > 90 && S.recu && S.onglet === 'combat') { dernierCombat = t; const z = racine.querySelector('#ecran'); if (z) majCombat(z, ctx()); }
   if (t - dernierSons > 1000 && S.recu) { dernierSons = t; const e = S.donnees.etat, pz = e.programme?.pauses?.at(-1); if (suivreTravail(!!e.enCours || (!!e.programme && !(pz && pz.a == null)))) rendre(); }
   if (t - dernierTours > 40 && S.recu && S.onglet === 'voyage' && (S.donnees.etat.enCours || S.donnees.etat.programme)) { dernierTours = t; const z = racine.querySelector('#ecran'); if (z) majTours(z, ctx()); }
   if (t - dernierTic > 1000) {

@@ -47,7 +47,7 @@ input,select{min-height:44px;border-radius:10px;border:1px solid var(--line);bac
 .ligne .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ligne .d{font-variant-numeric:tabular-nums;white-space:nowrap}
 .lien{border:0;background:transparent;color:var(--muted);text-decoration:underline;padding:0 4px}
-.onglets{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(6,1fr);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+.onglets{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom);z-index:5}
 .onglets button{border:0;border-radius:0;background:transparent;min-height:58px;font-size:12.5px;padding:0 2px;color:var(--muted);letter-spacing:-.1px}
 @media (min-width:700px){.onglets button{font-size:14px}}
 .onglets button.actif{color:var(--ink);font-weight:600}
@@ -560,7 +560,6 @@ a.bouton{display:inline-flex;align-items:center;justify-content:center;text-deco
   .voyage>.carte-col{grid-column:2;grid-row:1 / span 60;position:sticky;top:12px;display:grid;gap:10px}
   .voyage>.carte-col .carte-voyage{height:calc(100vh - 210px)}
   .combat-barre{height:110px}
-  .combat-reglages{display:grid;grid-template-columns:3fr 2fr;gap:12px}
 }
 .combat-contre{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:14px;margin-bottom:8px}
 .combat-contre>span{margin-right:4px;color:var(--muted,#777)}
@@ -606,3 +605,11 @@ a.bouton{display:inline-flex;align-items:center;justify-content:center;text-deco
 .pastille-mat{width:8px;height:8px;border-radius:50%}
 .cj-tp{font-size:11.5px;color:var(--muted,#777)}
 .autre-mat{display:flex;align-items:center;gap:5px;font-size:12.5px;font-weight:600}
+
+.sous-onglets{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--soft);padding:4px;border-radius:12px;margin:0 0 12px}
+.sous-onglets button{border:0;background:transparent;min-height:40px;font-size:14.5px;border-radius:9px;color:inherit}
+.sous-onglets button.actif{background:var(--card);font-weight:600;box-shadow:0 0 0 1px var(--line)}
+.app.page-biblio .sous-onglets{max-width:1100px;margin:0 auto 12px;width:calc(100% - 24px);background:rgba(0,0,0,.25)}
+.app.page-biblio .sous-onglets button{color:#f3e6d2}
+.app.page-biblio .sous-onglets button.actif{background:#f3e6d2;color:#3a2313;box-shadow:none}
+.combat-reglages{display:block}

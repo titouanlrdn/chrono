@@ -2,7 +2,6 @@ import { esc, nomJour } from '../defauts.js';
 import { minutesPerdues, conversions } from '../perdu.js';
 import { formatHeure } from '../temps.js';
 import { segmentsParJour, formatDuree, bornesPeriode, ajouterJours, periodePrecedente, jourSemaine } from '../temps.js';
-import { contenuCombat, brancherCombat } from './ecran-combat.js';
 import { couleurCalendrier, PALIERS_CALENDRIER, lignesJours, statsPeriode, statsTout, minutesParJour, serieActuelle, meilleureSerie, calendrier, } from '../stats.js';
 
 const PERIODES = [['jour', 'Jour'], ['semaine', 'Semaine'], ['mois', 'Mois'], ['annee', 'Année'], ['tout', 'Tout']];
@@ -19,14 +18,6 @@ function libelle(type, b, aujourdHui) {
 
 export function rendreStats(el, ctx) {
   const ui = ctx.ui;
-  const vues = `<div class="seg vues-stats"><button data-vue="moi" class="${ui.vueStats !== 'combat' ? 'actif' : ''}">Mes stats</button><button data-vue="combat" class="${ui.vueStats === 'combat' ? 'actif' : ''}">Combat</button></div>`;
-  const brancherVues = () => el.querySelectorAll('[data-vue]').forEach((b) => b.onclick = () => { ui.vueStats = b.dataset.vue; ctx.rafraichir(); });
-  if (ui.vueStats === 'combat') {
-    el.innerHTML = `<div class="stats">${vues}${contenuCombat(ctx)}</div>`;
-    brancherVues();
-    brancherCombat(el, ctx);
-    return;
-  }
   ui.periode ||= 'semaine';
   ui.decalage ||= 0;
   const segs = segmentsParJour(ctx.blocs, ctx.enCours, ctx.maintenant);
@@ -126,7 +117,7 @@ export function rendreStats(el, ctx) {
     </ul>
     <p class="h" style="font-size:12px;margin-top:8px">Calcul : 8,5 s par réel en moyenne, 14 cm par écran, 30 pages lues par heure.</p>`}
   </div>`;
-  el.innerHTML = `<div class="stats">${vues}
+  el.innerHTML = `<div class="stats">
     <div class="seg">${PERIODES.map(([id, t]) => `<button data-p="${id}" class="${ui.periode === id ? 'actif' : ''}">${t}</button>`).join('')}</div>
     ${vide}${bilan}
     <div class="grille">
@@ -150,9 +141,7 @@ export function rendreStats(el, ctx) {
 
   const grille = el.querySelector('.cal');
   if (grille) grille.scrollLeft = grille.scrollWidth;
-  brancherVues();
   el.querySelector('.stats').addEventListener('click', (e) => {
-    if (e.target.closest('[data-vue]')) return;
     const p = e.target.closest('[data-p]');
     if (p) { ui.periode = p.dataset.p; ui.decalage = 0; ctx.rafraichir(); return; }
     const d = e.target.closest('[data-d]');
