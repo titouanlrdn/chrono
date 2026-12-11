@@ -46,6 +46,9 @@ export function rendreReglages(el, ctx) {
     <div style="display:flex;align-items:center;gap:10px"><button id="r-maj">Forcer la mise à jour</button><span class="h" style="font-size:13px">${typeof __NUMERO__ !== 'undefined' && __NUMERO__ ? 'Version ' + esc(__NUMERO__) : ''}</span></div>
     <div class="sous">Compte</div>
     <button id="r-deco">Se déconnecter</button>
+    ${ctx.admin ? `<div class="sous">Comptes</div>
+    <p class="h" style="font-size:13px;margin:0 0 8px">Réservé à toi. Déconnecter quelqu'un le sort de l'appli sur tous ses appareils et le retire des cartes de tout le monde ; il retrouve tout son historique en se reconnectant.</p>
+    <div id="r-comptes"><p class="h" style="font-size:13px">Chargement…</p></div>` : ''}
     <button id="r-retour" style="margin-top:18px;width:100%">Retour au chrono</button>
   </div>`;
 
@@ -97,6 +100,7 @@ export function rendreReglages(el, ctx) {
     el.querySelector('#r-imp').value = '';
   };
   el.querySelector('#r-deco').onclick = () => ctx.deconnecter();
+  if (ctx.admin) brancherComptes(el.querySelector('#r-comptes'), ctx.admin);
   el.querySelector('#r-maj').onclick = async () => {
     try { for (const r of (await navigator.serviceWorker?.getRegistrations()) || []) await r.unregister(); } catch {}
     try { for (const k of await caches.keys()) await caches.delete(k); } catch {}
@@ -109,4 +113,32 @@ export function rendreReglages(el, ctx) {
     catch { txt.hidden = false; txt.value = json; txt.select(); el.querySelector('#r-msg').textContent = 'Copie automatique impossible : sélectionne le texte ci-dessous et copie-le.'; }
   };
   el.querySelector('#r-retour').onclick = () => { location.hash = 'chrono'; };
+}
+
+function quand(iso) {
+  if (!iso) return 'jamais connecté';
+  const d = new Date(iso);
+  return 'dernière connexion ' + d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + ' ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+}
+
+async function brancherComptes(box, admin) {
+  const charger = async (msg = '') => {
+    let comptes;
+    try { comptes = await admin.comptes(); }
+    catch (e) { box.innerHTML = `<p class="erreur">Impossible de charger les comptes (${esc(e.message || 'erreur')}).</p>`; return; }
+    box.innerHTML = comptes.map((c) => `<div class="compte-adm" style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)">
+      <div style="flex:1;min-width:0"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.email || c.id)}${c.moi ? ' <span class="h">(toi)</span>' : ''}</div>
+      <div class="h" style="font-size:12px">${esc(quand(c.derniere))}</div></div>
+      ${c.moi ? '' : `<button data-virer="${esc(c.id)}" data-mail="${esc(c.email || '')}">Déconnecter</button>`}
+    </div>`).join('') + `<p class="h" id="r-adm-msg" role="status" style="font-size:13px">${esc(msg)}</p>`;
+    box.querySelectorAll('[data-virer]').forEach((b) => {
+      b.onclick = async () => {
+        if (b.dataset.etat !== 'sur') { b.dataset.etat = 'sur'; b.textContent = 'Confirmer'; b.style.background = '#c0392b'; b.style.color = '#fff'; return; }
+        b.disabled = true; b.textContent = '…';
+        try { await admin.expulser(b.dataset.virer); charger(`${b.dataset.mail || 'Ce compte'} est déconnecté. Il disparaît des cartes ; son historique est intact.`); }
+        catch (e) { charger(`Échec : ${e.message || 'erreur'}`); }
+      };
+    });
+  };
+  charger();
 }

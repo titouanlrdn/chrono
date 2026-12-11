@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { creerAdmin, fileAGarder } from '../admin.js';
 import { creerStore, nouvelId } from '../store.js';
 import { creerDbSupabase } from '../supabase-db.js';
 import { SUPABASE_URL, SUPABASE_CLE } from '../config.js';
@@ -43,7 +44,7 @@ function ctx() {
     couleur: (id) => parId.get(id)?.couleur || '#888780',
     duree: (ms) => formatDuree(ms / 60e3),
     voyages: S.donnees.voyages || null, boutique: S.donnees.boutique || { achats: [], porte: {} }, confirme: !!S.donnees.confirme, partage: S.partage || null, partageErreur: S.partageErreur || '',
-    nouvelId, appliquer: (w) => S.store.appliquer(w), ui: S.ui, rafraichir: rendre, deconnecter: () => S.deconnecter?.(),
+    nouvelId, appliquer: (w) => S.store.appliquer(w), ui: S.ui, rafraichir: rendre, deconnecter: () => S.deconnecter?.(), admin: S.admin || null,
   };
 }
 
@@ -270,7 +271,7 @@ function ecranConnexion(client, auConnecte) {
     <form id="f-co" class="feuille-co">
       <label class="champ">E-mail<input id="co-mail" type="email" autocomplete="email" inputmode="email" required></label>
       <label class="champ">Mot de passe<input id="co-mdp" type="password" autocomplete="current-password" minlength="6" required></label>
-      <p class="erreur" id="co-err" role="alert"></p>
+      <p class="erreur" id="co-err" role="alert">${(() => { try { return localStorage.getItem('chrono.expulse') ? 'Tu as été déconnecté. Reconnecte-toi : tout ton historique est conservé.' : ''; } catch { return ''; } })()}</p>
       <button class="gros" type="submit" id="co-ok">Se connecter</button>
       <button type="button" id="co-crea">Créer mon compte</button>
     </form></div>`;
@@ -326,7 +327,35 @@ async function demarrer() {
     location.reload();
   };
   const { data } = await client.auth.getSession();
-  const demarrerSession = (uid) => { S.partage = creerPartage(client, uid); lancerAvec(creerDbSupabase(client, uid, { stockage: window.localStorage }), uid); };
+  // Déconnecté par l'admin : on garde les écritures pas encore envoyées
+  // (elles repartiront à la reconnexion du même compte).
+  let expulsionVue = false;
+  const verifierExpulsion = async () => {
+    if (expulsionVue) return;
+    try {
+      const { data: oui, error } = await client.rpc('est_expulse');
+      if (error || oui !== true) return;
+      expulsionVue = true;
+      try { localStorage.setItem('chrono.fileDe', S.uid || ''); localStorage.removeItem('chrono.cache'); localStorage.setItem('chrono.expulse', '1'); } catch {}
+      await client.auth.signOut({ scope: 'local' }).catch(() => {});
+      location.hash = 'chrono';
+      location.reload();
+    } catch {}
+  };
+  const demarrerSession = (uid) => {
+    try {
+      if (!fileAGarder(localStorage.getItem('chrono.fileDe'), uid)) localStorage.removeItem('chrono.file');
+      localStorage.removeItem('chrono.fileDe');
+      localStorage.removeItem('chrono.expulse');
+    } catch {}
+    S.uid = uid;
+    S.admin = creerAdmin(client, uid);
+    S.partage = creerPartage(client, uid);
+    lancerAvec(creerDbSupabase(client, uid, { stockage: window.localStorage }), uid);
+    verifierExpulsion();
+    setInterval(verifierExpulsion, 60e3);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) verifierExpulsion(); });
+  };
   if (data?.session) demarrerSession(data.session.user.id);
   else ecranConnexion(client, demarrerSession);
 }
