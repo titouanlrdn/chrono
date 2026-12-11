@@ -773,5 +773,11 @@ body.bloque-d{overflow:hidden}
 .tous-d{width:28px;height:28px;border-radius:50%;background:var(--soft);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:700}
 .nb-c{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#e0213a;color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center}
 .prive-d{margin:0;font-size:12.5px;color:var(--muted);text-align:center;padding:4px 10px;border-radius:10px;background:var(--soft)}
-.picore-bl{display:flex;align-items:center;gap:10px;text-align:left;padding:6px 12px;border-radius:14px;border:2px dashed #f2b705;background:light-dark(#fff8e0,#2e260c);font-size:13px;line-height:1.3}
-.picore-bl .emote{width:44px;height:44px}
+
+.prio-d{flex:none;min-height:44px;padding:0 10px;font-size:13px;font-weight:600;color:var(--muted)}
+.prio-d.actif{background:#e0213a;border-color:#e0213a;color:#fff}
+.prio-info{margin:0;font-size:12.5px;color:#c0182c;text-align:center}
+.msg-d.prio .bulle-d{box-shadow:0 0 0 2px #e0213a}
+.prio-m{color:#e0213a;opacity:1}
+.prio-t{display:block;font-family:Inter,system-ui,sans-serif;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#e0213a;margin-bottom:2px}
+.saisie-d{flex-wrap:nowrap}

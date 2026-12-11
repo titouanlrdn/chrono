@@ -7,7 +7,7 @@ import { bonhomme, habiller } from './apparence.js';
 import { ADMIN_UID } from '../admin.js';
 
 // État partagé de la discussion (chargée une fois, puis tenue à jour en direct).
-const D = { conv: 'tous', personnes: [], lireCtx: null, brouillonBloc: '', envoiBloc: false, chat: null, messages: [], charge: false, erreur: '', brouillon: '', picker: false, envoi: false, avertir: () => {}, choisi: null };
+const D = { prio: false, conv: 'tous', personnes: [], lireCtx: null, brouillonBloc: '', envoiBloc: false, chat: null, messages: [], charge: false, erreur: '', brouillon: '', picker: false, envoi: false, avertir: () => {}, choisi: null };
 
 // dernier message lu, conversation par conversation ({ tous: 12, <id>: 30, _: point de départ })
 const lireVus = () => { try { const v = localStorage.getItem('chrono.chatVus'); if (v) return JSON.parse(v); const ancien = +localStorage.getItem('chrono.chatVu') || 0; return ancien ? { _: ancien } : {}; } catch { return {}; } };
@@ -77,12 +77,12 @@ function listeHtml(uid) {
     const suite = prec && prec.user_id === m.user_id && new Date(m.cree) - new Date(prec.cree) < 5 * 60e3;
     prec = m;
     const peutSuppr = moi || admin;
-    return `${sep}<div class="msg-d ${moi ? 'moi' : ''} ${suite ? 'suite' : ''}" data-id="${m.id}">
+    return `${sep}<div class="msg-d ${moi ? 'moi' : ''} ${suite ? 'suite' : ''} ${m.prioritaire ? 'prio' : ''}" data-id="${m.id}">
       ${moi ? '' : suite ? '<span class="avatar-d vide"></span>' : avatar(m)}
       <div class="bulle-d">
         ${!moi && !suite ? `<div class="nom-d">${esc(m.nom)}</div>` : ''}
         <div class="texte-d">${texteAvecEmotes(esc(m.texte).replace(/\n/g, '<br>'))}</div>
-        <div class="meta-d">${heure(m.cree)}${peutSuppr && D.choisi === m.id ? ` · <button class="suppr-d" data-suppr="${m.id}">Supprimer</button>` : ''}</div>
+        <div class="meta-d">${m.prioritaire ? '<b class="prio-m">Prioritaire</b> · ' : ''}${heure(m.cree)}${peutSuppr && D.choisi === m.id ? ` · <button class="suppr-d" data-suppr="${m.id}">Supprimer</button>` : ''}</div>
       </div></div>`;
   }).join('');
 }
@@ -92,7 +92,7 @@ function pickerHtml(ctx) {
   return `<div class="picker-d">${Object.entries(EMOTES).map(([id, nom]) => a.has(id)
     ? `<button class="em-btn" data-emote="${id}" title="${esc(nom)}">${dessinEmote(id)}<span>${esc(nom)}</span></button>`
     : `<button class="em-btn verrou" data-emote-verrou="${id}" title="${esc(nom)} : ${esc(SOURCE_EMOTE[id] || 'succès')}">${dessinEmote(id)}<span>${esc(SOURCE_EMOTE[id] || 'Succès')}</span></button>`).join('')}
-    <p class="h" style="grid-column:1/-1;font-size:12px;margin:4px 0 0">Finis un message par Picore picore pour clore l'échange : l'autre n'aura pas à répondre. Les emotes grisées se gagnent dans Activité → Succès.</p></div>`;
+    <p class="h" style="grid-column:1/-1;font-size:12px;margin:4px 0 0">Les emotes grisées se gagnent dans Activité → Succès.</p></div>`;
 }
 
 function marquerLu() {
@@ -162,8 +162,10 @@ export function rendreDiscussion(zone, ctx) {
     <form class="saisie-d" id="d-form">
       <button type="button" class="icone em-ouvrir ${D.picker ? 'actif' : ''}" id="d-emotes" aria-label="Emotes" title="Emotes">${dessinEmote('poulet')}</button>
       <textarea id="d-texte" rows="1" maxlength="${LONGUEUR_MAX}" placeholder="${D.conv === 'tous' ? 'Écris à tout le monde…' : `Écris à ${esc(nomDe(D.conv))}…`}">${esc(D.brouillon)}</textarea>
+      <button type="button" class="prio-d ${D.prio ? 'actif' : ''}" id="d-prio" aria-pressed="${D.prio}" title="Prioritaire : bloque l'écran ${D.conv === 'tous' ? 'des autres' : 'de la personne'} jusqu'à sa réponse">${D.prio ? 'Prioritaire' : 'Normal'}</button>
       <button class="achat envoi-d" id="d-envoi" ${D.envoi ? 'disabled' : ''}>Envoyer</button>
     </form>
+    ${D.prio ? `<p class="prio-info">Ce message s'affichera en grand sur l'écran ${D.conv === 'tous' ? 'de tout le monde' : `de ${esc(nomDe(D.conv))}`} et le bloquera jusqu'à sa réponse.</p>` : ''}
     <p class="erreur" id="d-err" role="alert"></p>
   </div>`;
   const liste = zone.querySelector('.liste-d');
@@ -177,6 +179,7 @@ export function rendreDiscussion(zone, ctx) {
   ta.oninput = () => { D.brouillon = ta.value; ajuster(); };
   ta.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !matchMedia('(pointer:coarse)').matches) { e.preventDefault(); zone.querySelector('#d-form').requestSubmit(); } };
   zone.querySelector('#d-emotes').onclick = () => { D.picker = !D.picker; rendreDiscussion(zone, ctx); };
+  zone.querySelector('#d-prio').onclick = () => { D.prio = !D.prio; rendreDiscussion(zone, ctx); };
   zone.querySelectorAll('[data-conv]').forEach((b) => b.onclick = () => { D.conv = b.dataset.conv; D.choisi = null; D.avertir(); rendreDiscussion(zone, ctx); });
   zone.querySelectorAll('[data-emote]').forEach((b) => b.onclick = () => {
     const tok = `:${b.dataset.emote}:`;
@@ -195,9 +198,9 @@ export function rendreDiscussion(zone, ctx) {
     if (!texte || D.envoi) return;
     D.envoi = true;
     try {
-      const m = await D.chat.envoyer({ nom, texte, look: ctx.boutique?.porte || {}, destinataire: D.conv === 'tous' ? null : D.conv });
+      const m = await D.chat.envoyer({ nom, texte, look: ctx.boutique?.porte || {}, destinataire: D.conv === 'tous' ? null : D.conv, prioritaire: D.prio });
       D.messages = fusionner(D.messages, [m]);
-      D.brouillon = ''; D.picker = false;
+      D.brouillon = ''; D.picker = false; D.prio = false;
       majBlocage();
     } catch (err) { D.envoi = false; zone.querySelector('#d-err').textContent = 'Message pas envoyé. Réessaie.'; return; }
     D.envoi = false;
@@ -225,25 +228,20 @@ export function majBlocage() {
       <div class="titre-bl" id="bl-titre"></div>
       <div class="msgs-bl"></div>
       <div class="rapide-bl"></div>
-      <button type="button" class="picore-bl" id="bl-picore">${dessinEmote('poulet')}<span><b>Picore picore</b><br>Répondre et clore : l'autre n'aura pas à répondre</span></button>
+
       <form class="saisie-d" id="bl-form">
         ${ctx.reglages.nomPersonnage ? '' : '<input id="bl-nom" maxlength="30" placeholder="Ton nom (visible par les autres)" required>'}
         <textarea id="bl-texte" rows="2" maxlength="${LONGUEUR_MAX}" placeholder="${conv === 'tous' ? 'Ta réponse à tout le monde…' : 'Ta réponse, en privé…'}"></textarea>
         <button class="achat envoi-d">Répondre</button>
       </form>
       <p class="erreur" id="bl-err" role="alert"></p>
-      <p class="h" style="font-size:12px;margin:2px 0 0;text-align:center">Le chrono continue de tourner. Tu retrouves l'appli dès que tu as répondu. Un message qui finit par Picore picore n'oblige pas l'autre à répondre.</p>
+      <p class="h" style="font-size:12px;margin:2px 0 0;text-align:center">Le chrono continue de tourner. Tu retrouves l'appli dès que tu as répondu.</p>
     </div>`;
     document.body.appendChild(el);
     document.body.classList.add('bloque-d');
     const ta = el.querySelector('#bl-texte');
     ta.value = D.brouillonBloc;
     ta.oninput = () => { D.brouillonBloc = ta.value; };
-    el.querySelector('#bl-picore').onclick = () => {
-      D.brouillonBloc = (D.brouillonBloc.trim() ? D.brouillonBloc.replace(/\s*$/, ' ') : '') + ':poulet:';
-      el.querySelector('#bl-texte').value = D.brouillonBloc;
-      el.querySelector('#bl-form').requestSubmit();
-    };
     el.querySelector('#bl-form').onsubmit = async (e) => {
       e.preventDefault();
       const c = D.lireCtx();
@@ -266,6 +264,7 @@ export function majBlocage() {
   }
   const noms = [...new Set(attente.map((m) => m.nom))];
   el.querySelector('#bl-titre').textContent = conv === 'tous' ? `${noms.join(', ')} ${noms.length > 1 ? "t'ont" : "t'a"} écrit` : `${noms[0]} t'a écrit en privé`;
+  el.querySelector('#bl-titre').insertAdjacentHTML('afterbegin', '<span class="prio-t">Message prioritaire</span>');
   el.querySelector('.msgs-bl').innerHTML = attente.slice(-6).map((m) => `<div class="msg-bl"><b>${esc(m.nom)}</b><span class="h"> · ${heure(m.cree)}</span><div class="texte-bl">${texteAvecEmotes(esc(m.texte).replace(/\n/g, '<br>'))}</div></div>`).join('')
     + (attente.length > 6 ? `<p class="h" style="font-size:12px">+ ${attente.length - 6} message${attente.length - 6 > 1 ? 's' : ''} plus ancien${attente.length - 6 > 1 ? 's' : ''}</p>` : '');
   const ems = emotesPossedees(ctx.boutique);

@@ -19,8 +19,8 @@ test('non lus : seulement ceux des autres après le dernier vu', () => {
   assert.equal(nonLus(m, 'c', 0), 3);
 });
 import { aRepondre } from '../src/chat.js';
-test('à répondre : les messages des autres après notre dernier message', () => {
-  const m = [{ id: 1, user_id: 'b' }, { id: 2, user_id: 'a' }, { id: 3, user_id: 'b' }, { id: 4, user_id: 'c' }];
+test('à répondre : les messages prioritaires des autres après notre dernier message', () => {
+  const m = [{ id: 1, user_id: 'b', prioritaire: true }, { id: 2, user_id: 'a' }, { id: 3, user_id: 'b', prioritaire: true }, { id: 4, user_id: 'c', prioritaire: true }, { id: 6, user_id: 'c' }];
   assert.deepEqual(aRepondre(m, 'a', 0).map((x) => x.id), [3, 4]);
   assert.deepEqual(aRepondre(m, 'a', 4), []);
   assert.deepEqual(aRepondre([...m, { id: 5, user_id: 'a' }], 'a', 0), []);
@@ -40,14 +40,10 @@ test('conversations privées : chacun voit le fil à deux, le général reste à
 });
 test('à répondre se compte conversation par conversation', () => {
   // répondre dans le fil commun ne compte pas comme réponse au message privé
-  const m = [{ id: 1, user_id: 'b', destinataire: 'a' }, { id: 2, user_id: 'c', destinataire: null }, { id: 3, user_id: 'a', destinataire: null }];
+  const m = [{ id: 1, user_id: 'b', destinataire: 'a', prioritaire: true }, { id: 2, user_id: 'c', destinataire: null, prioritaire: true }, { id: 3, user_id: 'a', destinataire: null }];
   assert.deepEqual(aRepondre(m, 'a', 0).map((x) => x.id), [1]);
 });
-import { clotDiscussion } from '../src/chat.js';
-test('un message qui finit par :poulet: ne demande pas de réponse', () => {
-  assert.equal(clotDiscussion(':poulet:'), true);
-  assert.equal(clotDiscussion('ok à demain :poulet:  '), true);
-  assert.equal(clotDiscussion(':poulet: tu viens ?'), false);
-  const m = [{ id: 1, user_id: 'b', texte: 'ça va ?' }, { id: 2, user_id: 'a', texte: 'oui et toi' }, { id: 3, user_id: 'b', texte: 'top :poulet:' }];
-  assert.deepEqual(aRepondre(m, 'a', 0), []);
+
+test('un message normal ne bloque jamais', () => {
+  assert.deepEqual(aRepondre([{ id: 1, user_id: 'b', texte: 'salut' }], 'a', 0), []);
 });

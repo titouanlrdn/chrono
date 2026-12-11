@@ -18,7 +18,7 @@ export function fusionner(liste, nouveaux) {
 export const nonLus = (messages, uid, dernierVu) => messages.filter((m) => m.id > (dernierVu || 0) && m.user_id !== uid).length;
 
 export function creerChat(client, uid) {
-  const COLS = 'id, user_id, destinataire, nom, texte, look, cree';
+  const COLS = 'id, user_id, destinataire, nom, texte, look, cree, prioritaire';
   return {
     uid,
     async charger(limite = 400) {
@@ -36,8 +36,8 @@ export function creerChat(client, uid) {
       if (error) throw error;
       return (data || []).map((p) => ({ id: p.user_id, nom: p.nom, look: p.look }));
     },
-    async envoyer({ nom, texte, look, destinataire = null }) {
-      const { data, error } = await client.from('messages').insert({ nom: String(nom).slice(0, 30), texte, look: look || null, destinataire }).select(COLS).single();
+    async envoyer({ nom, texte, look, destinataire = null, prioritaire = false }) {
+      const { data, error } = await client.from('messages').insert({ nom: String(nom).slice(0, 30), texte, look: look || null, destinataire, prioritaire: !!prioritaire }).select(COLS).single();
       if (error) throw error;
       return data;
     },
@@ -69,18 +69,15 @@ export function creerChatDemo() {
     async charger() { return msgs.slice(); },
     async apres(id) { return msgs.filter((m) => m.id > id); },
     async personnes() { return [{ id: 'x', nom: 'Joane', look: { couleur: 'rose' } }, { id: 'y', nom: 'Geoffroy', look: { couleur: 'vert' } }]; },
-    async envoyer({ nom, texte, look, destinataire = null }) { const m = { id: n++, user_id: 'demo', destinataire, nom, texte, look, cree: new Date().toISOString() }; msgs.push(m); return m; },
+    async envoyer({ nom, texte, look, destinataire = null, prioritaire = false }) { const m = { id: n++, user_id: 'demo', destinataire, prioritaire, nom, texte, look, cree: new Date().toISOString() }; msgs.push(m); return m; },
     async supprimer(id) { msgs = msgs.filter((m) => m.id !== id); },
     ecouter(surNouveau) {
       // essai : window.__messageEssai('Salut') simule un message reçu
-      if (typeof window !== 'undefined') window.__messageEssai = (texte, nom = 'Joane', prive = false) => { const m = { id: n++, user_id: nom === 'Joane' ? 'x' : 'y', destinataire: prive ? 'demo' : null, nom, texte, cree: new Date().toISOString() }; msgs.push(m); surNouveau(m); };
+      if (typeof window !== 'undefined') window.__messageEssai = (texte, nom = 'Joane', prive = false, prioritaire = false) => { const m = { id: n++, user_id: nom === 'Joane' ? 'x' : 'y', destinataire: prive ? 'demo' : null, prioritaire, nom, texte, cree: new Date().toISOString() }; msgs.push(m); surNouveau(m); };
       return () => {};
     },
   };
 }
-
-/** Un message qui se termine par la poule (:poulet:) clôt l'échange : pas besoin d'y répondre. */
-export const clotDiscussion = (texte) => /:poulet:\s*$/.test(String(texte || ''));
 
 /** Conversation d'un message : 'tous' pour le fil commun, sinon l'identifiant de l'autre personne. */
 export const convDe = (m, uid) => (m.destinataire ? (m.user_id === uid ? m.destinataire : m.user_id) : 'tous');
@@ -95,11 +92,11 @@ export function conversations(messages, uid) {
 }
 
 /**
- * Messages reçus auxquels on n'a pas encore répondu : dans chaque conversation, ceux des autres
+ * Messages prioritaires reçus sans réponse : dans chaque conversation, ceux des autres
  * arrivés après notre dernier message (et après le point de départ, pour ne pas rouvrir l'historique).
  */
 export function aRepondre(messages, uid, depart) {
   const dernier = new Map();
   for (const m of messages) if (m.user_id === uid) { const c = convDe(m, uid); dernier.set(c, Math.max(dernier.get(c) || 0, m.id)); }
-  return messages.filter((m) => m.user_id !== uid && !clotDiscussion(m.texte) && m.id > Math.max(depart || 0, dernier.get(convDe(m, uid)) || 0));
+  return messages.filter((m) => m.user_id !== uid && !!m.prioritaire && m.id > Math.max(depart || 0, dernier.get(convDe(m, uid)) || 0));
 }
