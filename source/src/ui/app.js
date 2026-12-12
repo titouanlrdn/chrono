@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { creerAdmin, fileAGarder } from '../admin.js';
+import { creerAdmin, fileAGarder, ADMIN_UID } from '../admin.js';
 import { creerStore, nouvelId } from '../store.js';
 import { creerDbSupabase } from '../supabase-db.js';
 import { SUPABASE_URL, SUPABASE_CLE } from '../config.js';
@@ -105,6 +105,17 @@ function mascotte() {
   setTimeout(() => { m.innerHTML = renommerIds(`<div class="perso">${habiller(figure(look, 'accueil'), look)}</div>`, 'bm'); }, 1450);
 }
 mascotte();
+
+// petit mot discret sur l'écran d'ouverture, seulement sur le compte de Titouan (identifiant gardé de la dernière connexion)
+function motOuverture() {
+  const o = document.getElementById('ouverture');
+  let uid = null;
+  try { uid = localStorage.getItem('chrono.uid'); } catch { /* stockage indisponible */ }
+  const m = o?.querySelector('.ouv-mot');
+  if (uid === ADMIN_UID && o && !m) o.insertAdjacentHTML('afterbegin', '<div class="ouv-mot">gros bisous mon loup</div>');
+  else if (uid !== ADMIN_UID && m) m.remove();
+}
+motOuverture();
 
 function fermerOuverture() {
   const o = document.getElementById('ouverture');
@@ -352,7 +363,7 @@ async function demarrer() {
   const client = createClient(SUPABASE_URL, SUPABASE_CLE, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
   S.deconnecter = async () => {
     await client.auth.signOut();
-    try { ['chrono.file', 'chrono.cache'].forEach((k) => localStorage.removeItem(k)); } catch {}
+    try { ['chrono.file', 'chrono.cache', 'chrono.uid'].forEach((k) => localStorage.removeItem(k)); } catch {}
     location.hash = 'chrono';
     location.reload();
   };
@@ -366,7 +377,7 @@ async function demarrer() {
       const { data: oui, error } = await client.rpc('est_expulse');
       if (error || oui !== true) return;
       expulsionVue = true;
-      try { localStorage.setItem('chrono.fileDe', S.uid || ''); localStorage.removeItem('chrono.cache'); localStorage.setItem('chrono.expulse', '1'); } catch {}
+      try { localStorage.setItem('chrono.fileDe', S.uid || ''); localStorage.removeItem('chrono.cache'); localStorage.removeItem('chrono.uid'); localStorage.setItem('chrono.expulse', '1'); } catch {}
       await client.auth.signOut({ scope: 'local' }).catch(() => {});
       location.hash = 'chrono';
       location.reload();
@@ -379,6 +390,8 @@ async function demarrer() {
       localStorage.removeItem('chrono.expulse');
     } catch {}
     S.uid = uid;
+    try { localStorage.setItem('chrono.uid', uid); } catch { /* stockage indisponible */ }
+    motOuverture();
     S.admin = creerAdmin(client, uid);
     S.partage = creerPartage(client, uid);
     demarrerChat(creerChat(client, uid), avertirChat, () => (S.recu ? ctx() : null));
