@@ -110,7 +110,11 @@ mascotte();
 function motOuverture() {
   const o = document.getElementById('ouverture');
   let uid = null;
-  try { uid = localStorage.getItem('chrono.uid'); } catch { /* stockage indisponible */ }
+  try {
+    uid = localStorage.getItem('chrono.uid');
+    // sinon, le compte de la session enregistrée (connu dès le tout premier lancement)
+    if (!uid) uid = JSON.parse(localStorage.getItem('sb-cidjrcscmnuuijsqdiyp-auth-token') || 'null')?.user?.id || null;
+  } catch { /* stockage indisponible */ }
   const m = o?.querySelector('.ouv-mot');
   if (uid === ADMIN_UID && o && !m) o.insertAdjacentHTML('afterbegin', '<div class="ouv-mot">gros bisous mon loup</div>');
   else if (uid !== ADMIN_UID && m) m.remove();
