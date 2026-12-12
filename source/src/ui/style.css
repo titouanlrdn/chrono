@@ -810,3 +810,6 @@ body.bloque-d{overflow:hidden}
 .bh .pompon{transform-box:view-box;transform-origin:24px 4.2px;animation:pompon-bh 2.2s ease-in-out infinite}
 @keyframes pompon-bh{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(5deg)}}
 svg.bh{overflow:visible}
+.bh .picore-p{transform-box:view-box;transform-origin:21px 1px;animation:picore-p 3.2s ease-in-out infinite}
+@keyframes picore-p{0%,70%,100%{transform:rotate(0)}76%{transform:rotate(-32deg)}82%{transform:rotate(-6deg)}88%{transform:rotate(-30deg)}94%{transform:rotate(0)}}
+.bh .flamme-g{transform-box:fill-box;transform-origin:50% 100%;animation:em-flamme .45s ease-in-out infinite alternate}

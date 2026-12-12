@@ -64,7 +64,7 @@ export const CATALOGUE = [
   I('paille', 'Chapeau de paille', 'tete', 'rare', 25), I('voile', 'Voile', 'tete', 'rare', 30), I('beret', 'Béret', 'tete', 'rare', 28), I('hautforme', 'Haut-de-forme', 'tete', 'epique', 80),
   I('fleurs', 'Couronne de fleurs', 'tete', 'epique', 90), I('couronne', 'Couronne dorée', 'tete', 'legendaire', 400), I('aureole', 'Auréole', 'tete', 'mythique', 600),
   I('cowboy', 'Chapeau de cowboy', 'tete', 'rare', 40), I('viking', 'Casque viking', 'tete', 'epique', 110), I('sorcier', 'Chapeau de sorcier', 'tete', 'epique', 120),
-  I('mortier', 'Mortier de diplômé', 'tete', 'legendaire', 300),
+  I('mortier', 'Mortier de diplômé', 'tete', 'legendaire', 300), I('gateau', 'Gâteau d\'anniversaire', 'tete', 'epique', 95),
   I('lunettes', 'Lunettes rondes', 'visage', 'commun', 10), I('star', 'Lunettes de star', 'visage', 'epique', 100), I('soleil', 'Lunettes de soleil', 'visage', 'epique', 70),
   I('noeud', 'Nœud papillon', 'cou', 'commun', 9), I('collier', 'Collier de perles', 'cou', 'rare', 40), I('echarpe-fr', 'Écharpe tricolore', 'cou', 'rare', 35), I('chaine', 'Chaîne en or', 'cou', 'legendaire', 300), I('echarpe', 'Écharpe', 'cou', 'commun', 12),
   I('sac', 'Sac à dos', 'dos', 'rare', 35), I('cape', 'Cape', 'dos', 'epique', 100), I('cape-fr', 'Cape tricolore', 'dos', 'epique', 120), I('ailes', 'Ailes', 'dos', 'legendaire', 350),
@@ -102,7 +102,7 @@ export const CATALOGUE = [
   // Ultra-rares : ne s'achètent pas, ils se gagnent avec les succès.
   I('aura-arcenciel', 'Aura arc-en-ciel', 'ultra', 'ultra', 0, 'aura'), I('aura-etoiles', 'Ronde d\'étoiles', 'ultra', 'ultra', 0, 'aura'),
   I('trainee-galaxie', 'Traînée galaxie', 'ultra', 'ultra', 0, 'traineePied'),
-  I('laurier', 'Couronne de laurier', 'ultra', 'ultra', 0, 'tete'),
+  I('laurier', 'Couronne de laurier', 'ultra', 'ultra', 0, 'tete'), I('poule', 'Poule sur la tête', 'ultra', 'ultra', 0, 'tete'),
   I('effet-dore', 'Éclat doré', 'ultra', 'ultra', 0, 'effet'), I('effet-arcenciel', 'Corps arc-en-ciel', 'ultra', 'ultra', 0, 'effet'),
 ];
 export const ITEMS = Object.fromEntries(CATALOGUE.map((x) => [x.id, x]));

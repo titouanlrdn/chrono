@@ -60,7 +60,7 @@ export function calculerSucces({ segments, matieres }) {
   const journees = { 6: P(40), 8: E('fusee'), 10: E('dodo'), 12: P(250) };
   for (const [c, r] of Object.entries(journees)) ajout('journee-' + c, 'Grosses journées', `Journée de ${c} h`, `Travailler ${c} h dans la même journée`, maxJourH, +c, r);
 
-  const series = { 3: E('poulet'), 7: P(70), 14: E('danse'), 30: O('laurier'), 60: E('arcenciel') };
+  const series = { 3: E('poulet'), 7: O('poule'), 14: E('danse'), 30: O('laurier'), 60: E('arcenciel') };
   for (const [c, r] of Object.entries(series)) ajout('serie-' + c, 'Régularité', `${c} jours de suite`, `Travailler au moins 30 min par jour, ${c} jours d'affilée`, serie, +c, r, 'j');
 
   ajout('leve-tot', 'Défis', 'Lève-tôt', 'Commencer à travailler avant 7 h du matin', tot, 1, E('soleil'), '');
@@ -108,7 +108,7 @@ export function emotesPossedees(boutique) {
 /** D'où vient chaque objet ultra-rare (pour l'afficher en boutique). */
 export const SOURCE_OBJET = {
   'aura-etoiles': '250 heures de travail', 'effet-dore': '500 heures de travail', 'effet-arcenciel': '1 000 heures de travail',
-  'aura-arcenciel': "6 h d'affilée", laurier: '30 jours de suite', 'trainee-galaxie': "8 h d'affilée",
+  'aura-arcenciel': "6 h d'affilée", laurier: '30 jours de suite', poule: '7 jours de suite', 'trainee-galaxie': "8 h d'affilée",
 };
 /** D'où vient chaque emote (pour la discussion). */
 export const SOURCE_EMOTE = {
