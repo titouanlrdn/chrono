@@ -806,3 +806,7 @@ body.bloque-d{overflow:hidden}
 .res-v small{display:block;font-weight:400;color:var(--muted);font-size:11.5px}
 .res-semaine .res-gagnant b,.res-mois .res-gagnant b{font-size:22px}
 .combat-seg button{font-size:13px;padding:0 2px;white-space:nowrap}
+.bh .scintille{transform-box:fill-box;transform-origin:center;animation:em-scint 1.6s ease-in-out infinite}
+.bh .pompon{transform-box:view-box;transform-origin:24px 4.2px;animation:pompon-bh 2.2s ease-in-out infinite}
+@keyframes pompon-bh{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(5deg)}}
+svg.bh{overflow:visible}

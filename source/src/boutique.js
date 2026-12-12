@@ -63,10 +63,12 @@ export const CATALOGUE = [
   I('casquette', 'Casquette', 'tete', 'commun', 8), I('bandana', 'Bandana', 'tete', 'commun', 6), I('bonnet', 'Bonnet', 'tete', 'commun', 11),
   I('paille', 'Chapeau de paille', 'tete', 'rare', 25), I('voile', 'Voile', 'tete', 'rare', 30), I('beret', 'Béret', 'tete', 'rare', 28), I('hautforme', 'Haut-de-forme', 'tete', 'epique', 80),
   I('fleurs', 'Couronne de fleurs', 'tete', 'epique', 90), I('couronne', 'Couronne dorée', 'tete', 'legendaire', 400), I('aureole', 'Auréole', 'tete', 'mythique', 600),
+  I('cowboy', 'Chapeau de cowboy', 'tete', 'rare', 40), I('viking', 'Casque viking', 'tete', 'epique', 110), I('sorcier', 'Chapeau de sorcier', 'tete', 'epique', 120),
+  I('mortier', 'Mortier de diplômé', 'tete', 'legendaire', 300),
   I('lunettes', 'Lunettes rondes', 'visage', 'commun', 10), I('star', 'Lunettes de star', 'visage', 'epique', 100), I('soleil', 'Lunettes de soleil', 'visage', 'epique', 70),
   I('noeud', 'Nœud papillon', 'cou', 'commun', 9), I('collier', 'Collier de perles', 'cou', 'rare', 40), I('echarpe-fr', 'Écharpe tricolore', 'cou', 'rare', 35), I('chaine', 'Chaîne en or', 'cou', 'legendaire', 300), I('echarpe', 'Écharpe', 'cou', 'commun', 12),
   I('sac', 'Sac à dos', 'dos', 'rare', 35), I('cape', 'Cape', 'dos', 'epique', 100), I('cape-fr', 'Cape tricolore', 'dos', 'epique', 120), I('ailes', 'Ailes', 'dos', 'legendaire', 350),
-  I('mariniere', 'Marinière', 'haut', 'rare', 40), I('maillot', 'Maillot des Bleus', 'haut', 'epique', 110),
+  I('mariniere', 'Marinière', 'haut', 'rare', 40), I('maillot', 'Maillot des Bleus', 'haut', 'epique', 110), I('smoking', 'Smoking', 'haut', 'legendaire', 250),
   I('baguette', 'Baguette sous le bras', 'main', 'commun', 20), I('montre', 'Montre en or', 'main', 'epique', 140), I('liasse', 'Liasse de billets', 'main', 'legendaire', 280),
   I('short', 'Short', 'jambes', 'rare', 30), I('jean', 'Jean', 'jambes', 'rare', 38), I('jupe', 'Jupe', 'jambes', 'rare', 30), I('robe', 'Robe', 'jambes', 'epique', 110), I('baskets', 'Baskets', 'pieds', 'rare', 42),
   I('muscle', 'Musclé', 'physique', 'epique', 150), I('colosse', 'Colosse', 'physique', 'legendaire', 450),
@@ -77,6 +79,7 @@ export const CATALOGUE = [
   I('levres', 'Rouge à lèvres', 'corps', 'rare', 30, 'levres'), I('bijoux', 'Boucles d\'oreilles', 'corps', 'rare', 35, 'bijoux'),
   I('longs', 'Cheveux longs', 'corps', 'epique', 80, 'cheveux'), I('queue', 'Queue de cheval', 'corps', 'epique', 85, 'cheveux'),
   I('chignon', 'Chignon', 'corps', 'epique', 85, 'cheveux'), I('longsboucles', 'Cheveux longs bouclés', 'corps', 'epique', 100, 'cheveux'), I('nattes', 'Nattes', 'corps', 'epique', 95, 'cheveux'),
+  I('rideau', 'Frange rideau, mi-longs', 'corps', 'epique', 90, 'cheveux'), I('ondules', 'Cheveux longs ondulés', 'corps', 'epique', 100, 'cheveux'), I('tresse', 'Tresse sur l\'épaule', 'corps', 'epique', 120, 'cheveux'),
   I('mains', 'Mains à doigts', 'corps', 'epique', 120, 'mains'), I('clin', 'Yeux qui clignent', 'corps', 'legendaire', 250, 'yeux'),
   I('barbe', 'Barbe', 'corps', 'legendaire', 300, 'barbe'), I('expressif', 'Visage expressif', 'corps', 'mythique', 800, 'bouche'),
   I('chat', 'Chat', 'compagnon', 'epique', 120), I('chien', 'Chien', 'compagnon', 'epique', 140), I('renard', 'Renard', 'compagnon', 'legendaire', 250), I('coq', 'Coq gaulois', 'compagnon', 'legendaire', 260),
@@ -99,6 +102,7 @@ export const CATALOGUE = [
   // Ultra-rares : ne s'achètent pas, ils se gagnent avec les succès.
   I('aura-arcenciel', 'Aura arc-en-ciel', 'ultra', 'ultra', 0, 'aura'), I('aura-etoiles', 'Ronde d\'étoiles', 'ultra', 'ultra', 0, 'aura'),
   I('trainee-galaxie', 'Traînée galaxie', 'ultra', 'ultra', 0, 'traineePied'),
+  I('laurier', 'Couronne de laurier', 'ultra', 'ultra', 0, 'tete'),
   I('effet-dore', 'Éclat doré', 'ultra', 'ultra', 0, 'effet'), I('effet-arcenciel', 'Corps arc-en-ciel', 'ultra', 'ultra', 0, 'effet'),
 ];
 export const ITEMS = Object.fromEntries(CATALOGUE.map((x) => [x.id, x]));
