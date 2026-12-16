@@ -107,9 +107,20 @@ function mascotte() {
 mascotte();
 
 // petits mots discrets sur l'écran d'ouverture, chacun seulement sur un compte
-const MOTS_OUVERTURE = { [ADMIN_UID]: 'gros bisous mon loup', '18654643-6037-4631-864e-dee298b7dc8b': 'ça te fait rire enculé' };
+const MOTS_OUVERTURE = {
+  [ADMIN_UID]: 'gros bisous mon loup',
+  // une nouvelle à chaque ouverture
+  '18654643-6037-4631-864e-dee298b7dc8b': [
+    'ça te fait rire enculé', 'retourne bosser, feignasse', 'tu comptes ouvrir un livre aujourd\'hui ?', 'même ta mascotte travaille plus que toi',
+    'grosse tocarde', 'alors, on se réveille enfin ?', 'ton territoire fond comme neige au soleil', 'espèce de limace', 'c\'est ça ta journée ? sérieux ?',
+    'la bibliothèque t\'a oubliée', 'abrutie, le chrono tourne pas tout seul', 'tu vas encore perdre, nulle', 'bouge-toi, grosse flemmarde',
+    'quelle loseuse', 'ça te fait toujours rire ?', 'cerveau en mode avion', 'même une huître bosse plus', 'regarde la carte et pleure',
+    'tête de pioche', 'tu dormais encore, la marmotte ?',
+  ],
+};
 // petit mot discret sur l'écran d'ouverture, seulement sur le compte concerné (identifiant gardé de la dernière connexion)
-function motOuverture() {
+let motPour = null;
+function motOuverture(nouveau = false) {
   const o = document.getElementById('ouverture');
   let uid = null;
   try {
@@ -117,7 +128,18 @@ function motOuverture() {
     // sinon, le compte de la session enregistrée (connu dès le tout premier lancement)
     if (!uid) uid = JSON.parse(localStorage.getItem('sb-cidjrcscmnuuijsqdiyp-auth-token') || 'null')?.user?.id || null;
   } catch { /* stockage indisponible */ }
-  const texte = MOTS_OUVERTURE[uid];
+  if (!nouveau && motPour === uid && o?.querySelector('.ouv-mot')) return; // déjà affiché : on ne change pas en cours de lecture
+  motPour = uid;
+  let texte = MOTS_OUVERTURE[uid];
+  if (Array.isArray(texte)) {
+    // jamais deux fois de suite la même
+    let der = -1;
+    try { der = +localStorage.getItem('chrono.motDer'); } catch { /* stockage indisponible */ }
+    let i = Math.floor(Math.random() * texte.length);
+    if (texte.length > 1 && i === der) i = (i + 1 + Math.floor(Math.random() * (texte.length - 1))) % texte.length;
+    try { localStorage.setItem('chrono.motDer', String(i)); } catch { /* stockage indisponible */ }
+    texte = texte[i];
+  }
   o?.querySelector('.ouv-mot')?.remove();
   if (texte && o) { o.insertAdjacentHTML('afterbegin', `<div class="ouv-mot${uid === ADMIN_UID ? '' : ' ouv-mot-gros'}"></div>`); o.querySelector('.ouv-mot').textContent = texte; }
 }
@@ -138,6 +160,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) { cacheDepuis = Date.now(); return; }
   if (o && cacheDepuis && Date.now() - cacheDepuis > 10 * 60e3) {
     try { window.__nouvellePhrase?.(); } catch { /* écran personnalisé */ }
+    motOuverture(true);
     mascotte();
     o.classList.remove('fin', 'cache');
     setTimeout(fermerOuverture, dureeOuverture(2400));
