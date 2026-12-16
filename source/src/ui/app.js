@@ -106,7 +106,9 @@ function mascotte() {
 }
 mascotte();
 
-// petit mot discret sur l'écran d'ouverture, seulement sur le compte de Titouan (identifiant gardé de la dernière connexion)
+// petits mots discrets sur l'écran d'ouverture, chacun seulement sur un compte
+const MOTS_OUVERTURE = { [ADMIN_UID]: 'gros bisous mon loup', '18654643-6037-4631-864e-dee298b7dc8b': 'ça te fait rire enculé' };
+// petit mot discret sur l'écran d'ouverture, seulement sur le compte concerné (identifiant gardé de la dernière connexion)
 function motOuverture() {
   const o = document.getElementById('ouverture');
   let uid = null;
@@ -115,9 +117,9 @@ function motOuverture() {
     // sinon, le compte de la session enregistrée (connu dès le tout premier lancement)
     if (!uid) uid = JSON.parse(localStorage.getItem('sb-cidjrcscmnuuijsqdiyp-auth-token') || 'null')?.user?.id || null;
   } catch { /* stockage indisponible */ }
-  const m = o?.querySelector('.ouv-mot');
-  if (uid === ADMIN_UID && o && !m) o.insertAdjacentHTML('afterbegin', '<div class="ouv-mot">gros bisous mon loup</div>');
-  else if (uid !== ADMIN_UID && m) m.remove();
+  const texte = MOTS_OUVERTURE[uid];
+  o?.querySelector('.ouv-mot')?.remove();
+  if (texte && o) { o.insertAdjacentHTML('afterbegin', '<div class="ouv-mot"></div>'); o.querySelector('.ouv-mot').textContent = texte; }
 }
 motOuverture();
 
