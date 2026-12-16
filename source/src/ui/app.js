@@ -109,14 +109,7 @@ mascotte();
 // petits mots discrets sur l'écran d'ouverture, chacun seulement sur un compte
 const MOTS_OUVERTURE = {
   [ADMIN_UID]: 'gros bisous mon loup',
-  // une nouvelle à chaque ouverture
-  '18654643-6037-4631-864e-dee298b7dc8b': [
-    'ça te fait rire enculé', 'retourne bosser, feignasse', 'tu comptes ouvrir un livre aujourd\'hui ?', 'même ta mascotte travaille plus que toi',
-    'grosse tocarde', 'alors, on se réveille enfin ?', 'ton territoire fond comme neige au soleil', 'espèce de limace', 'c\'est ça ta journée ? sérieux ?',
-    'la bibliothèque t\'a oubliée', 'abrutie, le chrono tourne pas tout seul', 'tu vas encore perdre, nulle', 'bouge-toi, grosse flemmarde',
-    'quelle loseuse', 'ça te fait toujours rire ?', 'cerveau en mode avion', 'même une huître bosse plus', 'regarde la carte et pleure',
-    'tête de pioche', 'tu dormais encore, la marmotte ?',
-  ],
+  '18654643-6037-4631-864e-dee298b7dc8b': 'ça te fait rire enculé',
 };
 // petit mot discret sur l'écran d'ouverture, seulement sur le compte concerné (identifiant gardé de la dernière connexion)
 let motPour = null;
