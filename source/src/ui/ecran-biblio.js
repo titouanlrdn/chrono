@@ -1,6 +1,6 @@
 import { esc, nomJour } from '../defauts.js';
 import { segmentsParJour, formatDuree, ajouterJours } from '../temps.js';
-import { construireLivres, etageres, hash, rangees, LARGEUR_ETAGERE, ESPACE_LIVRES, ESPACE_JOURS, MARGE_ETAGERE } from '../livres.js';
+import { construireLivres, etageres, epaissirSelonPlusRemplie, hash, rangees, LARGEUR_ETAGERE, ESPACE_LIVRES, ESPACE_JOURS, MARGE_ETAGERE } from '../livres.js';
 
 const MOIS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
 
@@ -62,6 +62,8 @@ export function rendreBiblio(el, ctx) {
   const segs = segmentsParJour(ctx.blocs, ctx.enCours, ctx.maintenant);
   const livres = construireLivres(segs);
   const groupes = etageres(livres, ctx.aujourdHui);
+  // la semaine la plus remplie fait une planche pleine ; toutes les autres sont à la même échelle
+  epaissirSelonPlusRemplie(groupes.flatMap((g) => g.semaines));
   const totalH = segs.reduce((a, s) => a + (s.fin - s.debut), 0) / 60e3;
   const global = [];
   let idx = 0;

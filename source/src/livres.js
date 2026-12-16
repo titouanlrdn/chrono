@@ -1,6 +1,6 @@
 import { bornesPeriode, ajouterJours } from './temps.js';
 
-/** Une étagère pleine ≈ 35 h de travail. */
+/** Dimensions d'une planche (l'épaisseur des livres est ensuite réglée sur la semaine la plus remplie). */
 export const LARGEUR_ETAGERE = 560, MARGE_ETAGERE = 10, ESPACE_LIVRES = 0.5, ESPACE_JOURS = 3, PX_PAR_MIN = 0.23;
 
 /** Répartit les livres d'une semaine en rangées de la largeur d'une étagère. */
@@ -54,4 +54,23 @@ export function etageres(livres, aujourdHui) {
     g.semaines.push({ debut, livres: sem.get(debut) });
   }
   return groupes;
+}
+
+/**
+ * Toutes les étagères à la même échelle : la semaine la plus remplie occupe exactement une planche,
+ * les autres sont proportionnelles. Si une semaine dépasse la plus remplie, tout se réajuste.
+ */
+export function epaissirSelonPlusRemplie(semaines, min = 3) {
+  const dispo = LARGEUR_ETAGERE - 2 * MARGE_ETAGERE;
+  const largeur = (ls, k) => {
+    let x = 0, p = null;
+    for (const l of ls) { x += (p && l.jour !== p ? ESPACE_JOURS : 0) + Math.max(min, l.minutes * k) + ESPACE_LIVRES; p = l.jour; }
+    return x;
+  };
+  const tient = (k) => semaines.every((s) => largeur(s.livres, k) <= dispo);
+  let bas = 0, haut = 10;
+  if (tient(haut)) bas = haut;
+  else for (let i = 0; i < 50; i++) { const m = (bas + haut) / 2; if (tient(m)) bas = m; else haut = m; }
+  for (const s of semaines) for (const l of s.livres) l.epaisseur = Math.max(min, l.minutes * bas);
+  return bas;
 }
