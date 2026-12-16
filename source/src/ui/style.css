@@ -814,3 +814,4 @@ svg.bh{overflow:visible}
 @keyframes picore-p{0%,70%,100%{transform:rotate(0)}76%{transform:rotate(-32deg)}82%{transform:rotate(-6deg)}88%{transform:rotate(-30deg)}94%{transform:rotate(0)}}
 .bh .flamme-g{transform-box:fill-box;transform-origin:50% 100%;animation:em-flamme .45s ease-in-out infinite alternate}
 .ouv-mot{position:absolute;top:calc(14px + env(safe-area-inset-top));left:16px;font-size:15px;font-style:italic;letter-spacing:.02em;opacity:.55;pointer-events:none}
+.ouv-mot.ouv-mot-gros{font-size:clamp(30px,9vw,44px);font-weight:700;line-height:1.1;opacity:.85;right:16px}

@@ -119,7 +119,7 @@ function motOuverture() {
   } catch { /* stockage indisponible */ }
   const texte = MOTS_OUVERTURE[uid];
   o?.querySelector('.ouv-mot')?.remove();
-  if (texte && o) { o.insertAdjacentHTML('afterbegin', '<div class="ouv-mot"></div>'); o.querySelector('.ouv-mot').textContent = texte; }
+  if (texte && o) { o.insertAdjacentHTML('afterbegin', `<div class="ouv-mot${uid === ADMIN_UID ? '' : ' ouv-mot-gros'}"></div>`); o.querySelector('.ouv-mot').textContent = texte; }
 }
 motOuverture();
 
