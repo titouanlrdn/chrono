@@ -56,3 +56,15 @@ test('chaque objet gagnable existe dans le catalogue, en ultra-rare', async () =
     assert.ok(acheter({ achats: [] }, x.recompense.id, 1e6).erreur);
   }
 });
+
+test('acheter, porter et retirer gardent les récompenses récupérées (et leurs pièces)', async () => {
+  const { acheter, porter, retirer, solde, CATALOGUE } = await import('../src/boutique.js');
+  const b0 = { achats: [], porte: {}, recus: { 'total-10': { t: 1, pieces: 30 }, 'total-25': { t: 2, pieces: 50 } } };
+  const objet = CATALOGUE.find((i) => i.niveau !== 'ultra' && i.prix > 0 && i.prix <= 60);
+  const r = acheter(b0, objet.id, 0);
+  assert.ok(r.boutique, r.erreur);
+  assert.deepEqual(r.boutique.recus, b0.recus);
+  assert.equal(solde(r.boutique, 0), 80 - objet.prix);
+  assert.deepEqual(porter(r.boutique, objet.id).recus, b0.recus);
+  assert.deepEqual(retirer(porter(r.boutique, objet.id), objet.id).recus, b0.recus);
+});

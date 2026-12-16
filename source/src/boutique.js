@@ -33,7 +33,8 @@ export function acheter(boutique, id, gagnees) {
   if (possede(boutique, id)) return { erreur: 'Tu l\'as déjà.' };
   if (item.niveau === 'ultra') return { erreur: 'Celui-là se gagne avec un succès.' };
   if (solde(boutique, gagnees) < item.prix) return { erreur: 'Pas assez de pièces.' };
-  const b = { achats: [...(boutique?.achats || []), { id, prix: item.prix, t: Date.now() }], porte: { ...(boutique?.porte || {}) } };
+  // on garde tout le reste (récompenses de succès récupérées, etc.)
+  const b = { ...boutique, achats: [...(boutique?.achats || []), { id, prix: item.prix, t: Date.now() }], porte: { ...(boutique?.porte || {}) } };
   return { boutique: porter(b, id) };
 }
 
