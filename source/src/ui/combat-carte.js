@@ -1,10 +1,12 @@
-// Carte du combat : une île de 100 × 100 cases avec son relief (plaines, forêts, montagnes, rivières),
+// Carte du combat : une île de 260 × 260 cases avec son relief (plaines, forêts, montagnes, rivières),
 // partagée entre les joueurs selon leur temps de travail. Animations : cases conquises qui s'allument,
 // front qui pulse chez celui qui travaille, étincelles vers l'adversaire, capitales avec les personnages,
 // bords fissurés pour qui ne travaille plus depuis longtemps, annonces quand la tête change.
 import { imagesVideo } from './apparence.js';
 
-const N = 100, CASES = N * N;
+// Carte fine (260 × 260) : les territoires avancent par vagues plutôt que case par case.
+export const N = Number(globalThis.__N_CARTE) || 260, CASES = N * N;
+const U = N / 100; // échelle des décors par rapport à l'ancienne carte 100 × 100
 const hasardDe = (g) => () => (g = (g * 16807) % 2147483647) / 2147483647;
 const lisse = (t) => t * t * (3 - 2 * t);
 
@@ -48,12 +50,13 @@ const MONDE = (() => {
   // montagnes et arbres dessinés par-dessus, sur une grille clairsemée
   const montagnes = [], arbres = [];
   const jit = hasardDe(99);
-  for (let y = 2; y < N - 3; y += 5) for (let x = 2; x < N - 3; x += 5) {
-    const c = (y + Math.floor(jit() * 3)) * N + x + Math.floor(jit() * 3);
+  const pm = Math.round(5 * U), pa = Math.round(3 * U);
+  for (let y = 2; y < N - pm; y += pm) for (let x = 2; x < N - pm; x += pm) {
+    const c = (y + Math.floor(jit() * 3 * U)) * N + x + Math.floor(jit() * 3 * U);
     if (type[c] === 2) montagnes.push(c);
   }
-  for (let y = 1; y < N - 1; y += 3) for (let x = 1; x < N - 1; x += 3) {
-    const c = (y + ((x * 5) % 2)) * N + x + ((y * 7) % 2);
+  for (let y = 1; y < N - pa; y += pa) for (let x = 1; x < N - pa; x += pa) {
+    const c = (y + ((x * 5) % 2) * Math.round(U)) * N + x + ((y * 7) % 2) * Math.round(U);
     if (type[c] === 1) arbres.push(c);
   }
   return { terre, type, terres, montagnes, arbres, haut };
@@ -256,28 +259,29 @@ function dessiner(t) {
   if (!E.proprio) { c.fillStyle = '#4a8fc4'; c.fillRect(0, 0, S, S); return; }
   if (E.change && Date.now() - E.baseT > 30e3) { E.base = null; E.baseT = Date.now(); } // le dégradé pâlit avec le temps
   if (!E.base) dessinerBase();
-  c.imageSmoothingEnabled = false;
+  c.imageSmoothingEnabled = true;
   c.drawImage(E.baseCtx.canvas, 0, 0, S, S);
   const js = E.joueurs;
   // reflets sur la mer
-  c.globalAlpha = 0.18; c.strokeStyle = '#fff'; c.lineWidth = Math.max(1, k * 0.25);
-  for (let i = 0; i < 14; i++) { const y = ((i * 37) % 97) * k + Math.sin(t / 900 + i) * k * 0.6, x = ((i * 53) % 89) * k; if (!MONDE.terre[Math.min(N - 1, (y / k) | 0) * N + Math.min(N - 1, (x / k) | 0)]) { c.beginPath(); c.moveTo(x, y); c.lineTo(x + k * 3, y); c.stroke(); } }
+  const K = k * U; // taille d'une « ancienne » case, pour les décors
+  c.globalAlpha = 0.18; c.strokeStyle = '#fff'; c.lineWidth = Math.max(1, K * 0.25);
+  for (let i = 0; i < 14; i++) { const y = ((i * 37) % 97) * K + Math.sin(t / 900 + i) * K * 0.6, x = ((i * 53) % 89) * K; if (!MONDE.terre[Math.min(N - 1, (y / k) | 0) * N + Math.min(N - 1, (x / k) | 0)]) { c.beginPath(); c.moveTo(x, y); c.lineTo(x + K * 3, y); c.stroke(); } }
   c.globalAlpha = 1;
   // forêts et montagnes
   c.fillStyle = 'rgba(0,0,0,.22)';
-  for (const a of MONDE.arbres) { const x = (a % N + 0.5) * k, y = (((a / N) | 0) + 0.5) * k; c.beginPath(); c.arc(x, y, k * 0.55, 0, 7); c.fill(); }
+  for (const a of MONDE.arbres) { const x = (a % N + 0.5) * k, y = (((a / N) | 0) + 0.5) * k; c.beginPath(); c.arc(x, y, K * 0.55, 0, 7); c.fill(); }
   for (const m of MONDE.montagnes) {
     const x = (m % N + 0.5) * k, y = (((m / N) | 0) + 0.5) * k;
-    c.fillStyle = 'rgba(0,0,0,.28)'; c.beginPath(); c.moveTo(x - k * 1.6, y + k); c.lineTo(x, y - k * 1.4); c.lineTo(x + k * 1.6, y + k); c.fill();
-    c.fillStyle = 'rgba(255,255,255,.8)'; c.beginPath(); c.moveTo(x - k * 0.5, y - k * 0.3); c.lineTo(x, y - k * 1.4); c.lineTo(x + k * 0.5, y - k * 0.3); c.fill();
+    c.fillStyle = 'rgba(0,0,0,.28)'; c.beginPath(); c.moveTo(x - K * 1.6, y + K); c.lineTo(x, y - K * 1.4); c.lineTo(x + K * 1.6, y + K); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.8)'; c.beginPath(); c.moveTo(x - K * 0.5, y - K * 0.3); c.lineTo(x, y - K * 1.4); c.lineTo(x + K * 0.5, y - K * 0.3); c.fill();
   }
   // bords fissurés : qui n'a pas attaqué depuis plus d'un jour
-  c.strokeStyle = 'rgba(40,25,15,.55)'; c.lineWidth = Math.max(1, k * 0.3);
+  c.strokeStyle = 'rgba(40,25,15,.55)'; c.lineWidth = Math.max(1, K * 0.3);
   for (const [i, c0] of E.bords.entries()) {
     const j = js[E.proprio[c0]];
-    if (!j?.endormi || i % 3) continue;
+    if (!j?.endormi || i % Math.round(3 * U)) continue;
     const x = (c0 % N) * k, y = ((c0 / N) | 0) * k, z = (c0 * 7) % 4;
-    c.beginPath(); c.moveTo(x, y + k * (z / 4)); c.lineTo(x + k * 0.5, y + k * 0.5); c.lineTo(x + k, y + k * ((4 - z) / 4)); c.stroke();
+    c.beginPath(); c.moveTo(x, y + K * (z / 4)); c.lineTo(x + K * 0.5, y + K * 0.5); c.lineTo(x + K, y + K * ((4 - z) / 4)); c.stroke();
   }
   // front qui pulse chez ceux qui attaquent
   const pulse = 0.35 + 0.35 * Math.sin(t / 180);
@@ -296,19 +300,7 @@ function dessiner(t) {
     c.fillStyle = `rgba(255,250,220,${(1 - age) * 0.9})`;
     c.fillRect((c0 % N) * k - k * 0.2 * (1 - age), ((c0 / N) | 0) * k - k * 0.2 * (1 - age), k * (1 + 0.4 * (1 - age)), k * (1 + 0.4 * (1 - age)));
   }
-  // étincelles : elles partent du front de celui qui attaque vers l'adversaire
-  const attaquants = E.front.filter(([, , , a]) => js[a]?.travaille);
-  for (let i = 0; i < Math.min(6, attaquants.length); i++) {
-    const [c0, dx, dy, a] = attaquants[(Math.random() * attaquants.length) | 0];
-    E.particules.push({ x: (c0 % N + 0.5) * k, y: (((c0 / N) | 0) + 0.5) * k, vx: (dx + (Math.random() - 0.5) * 0.8) * k * 0.12, vy: (dy + (Math.random() - 0.5) * 0.8) * k * 0.12, vie: 1, col: js[a].couleur });
-  }
-  E.particules = E.particules.filter((p) => (p.vie -= 0.06) > 0);
-  for (const p of E.particules) {
-    p.x += p.vx; p.y += p.vy;
-    c.globalAlpha = p.vie; c.fillStyle = '#fff'; c.beginPath(); c.arc(p.x, p.y, k * 0.45, 0, 7); c.fill();
-    c.fillStyle = p.col; c.beginPath(); c.arc(p.x, p.y, k * 0.25, 0, 7); c.fill();
-  }
-  c.globalAlpha = 1;
+  guerre(c, t, k, S, js);
   // points visés : une cible à la couleur de chacun, la tienne bat comme un cœur
   for (const j of js) {
     if (!cibleValide(j.cible) || j.id === 'libre') continue;
@@ -354,6 +346,97 @@ function dessiner(t) {
       c.globalAlpha = 1;
     }
   }
+}
+
+// ——— La guerre en direct : soldats qui chargent et tirs d'artillerie, chez ceux qui travaillent ———
+const case2xy = (c0, k) => [(c0 % N + 0.5) * k, (((c0 / N) | 0) + 0.5) * k];
+function caseVers(c0, dx, dy, pas) {
+  const x = Math.round(c0 % N + dx * pas), y = Math.round(((c0 / N) | 0) + dy * pas);
+  return x < 0 || y < 0 || x >= N || y >= N ? -1 : y * N + x;
+}
+function guerre(c, t, k, S, js) {
+  const maint = performance.now(), dt = Math.min(100, maint - (E.tGuerre || maint)); E.tGuerre = maint;
+  E.soldats ||= []; E.obus ||= []; E.eclats ||= [];
+  const libre = js.findIndex((j) => j.id === 'libre');
+  // qui attaque, et où
+  const parAttaquant = new Map();
+  for (const f of E.front) if (js[f[3]]?.travaille && f[4] !== undefined) { const l = parAttaquant.get(f[3]) || []; l.push(f); parAttaquant.set(f[3], l); }
+  const K = k * U;
+  for (const [a, fronts] of parAttaquant) {
+    const col = js[a].couleur;
+    // soldats : ils partent de l'arrière, franchissent la frontière et s'enfoncent chez l'adversaire
+    E.cadSoldat = (E.cadSoldat || 0) + dt;
+    if (E.cadSoldat > 200 && E.soldats.length < 50) {
+      E.cadSoldat = 0;
+      const [c0, dx, dy, , o] = fronts[(Math.random() * fronts.length) | 0];
+      const dep = caseVers(c0, -dx, -dy, 7 * U), arr = caseVers(c0, dx, dy, 5 * U);
+      if (dep >= 0 && arr >= 0 && MONDE.terre[dep] && MONDE.terre[arr]) {
+        const [x0, y0] = case2xy(dep, k), [x1, y1] = case2xy(arr, k), dec = (Math.random() - 0.5) * K * 3;
+        E.soldats.push({ x0: x0 + dy * dec, y0: y0 + dx * dec, x1: x1 + dy * dec, y1: y1 + dx * dec, t0: maint, duree: 1500 + Math.random() * 700, col, colvs: js[o]?.couleur, colon: o === libre });
+      }
+    }
+    // artillerie : obus tirés de loin derrière le front vers les lignes ennemies (pas sur les terres libres)
+    E.cadObus = (E.cadObus || 0) + dt;
+    if (E.cadObus > 750 && E.obus.length < 8) {
+      const contre = fronts.filter((f) => f[4] !== libre);
+      if (contre.length) {
+        E.cadObus = 0;
+        const [c0, dx, dy] = contre[(Math.random() * contre.length) | 0];
+        const dep = caseVers(c0, -dx, -dy, (14 + Math.random() * 14) * U), arr = caseVers(c0, dx + (Math.random() - 0.5) * 0.6, dy + (Math.random() - 0.5) * 0.6, (4 + Math.random() * 9) * U);
+        if (dep >= 0 && arr >= 0 && MONDE.terre[dep] && MONDE.terre[arr]) {
+          const [x0, y0] = case2xy(dep, k), [x1, y1] = case2xy(arr, k);
+          E.obus.push({ x0, y0, x1, y1, t0: maint, duree: 900 + Math.random() * 300, col });
+          E.eclats.push({ type: 'depart', x: x0, y: y0, t0: maint, vie: 260 });
+        }
+      }
+    }
+  }
+  // soldats
+  E.soldats = E.soldats.filter((u) => maint - u.t0 < u.duree);
+  for (const u of E.soldats) {
+    const f = (maint - u.t0) / u.duree, x = u.x0 + (u.x1 - u.x0) * f, y = u.y0 + (u.y1 - u.y0) * f;
+    const a = f < 0.12 ? f / 0.12 : f > 0.8 ? (1 - f) / 0.2 : 1, sens = u.x1 >= u.x0 ? 1 : -1, h = S * 0.027, pas = Math.sin(maint / 70 + u.t0) * h * 0.25;
+    c.globalAlpha = a;
+    c.strokeStyle = 'rgba(20,12,6,.85)'; c.lineWidth = Math.max(1, h * 0.16); c.lineCap = 'round';
+    c.beginPath(); c.moveTo(x, y - h * 0.35); c.lineTo(x - pas, y); c.moveTo(x, y - h * 0.35); c.lineTo(x + pas, y); c.stroke(); // jambes
+    c.fillStyle = u.col; c.beginPath(); c.roundRect(x - h * 0.22, y - h * 0.82, h * 0.44, h * 0.5, h * 0.12); c.fill(); c.stroke(); // corps
+    c.fillStyle = '#f1c9a0'; c.beginPath(); c.arc(x, y - h * 0.98, h * 0.18, 0, 7); c.fill(); // tête
+    c.fillStyle = u.col; c.beginPath(); c.arc(x, y - h * 1.04, h * 0.19, Math.PI, 0); c.fill(); // casque
+    if (!u.colon) { c.strokeStyle = '#d9d2c3'; c.beginPath(); c.moveTo(x - sens * h * 0.1, y - h * 0.45); c.lineTo(x + sens * h * 0.55, y - h * 1.05); c.stroke(); } // lance pointée vers l'ennemi
+    else { c.strokeStyle = '#3a2a1a'; c.beginPath(); c.moveTo(x + sens * h * 0.25, y - h * 0.2); c.lineTo(x + sens * h * 0.25, y - h * 1.3); c.stroke(); c.fillStyle = u.col; c.beginPath(); c.moveTo(x + sens * h * 0.25, y - h * 1.3); c.lineTo(x + sens * h * 0.7, y - h * 1.15); c.lineTo(x + sens * h * 0.25, y - h); c.fill(); } // en terres libres : un colon avec son drapeau
+  }
+  c.globalAlpha = 1;
+  // obus : courbe en cloche, traînée de fumée, explosion à l'impact
+  E.obus = E.obus.filter((o) => {
+    const f = (maint - o.t0) / o.duree;
+    if (f >= 1) {
+      E.eclats.push({ type: 'boum', x: o.x1, y: o.y1, t0: maint, vie: 700, col: o.col });
+      for (let i = 0; i < 5; i++) E.eclats.push({ type: 'fumee', x: o.x1 + (Math.random() - 0.5) * K * 2, y: o.y1 + (Math.random() - 0.5) * K, t0: maint + i * 60, vie: 1400 + Math.random() * 600 });
+      return false;
+    }
+    const d = Math.hypot(o.x1 - o.x0, o.y1 - o.y0), haut = d * 0.45 * 4 * f * (1 - f);
+    const x = o.x0 + (o.x1 - o.x0) * f, y = o.y0 + (o.y1 - o.y0) * f - haut;
+    for (let i = 1; i <= 6; i++) {
+      const g = Math.max(0, f - i * 0.025), tx = o.x0 + (o.x1 - o.x0) * g, ty = o.y0 + (o.y1 - o.y0) * g - d * 0.45 * 4 * g * (1 - g);
+      c.fillStyle = `rgba(230,225,215,${0.35 - i * 0.05})`; c.beginPath(); c.arc(tx, ty, S * (0.004 + i * 0.0012), 0, 7); c.fill();
+    }
+    c.fillStyle = 'rgba(0,0,0,.18)'; c.beginPath(); c.ellipse(o.x0 + (o.x1 - o.x0) * f, o.y0 + (o.y1 - o.y0) * f, S * 0.006, S * 0.003, 0, 0, 7); c.fill(); // ombre au sol
+    c.fillStyle = '#1e1a16'; c.beginPath(); c.arc(x, y, S * 0.0055, 0, 7); c.fill();
+    return true;
+  });
+  // éclairs de départ, explosions, fumée
+  E.eclats = E.eclats.filter((e) => maint - e.t0 < e.vie);
+  for (const e of E.eclats) {
+    const f = Math.max(0, (maint - e.t0) / e.vie);
+    if (e.type === 'depart') { c.globalAlpha = 1 - f; c.fillStyle = '#fff3b0'; c.beginPath(); c.arc(e.x, e.y, S * (0.006 + f * 0.01), 0, 7); c.fill(); }
+    else if (e.type === 'boum') {
+      const r = S * (0.012 + f * 0.035);
+      c.globalAlpha = (1 - f) * 0.9; c.fillStyle = f < 0.25 ? '#fff6cf' : '#ff9f1c'; c.beginPath(); c.arc(e.x, e.y, r * (f < 0.25 ? 0.7 : 0.55), 0, 7); c.fill();
+      c.strokeStyle = '#ff5a1f'; c.lineWidth = Math.max(1, S * 0.004 * (1 - f)); c.beginPath(); c.arc(e.x, e.y, r, 0, 7); c.stroke();
+      for (let i = 0; i < 6; i++) { const an = i * 1.047 + e.t0, rr = r * (0.6 + f * 0.8); c.fillStyle = '#ffd43b'; c.beginPath(); c.arc(e.x + Math.cos(an) * rr, e.y + Math.sin(an) * rr * 0.7, S * 0.003 * (1 - f), 0, 7); c.fill(); }
+    } else if (e.type === 'fumee' && maint >= e.t0) { c.globalAlpha = 0.45 * (1 - f); c.fillStyle = '#8a8580'; c.beginPath(); c.arc(e.x, e.y - f * S * 0.03, S * (0.007 + f * 0.016), 0, 7); c.fill(); }
+  }
+  c.globalAlpha = 1;
 }
 
 /** Cases tenues par chacun (sur la terre). */
