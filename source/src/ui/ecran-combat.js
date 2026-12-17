@@ -152,7 +152,7 @@ export function contenuCombat(ctx) {
   const sansFrise = js.filter((j) => !j.frise && j.id !== 'moi');
   return `${adversaires}<div class="combat-reglages">${seg(PERIODES, 'cp', periode)}</div>
     <div class="carte combat ${K.plein ? 'plein' : ''}">
-      <div class="combat-actions"><button class="petit" id="cb-regles">Règles</button>${K.voir != null ? '<button class="petit actif-v" id="cb-direct">Revenir au direct</button>' : ''}<button class="petit" id="cb-rejeu">${K.rejeu ? 'Arrêter le rejeu' : 'Revoir la bataille'}</button><button class="petit ${K.vise ? 'actif-v' : ''}" id="cb-viser">${K.vise ? 'Touche la carte…' : foyerA(ctx.reglages.combatFoyers, Date.now()) ? 'Déplacer mon foyer' : 'Poser un foyer'}</button>${foyerA(ctx.reglages.combatFoyers, Date.now()) ? '<button class="petit" id="cb-sans-cible">Retirer mon foyer</button>' : ''}<button class="petit" id="cb-plein">${K.plein ? 'Quitter le plein écran' : 'Plein écran'}</button></div>
+      <div class="combat-actions"><button class="petit" id="cb-regles">Règles</button>${K.voir != null ? '<button class="petit actif-v" id="cb-direct">Revenir au direct</button>' : ''}<button class="petit" id="cb-rejeu">${K.rejeu ? 'Arrêter le rejeu' : 'Revoir la bataille'}</button><button class="petit ${K.vise ? 'actif-v' : ''}" id="cb-viser">${K.vise ? 'Touche la carte…' : foyerA(ctx.reglages.combatFoyers, Date.now()) ? 'Déplacer mon point stratégique' : 'Poser un point stratégique'}</button>${foyerA(ctx.reglages.combatFoyers, Date.now()) ? '<button class="petit" id="cb-sans-cible">Retirer mon point stratégique</button>' : ''}<button class="petit" id="cb-plein">${K.plein ? 'Quitter le plein écran' : 'Plein écran'}</button></div>
       <div class="combat-scene">
         <div class="combat-terr-boite"><div class="carte-zoom"><canvas id="cb-terr" class="combat-terr"></canvas>
           <div class="zoom-c"><button class="petit" data-zoom="plus" aria-label="Zoomer">+</button><button class="petit" data-zoom="moins" aria-label="Dézoomer">−</button><button class="petit" data-zoom="tout">Vue entière</button></div></div>
@@ -349,10 +349,11 @@ function ouvrirRegles() {
     <p>Exemple : vous avez chacun travaillé 10 h. Tu t'arrêtes, l'autre fait 2 h par jour.</p>
     <table class="regles-t"><tr><th></th><th>Ta force</th><th>Sa force</th><th>Île</th></tr>
       <tr><td>Départ</td><td>10</td><td>10</td><td>50 / 50</td></tr><tr><td>3 jours après</td><td>5</td><td>10</td><td>11 / 89</td></tr><tr><td>6 jours après</td><td>2,5</td><td>9,8</td><td>2 / 98</td></tr></table>
-    <h3>4. Ta stratégie : poser un foyer</h3>
-    <p>Touche <b>Poser un foyer</b> puis un endroit de l'île : tu y poses un <b>foyer</b>. Tes cases actuelles ne bougent pas, mais <b>toutes les cases que tu gagnes ensuite naissent autour du foyer</b> et s'étendent depuis là, de façon organique, même en plein territoire ennemi.</p>
-    <p>Le prix : <b>ton front principal n'est plus renforcé</b>. Quand les autres gagnent du terrain sur toi, c'est là qu'ils t'enfoncent, et ils visent en priorité les joueurs qui ont lancé un foyer.</p>
-    <p>Le nombre de cases reste fixé uniquement par ton temps de travail. Tu peux déplacer ton foyer (les nouvelles cases naissent alors au nouvel endroit) ou le retirer (tu repousses de nouveau sur ton front).</p>
+    <h3>4. Ta stratégie : poser un point stratégique</h3>
+    <p>Sans point stratégique, <b>tu n'avances que sur ta frontière</b>, depuis ton territoire principal. Tes morceaux isolés au milieu du territoire ennemi (les enclaves) restent figés : ils ne grandissent plus.</p>
+    <p>Touche <b>Poser un point stratégique</b> puis un endroit de l'île : tu y plantes un petit drapeau. Tes cases actuelles ne bougent pas, mais <b>toutes les cases que tu gagnes ensuite naissent autour de ce point</b> et s'étendent depuis là, de façon organique, même en plein territoire ennemi. Tes soldats y foncent.</p>
+    <p>Le prix : <b>ton front principal n'est plus renforcé</b>. Quand les autres gagnent du terrain sur toi, c'est là qu'ils t'enfoncent, et ils visent en priorité les joueurs qui ont posé un point stratégique.</p>
+    <p>Le nombre de cases reste fixé uniquement par ton temps de travail. Tu peux déplacer ton point stratégique (les nouvelles cases naissent alors au nouvel endroit) ou le retirer (tu repousses de nouveau sur ta frontière ; la poche créée reste mais ne grandit plus).</p>
     <h3>5. Les périodes</h3>
     <ul><li><b>Aujourd'hui</b> : seules les heures de la journée comptent ; l'usure joue à peine.</li>
       <li><b>Semaine</b> : les heures depuis lundi ; celles du lundi pèsent moins le dimanche.</li>
@@ -361,7 +362,7 @@ function ouvrirRegles() {
     <h3>6. Sur la carte</h3>
     <ul><li><b>Attaque</b> : celui qui travaille a un front qui brille, des étincelles qui partent vers les autres, et sa matière en cours s'affiche.</li>
       <li><b>Endormi</b> : sans travail depuis plus d'un jour, ses frontières se fissurent (seulement visuel).</li>
-      <li><b>Revoir la bataille</b> : la période défile en accéléré, case par case, avec les foyers de chacun.</li>
+      <li><b>Revoir la bataille</b> : la période défile en accéléré, case par case, avec les points stratégiques de chacun.</li>
       <li><b>Contre</b> : coche les joueurs à affronter ; « Tout le monde » les met tous sur l'île.</li></ul>
   </div>`;
   document.body.appendChild(voile);

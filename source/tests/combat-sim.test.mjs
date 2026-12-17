@@ -38,3 +38,19 @@ test('celui qui a un foyer se fait enfoncer sur son front', () => {
   ajuster(e, [180, 220], 1, geo, [[0.1, 0.1], null]);
   for (const c of terres) if (e.change[c] === 1) assert.equal(c % N, 9);
 });
+
+// joueur 0 attiré vers la droite : sans la règle, il ferait grandir ses poches côté droit
+const geoDroite = { ...geo, base: [terres.map((c) => (c % N) / N), base[1]] };
+test('une enclave ne grandit pas : on n\'avance que depuis son territoire principal', () => {
+  const enclave = new Set([10 * N + 15, 10 * N + 16, 11 * N + 15, 11 * N + 16]);
+  const e = creerEtat(terres.map((c) => (c % N < 10 || enclave.has(c) ? 0 : 1)), 2, terres);
+  ajuster(e, [e.cnt[0] + 20, e.cnt[1] - 20], 1, geoDroite, [null, null]);
+  for (const c of terres) if (e.change[c] === 1) assert.ok(c % N < 13, `case prise hors du front principal : ${c % N}, ${(c / N) | 0}`);
+});
+
+test('la poche d\'un foyer retiré ne grandit plus', () => {
+  const e = depart();
+  ajuster(e, [210, 190], 1, geo, [[0.85, 0.5], null]);
+  ajuster(e, [230, 170], 2, geoDroite, [null, null]);
+  for (const c of terres) if (e.change[c] === 2) assert.ok(c % N < 13, `la poche a grandi : ${c % N}, ${(c / N) | 0}`);
+});

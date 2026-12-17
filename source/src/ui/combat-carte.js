@@ -193,6 +193,32 @@ function analyser() {
       if (o >= 0 && o !== k) { bords.push(c); front.push([c, a, b, k, o]); break; }
     }
   }
+  // morceaux d'un seul tenant : chacun n'attaque que depuis son territoire principal (ou depuis la poche de son foyer)
+  const comp = new Int32Array(CASES).fill(-1), taille = [], pile = new Int32Array(CASES), principal = new Array(n).fill(-1);
+  for (const c0 of MONDE.terres) {
+    if (comp[c0] >= 0) continue;
+    const k = p[c0], id = taille.length; let h = 0, m = 0; pile[h++] = c0; comp[c0] = id;
+    while (h) {
+      const c = pile[--h], x = c % N, y = (c / N) | 0; m++;
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const xx = x + a, yy = y + b; if (xx < 0 || yy < 0 || xx >= N || yy >= N) continue; const v = yy * N + xx; if (comp[v] < 0 && p[v] === k) { comp[v] = id; pile[h++] = v; } }
+    }
+    taille.push(m);
+    if (principal[k] < 0 || m > taille[principal[k]]) principal[k] = id;
+  }
+  E.comp = comp; E.principal = principal;
+  // direction de l'ennemi, lissée sur les cases voisines : c'est là que les soldats regardent
+  const R = Math.max(2, Math.round(2 * U));
+  for (const f of front) {
+    const [c, a0, b0, k] = f, x = c % N, y = (c / N) | 0;
+    let vx = 0, vy = 0;
+    for (let b = -R; b <= R; b++) for (let a = -R; a <= R; a++) {
+      const xx = x + a, yy = y + b; if (xx < 0 || yy < 0 || xx >= N || yy >= N) continue;
+      const o = p[yy * N + xx]; if (o >= 0 && o !== k) { const d = Math.hypot(a, b) || 1; vx += a / d; vy += b / d; }
+    }
+    const l = Math.hypot(vx, vy);
+    if (l > 0.01) { f[1] = vx / l; f[2] = vy / l; } else { f[1] = a0; f[2] = b0; }
+    f[5] = comp[c];
+  }
   E.front = front; E.bords = bords;
   // centre : la case du territoire la plus proche de son barycentre
   E.centres = sx.map((_, k) => {
@@ -365,15 +391,15 @@ function dessiner(t) {
     c.fillRect((c0 % N) * k - k * 0.2 * (1 - age), ((c0 / N) | 0) * k - k * 0.2 * (1 - age), k * (1 + 0.4 * (1 - age)), k * (1 + 0.4 * (1 - age)));
   }
   guerre(c, t, k, S, js);
-  // points visés : une cible à la couleur de chacun, la tienne bat comme un cœur
+  // points stratégiques : un petit drapeau planté, à la couleur de chacun ; le tien flotte
   for (const j of js) {
     if (!cibleValide(j.cible) || j.id === 'libre') continue;
-    const x = j.cible[0] * S, y = j.cible[1] * S, moi = j.id === 'moi', r = S * (moi ? 0.03 : 0.022) * (moi ? 1 + 0.12 * Math.sin(t / 220) : 1);
-    c.lineWidth = Math.max(1.5, S / (moi ? 220 : 300));
-    c.strokeStyle = 'rgba(255,255,255,.9)'; c.beginPath(); c.arc(x, y, r + c.lineWidth, 0, 7); c.stroke();
-    c.strokeStyle = j.couleur; c.beginPath(); c.arc(x, y, r, 0, 7); c.stroke();
-    c.beginPath(); c.arc(x, y, r * 0.45, 0, 7); c.stroke();
-    c.beginPath(); c.moveTo(x - r * 1.5, y); c.lineTo(x - r * 0.6, y); c.moveTo(x + r * 0.6, y); c.lineTo(x + r * 1.5, y); c.moveTo(x, y - r * 1.5); c.lineTo(x, y - r * 0.6); c.moveTo(x, y + r * 0.6); c.lineTo(x, y + r * 1.5); c.stroke();
+    const x = j.cible[0] * S, y = j.cible[1] * S, h = S * (j.id === 'moi' ? 0.05 : 0.042), ond = Math.sin(t / 260) * h * 0.06;
+    c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(x, y, h * 0.16, h * 0.06, 0, 0, 7); c.fill();
+    c.strokeStyle = '#3a2a1a'; c.lineWidth = Math.max(1, h * 0.07); c.lineCap = 'round';
+    c.beginPath(); c.moveTo(x, y); c.lineTo(x, y - h); c.stroke();
+    c.fillStyle = j.couleur; c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = Math.max(1, h * 0.04);
+    c.beginPath(); c.moveTo(x, y - h); c.quadraticCurveTo(x + h * 0.3, y - h * 0.95 + ond, x + h * 0.6, y - h * 0.82 + ond); c.quadraticCurveTo(x + h * 0.3, y - h * 0.68 - ond, x, y - h * 0.6); c.closePath(); c.fill(); c.stroke();
   }
   // capitales : drapeau et personnage au cœur de chaque territoire
   for (const [i, j] of js.entries()) {
@@ -423,13 +449,20 @@ function caseVers(c0, dx, dy, pas) {
 function pointRegulier(liste) { E.rang = (E.rang || 0) + 1; return liste[Math.floor(((E.rang * 0.6180339887) % 1) * liste.length)]; }
 /** Place un soldat sur un point du front (ou autour du foyer), face à l'ennemi. */
 function ancrer(u, f, k, K, foyer) {
-  const [c0, dx, dy, , o] = f, [xb, yb] = case2xy(c0, k), dec = (Math.random() - 0.5) * K * 1.2;
+  const [c0, nx, ny, , o] = f, [xb, yb] = case2xy(c0, k), dec = (Math.random() - 0.5) * k * 2.2;
   u.foyerCle = foyer ? foyer.join() : ''; u.ancre = c0; u.contre = o; u.colon = E.joueurs[o]?.id === 'libre';
-  if (foyer && Math.hypot(xb - foyer[0], yb - foyer[1]) > K * 30 && !E.foyerAtteint) {
-    // le foyer n'a pas encore de front à lui : on se masse autour du point visé
+  u.nx = nx; u.ny = ny; u.sens = nx >= 0 ? 1 : -1;
+  if (foyer && Math.hypot(xb - foyer[0], yb - foyer[1]) > K * 30) {
+    // le foyer n'a pas encore de poche à lui : on se masse autour du point visé (seul cas où l'on entre chez l'ennemi)
     const an = Math.random() * 6.283, r = K * (2 + Math.random() * 7);
-    u.cx = foyer[0] + Math.cos(an) * r; u.cy = foyer[1] + Math.sin(an) * r * 0.7; u.sens = Math.cos(an) > 0 ? -1 : 1; u.ancre = null;
-  } else { u.cx = xb + dx * K * 0.35 + dy * dec; u.cy = yb + dy * K * 0.35 + dx * dec; u.sens = dx > 0 || (dx === 0 && Math.random() < 0.5) ? 1 : -1; }
+    u.cx = foyer[0] + Math.cos(an) * r; u.cy = foyer[1] + Math.sin(an) * r * 0.7;
+    u.nx = -Math.cos(an); u.ny = -Math.sin(an); u.sens = u.nx >= 0 ? 1 : -1; u.ancre = null;
+    return;
+  }
+  // juste derrière la ligne, de son côté, étalés le long du front
+  u.cx = xb - nx * k * 0.6 - ny * dec; u.cy = yb - ny * k * 0.6 + nx * dec;
+  const cx = Math.floor(u.cx / k), cy = Math.floor(u.cy / k);
+  if (cx < 0 || cy < 0 || cx >= N || cy >= N || E.proprio[cy * N + cx] !== u.a) { u.cx = xb; u.cy = yb; }
 }
 function guerre(c, t, k, S, js) {
   const maint = performance.now(), dt = Math.min(100, maint - (E.tGuerre || maint)); E.tGuerre = maint;
@@ -437,7 +470,18 @@ function guerre(c, t, k, S, js) {
   const libre = js.findIndex((j) => j.id === 'libre');
   // qui attaque, et où
   const parAttaquant = new Map();
-  for (const f of E.front) if (js[f[3]]?.travaille && f[4] !== undefined) { const l = parAttaquant.get(f[3]) || []; l.push(f); parAttaquant.set(f[3], l); }
+  const pocheFoyer = js.map((j, a) => {
+    if (!cibleValide(j.cible)) return -1;
+    const c = Math.min(N - 1, Math.floor(j.cible[1] * N)) * N + Math.min(N - 1, Math.floor(j.cible[0] * N));
+    return E.proprio[c] === a ? E.comp[c] : -1;
+  });
+  for (const f of E.front) {
+    const a = f[3];
+    if (!js[a]?.travaille || f[4] === undefined) continue;
+    // les enclaves ne se battent pas
+    if (f[5] !== E.principal[a] && f[5] !== pocheFoyer[a]) continue;
+    const l = parAttaquant.get(a) || []; l.push(f); parAttaquant.set(a, l);
+  }
   const K = k * U, vitesse = S * 0.09; // px par seconde
   E.cad ||= {};
   for (const [a, fronts] of parAttaquant) {
@@ -458,7 +502,7 @@ function guerre(c, t, k, S, js) {
       // renfort : il arrive de l'arrière et rejoint un point du front
       const f = foyer ? departs[(Math.random() * departs.length) | 0] : pointRegulier(fronts);
       const dep = caseVers(f[0], -f[1], -f[2], (8 + Math.random() * 10) * U);
-      if (dep >= 0 && MONDE.terre[dep]) {
+      if (dep >= 0 && E.proprio[dep] === a) {
         const [x, y] = case2xy(dep, k), u = { a, x, y, etat: 'marche', t0: maint, col, id: Math.random() };
         ancrer(u, f, k, K, foyer);
         E.soldats.push(u);
@@ -476,10 +520,14 @@ function guerre(c, t, k, S, js) {
         let x1, y1;
         if (foyer) { const an = Math.random() * 6.283, r = S * Math.random() * 0.05; x1 = foyer[0] + Math.cos(an) * r; y1 = foyer[1] + Math.sin(an) * r * 0.7; }
         else { const arr = caseVers(c0, dx + (Math.random() - 0.5) * 0.6, dy + (Math.random() - 0.5) * 0.6, (4 + Math.random() * 9) * U); if (arr >= 0) [x1, y1] = case2xy(arr, k); }
-        if (dep >= 0 && MONDE.terre[dep] && x1 != null) {
-          const [x0, y0] = case2xy(dep, k);
+        if (dep >= 0 && E.proprio[dep] === a && x1 != null) {
+          const [xc, yc] = case2xy(dep, k), sens = x1 >= xc ? 1 : -1, h = S * 0.03;
+          // le canon : l'obus part de la bouche du fût
+          const x0 = xc + sens * h * 0.75, y0 = yc - h * 0.55;
+          E.canons ||= []; E.canons.push({ a, x: xc, y: yc, sens, t0: maint, col, vie: 2400 });
           E.obus.push({ a, x0, y0, x1, y1, t0: maint, duree: 900 + Math.random() * 400, col });
           E.eclats.push({ type: 'depart', x: x0, y: y0, t0: maint, vie: 260 });
+          for (let i = 0; i < 3; i++) E.eclats.push({ type: 'fumee', x: x0 + sens * i * h * 0.2, y: y0, t0: maint + i * 40, vie: 900 + Math.random() * 400 });
         }
       }
     }
@@ -508,7 +556,7 @@ function guerre(c, t, k, S, js) {
       // en face, l'adversaire travaille aussi : on perd des soldats (plus il est en forme, plus ça tombe)
       const ennemi = js[u.contre];
       if (u.etat === 'front' && ennemi?.travaille && ennemi.id !== 'libre' && Math.random() < sec * (0.006 + 0.05 * (ennemi.intensite || 0))) { u.etat = 'mort'; u.t0 = maint; }
-    } else if (u.etat === 'retraite') { u.x -= (u.sens || 1) * vitesse * 0.6 * sec; }
+    } else if (u.etat === 'retraite') { u.x -= (u.nx ?? u.sens ?? 1) * vitesse * 0.6 * sec; u.y -= (u.ny || 0) * vitesse * 0.6 * sec; }
   }
   E.soldats = E.soldats.filter((u) => !((u.etat === 'mort' && maint - u.t0 > 2600) || (u.etat === 'retraite' && maint - u.t0 > 1400)));
   for (const u of E.soldats) {
@@ -536,6 +584,27 @@ function guerre(c, t, k, S, js) {
       if (frappe > 0.95 && u.etat === 'front') { c.fillStyle = '#fff3b0'; c.beginPath(); c.arc(x + sens * h * 0.8, y - h * 0.5, h * 0.14, 0, 7); c.fill(); }
     } else { c.strokeStyle = '#3a2a1a'; c.beginPath(); c.moveTo(x + sens * h * 0.25, y - h * 0.2); c.lineTo(x + sens * h * 0.25, y - h * 1.3); c.stroke(); c.fillStyle = u.col; c.beginPath(); c.moveTo(x + sens * h * 0.25, y - h * 1.3); c.lineTo(x + sens * h * 0.7, y - h * 1.15); c.lineTo(x + sens * h * 0.25, y - h); c.fill(); }
     if (u.etat === 'mort') c.restore();
+  }
+  c.globalAlpha = 1;
+  // canons : posés à l'arrière, ils reculent au coup de feu puis s'effacent
+  E.canons = (E.canons || []).filter((o) => maint - o.t0 < o.vie);
+  for (const o of E.canons) {
+    const e = maint - o.t0, h = S * 0.03, sens = o.sens;
+    const recul = e < 120 ? (e / 120) * h * 0.25 : e < 520 ? h * 0.25 * (1 - (e - 120) / 400) : 0;
+    c.globalAlpha = Math.min(1, e / 150, (o.vie - e) / 500);
+    const x = o.x - sens * recul, y = o.y;
+    c.fillStyle = 'rgba(0,0,0,.2)'; c.beginPath(); c.ellipse(x, y + h * 0.05, h * 0.6, h * 0.14, 0, 0, 7); c.fill();
+    // affût
+    c.fillStyle = '#6b4a2b'; c.strokeStyle = 'rgba(20,12,6,.85)'; c.lineWidth = Math.max(1, h * 0.06);
+    c.beginPath(); c.moveTo(x - sens * h * 0.55, y); c.lineTo(x + sens * h * 0.1, y - h * 0.35); c.lineTo(x + sens * h * 0.2, y - h * 0.2); c.lineTo(x - sens * h * 0.45, y + h * 0.02); c.closePath(); c.fill(); c.stroke();
+    // fût, pointé vers le haut et vers la cible
+    c.save(); c.translate(x, y - h * 0.32); c.rotate(-sens * 0.45); if (sens < 0) c.scale(-1, 1);
+    c.fillStyle = '#2f2b27'; c.beginPath(); c.roundRect(-h * 0.2, -h * 0.11, h * 0.85, h * 0.22, h * 0.08); c.fill(); c.stroke();
+    c.fillStyle = o.col; c.fillRect(h * 0.05, -h * 0.11, h * 0.08, h * 0.22);
+    c.restore();
+    // roue
+    c.fillStyle = '#8a6239'; c.beginPath(); c.arc(x, y - h * 0.18, h * 0.2, 0, 7); c.fill(); c.stroke();
+    c.fillStyle = '#3a2a1a'; c.beginPath(); c.arc(x, y - h * 0.18, h * 0.05, 0, 7); c.fill();
   }
   c.globalAlpha = 1;
   // obus : courbe en cloche, traînée de fumée, explosion à l'impact

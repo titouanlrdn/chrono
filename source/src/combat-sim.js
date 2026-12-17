@@ -22,7 +22,7 @@ export function creerEtat(proprio, n, terres, t0 = -Infinity) {
   for (const c of terres) cnt[p[c]]++;
   return { proprio: p, change: new Float64Array(p.length).fill(t0), cnt };
 }
-export const copierEtat = (e) => ({ proprio: Int8Array.from(e.proprio), change: Float64Array.from(e.change), cnt: [...e.cnt], ...(e.front ? { front: new Set(e.front) } : {}) });
+export const copierEtat = (e) => ({ proprio: Int8Array.from(e.proprio), change: Float64Array.from(e.change), cnt: [...e.cnt], ...(e.front ? { front: new Set(e.front) } : {}), ...(e.prin ? { prin: e.prin.map((m) => m && Uint8Array.from(m)), sale: new Set(e.sale) } : {}) });
 
 /** Les cases en bordure (au moins une voisine d'un autre propriétaire), tenues à jour au fil des prises. */
 function frontiere(etat, geo) {
@@ -39,6 +39,27 @@ function majFrontiere(etat, geo, c) {
     if (bord) etat.front.add(x); else etat.front.delete(x);
   }
 }
+/**
+ * Territoire principal d'un joueur : son plus grand morceau d'un seul tenant (marqué à 1).
+ * Les enclaves (morceaux isolés) n'avancent pas ; recalculé seulement quand le joueur a perdu des cases.
+ */
+function principal(etat, geo, g) {
+  etat.prin ||= [];
+  if (etat.prin[g] && !etat.sale?.has(g)) return etat.prin[g];
+  const P = etat.proprio, L = P.length, vu = new Int32Array(L).fill(-1), pile = new Int32Array(L);
+  let meilleur = -1, taille = 0;
+  for (const c0 of geo.terres) {
+    if (P[c0] !== g || vu[c0] >= 0) continue;
+    let h = 0, n = 0; pile[h++] = c0; vu[c0] = c0;
+    while (h) { const c = pile[--h]; n++; for (const v of geo.voisins[c]) if (P[v] === g && vu[v] < 0) { vu[v] = c0; pile[h++] = v; } }
+    if (n > taille) { taille = n; meilleur = c0; }
+  }
+  const m = new Uint8Array(L);
+  if (meilleur >= 0) for (const c of geo.terres) if (vu[c] === meilleur) m[c] = 1;
+  etat.sale?.delete(g);
+  return (etat.prin[g] = m);
+}
+
 /** Ordre des cases autour d'un foyer (distance un peu déformée, pour un contour organique) — calculé une fois par foyer. */
 function ordreFoyer(geo, f) {
   geo.ordres ||= new Map();
@@ -71,6 +92,10 @@ export function ajuster(etat, q, t, geo, foyers, journal = null) {
   const prendre = (c, g) => {
     const o = P[c];
     P[c] = g; etat.cnt[o]--; etat.cnt[g]++; etat.change[c] = t;
+    // celui qui perd une case peut voir son territoire coupé en deux : à recalculer
+    (etat.sale ||= new Set()).add(o);
+    // une case prise depuis le front principal en fait partie ; une prise autour d'un foyer, on verra
+    if (etat.prin?.[g]) { if (foyers[g]) etat.sale.add(g); else etat.prin[g][c] = 1; }
     if (journal) journal.push([c, o, g, t]);
     majFrontiere(etat, geo, c);
   };
@@ -89,13 +114,14 @@ export function ajuster(etat, q, t, geo, foyers, journal = null) {
         // foyer : les cases les plus proches du point visé, d'un coup
         for (const c of ordreFoyer(geo, f)) { if (pris >= besoin) break; const o = P[c]; if (o === g || surplus(o) <= 0) continue; prendre(c, g); pris++; }
       } else {
-        // front : cases ennemies (en trop) collées à son territoire ; un adversaire qui a lancé un foyer défend mal
-        const cands = [];
+        // front : cases ennemies (en trop) collées à son territoire principal (pas aux enclaves) ;
+        // un adversaire qui a lancé un foyer défend mal
+        const cands = [], prin = principal(etat, geo, g);
         for (const c of front) {
           const o = P[c];
           if (o === g || surplus(o) <= 0) continue;
           let colle = false;
-          for (const v of voisins[c]) if (P[v] === g) { colle = true; break; }
+          for (const v of voisins[c]) if (prin[v]) { colle = true; break; }
           if (colle) cands.push([base[g][c] + (foyers[o] ? 0.3 : 0), c]);
         }
         if (cands.length) {
@@ -104,8 +130,8 @@ export function ajuster(etat, q, t, geo, foyers, journal = null) {
           const vague = Math.min(besoin, Math.max(1, Math.ceil(cands.length * 0.5)));
           for (const [, c] of cands) { if (pris >= vague) break; const o = P[c]; if (o === g || surplus(o) <= 0) continue; prendre(c, g); pris++; }
         } else {
-          // rien de collé (territoire vide ou enclavé) : on part de l'endroit le plus naturel
-          for (const c of ordreBase(geo, g)) { if (pris >= 1) break; const o = P[c]; if (o === g || surplus(o) <= 0) continue; prendre(c, g); pris++; }
+          // rien de collé : seulement si le joueur n'a encore aucune case, on part de l'endroit le plus naturel
+          if (etat.cnt[g] === 0) for (const c of ordreBase(geo, g)) { if (pris >= 1) break; const o = P[c]; if (o === g || surplus(o) <= 0) continue; prendre(c, g); pris++; }
         }
       }
       if (pris) bouge = true;
