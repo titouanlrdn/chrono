@@ -133,7 +133,7 @@ const BRUIT_FOYER = champ(2024, [[6, 1], [13, 0.6], [26, 0.25]]);
 /** Tout ce dont la simulation a besoin pour ces joueurs (dans cet ordre). */
 export function geoPour(ids) {
   if (R.ids !== ids.join('|')) preparer(ids);
-  return { terres: MONDE.terres, voisins: VOISINS, pos: (c) => [(c % N + 0.5) / N, (((c / N) | 0) + 0.5) / N], base: R.base, bruit: BRUIT_FOYER };
+  return { terres: MONDE.terres, voisins: VOISINS, pos: (c) => [(c % N + 0.5) / N, (((c / N) | 0) + 0.5) / N], base: R.base, bruit: BRUIT_FOYER, libre: ids.indexOf('libre'), N };
 }
 
 // ——— Moteur d'affichage ———
@@ -156,7 +156,10 @@ function sprites(look) {
  * Nouvelle répartition : on garde l'ancienne pour faire briller les cases qui changent de main.
  * etat : résultat de la simulation ({ proprio, change }) ; horizon : durée (h) du dégradé des cases récemment prises.
  */
-export function majCarte(js, { annonces = false, etat = null, horizon = 0 } = {}) {
+export function majCarte(js, { annonces = false, etat = null, horizon = 0, direct = true } = {}) {
+  // en rejeu (ou en glissant sur la frise), seulement le territoire : pas de soldats ni d'artillerie
+  E.direct = direct;
+  if (!direct) { E.soldats = []; E.obus = []; E.canons = []; E.eclats = []; }
   const ids = js.map((j) => j.id), cleIds = ids.join('|');
   const nouveau = etat ? Int8Array.from(etat.proprio) : repartir(js.map((j) => j.part), ids);
   const maintenant = performance.now();
@@ -219,7 +222,7 @@ function analyser() {
     if (l > 0.01) { f[1] = vx / l; f[2] = vy / l; } else { f[1] = a0; f[2] = b0; }
     f[5] = comp[c];
   }
-  E.front = front; E.bords = bords;
+  E.front = front; E.bords = bords; E.cnt = cnt;
   // centre : la case du territoire la plus proche de son barycentre
   E.centres = sx.map((_, k) => {
     if (!cnt[k]) return null;
@@ -390,7 +393,7 @@ function dessiner(t) {
     c.fillStyle = `rgba(255,250,220,${(1 - age) * 0.9})`;
     c.fillRect((c0 % N) * k - k * 0.2 * (1 - age), ((c0 / N) | 0) * k - k * 0.2 * (1 - age), k * (1 + 0.4 * (1 - age)), k * (1 + 0.4 * (1 - age)));
   }
-  guerre(c, t, k, S, js);
+  if (E.direct !== false) guerre(c, t, k, S, js);
   // points stratégiques : un petit drapeau planté, à la couleur de chacun ; le tien flotte
   for (const j of js) {
     if (!cibleValide(j.cible) || j.id === 'libre') continue;
@@ -448,28 +451,43 @@ function caseVers(c0, dx, dy, pas) {
 /** Point du front choisi pour qu'à eux tous les soldats couvrent la frontière de façon régulière. */
 function pointRegulier(liste) { E.rang = (E.rang || 0) + 1; return liste[Math.floor(((E.rang * 0.6180339887) % 1) * liste.length)]; }
 /** Place un soldat sur un point du front (ou autour du foyer), face à l'ennemi. */
-function ancrer(u, f, k, K, foyer) {
+function ancrer(u, f, k) {
   const [c0, nx, ny, , o] = f, [xb, yb] = case2xy(c0, k), dec = (Math.random() - 0.5) * k * 2.2;
-  u.foyerCle = foyer ? foyer.join() : ''; u.ancre = c0; u.contre = o; u.colon = E.joueurs[o]?.id === 'libre';
+  u.ancre = c0; u.contre = o; u.colon = E.joueurs[o]?.id === 'libre';
   u.nx = nx; u.ny = ny; u.sens = nx >= 0 ? 1 : -1;
-  if (foyer && Math.hypot(xb - foyer[0], yb - foyer[1]) > K * 30) {
-    // le foyer n'a pas encore de poche à lui : on se masse autour du point visé (seul cas où l'on entre chez l'ennemi)
-    const an = Math.random() * 6.283, r = K * (2 + Math.random() * 7);
-    u.cx = foyer[0] + Math.cos(an) * r; u.cy = foyer[1] + Math.sin(an) * r * 0.7;
-    u.nx = -Math.cos(an); u.ny = -Math.sin(an); u.sens = u.nx >= 0 ? 1 : -1; u.ancre = null;
-    return;
-  }
   // juste derrière la ligne, de son côté, étalés le long du front
   u.cx = xb - nx * k * 0.6 - ny * dec; u.cy = yb - ny * k * 0.6 + nx * dec;
   const cx = Math.floor(u.cx / k), cy = Math.floor(u.cy / k);
   if (cx < 0 || cy < 0 || cx >= N || cy >= N || E.proprio[cy * N + cx] !== u.a) { u.cx = xb; u.cy = yb; }
 }
+/** Le point stratégique n'a pas encore de poche : le soldat va planter le camp autour (seul cas où l'on entre chez l'ennemi). */
+function masser(u, foyer, K) {
+  const an = Math.random() * 6.283, r = K * (1 + Math.random() * 3);
+  u.cx = foyer[0] + Math.cos(an) * r; u.cy = foyer[1] + Math.sin(an) * r * 0.7;
+  u.nx = -Math.cos(an); u.ny = -Math.sin(an); u.sens = u.nx >= 0 ? 1 : -1; u.ancre = null; u.contre = -1; u.colon = false;
+}
+/** Donne au soldat sa place selon sa mission. */
+function envoyer(u, pl, k, K) {
+  u.etat = 'marche'; u.foyerCle = pl.foyer ? pl.foyer.join() : '';
+  if (u.mission === 'poche') { if (pl.poche.length) ancrer(u, pl.poche[(Math.random() * pl.poche.length) | 0], k); else if (pl.foyer) masser(u, pl.foyer, K); }
+  else ancrer(u, pointRegulier(pl.prin), k);
+}
 function guerre(c, t, k, S, js) {
   const maint = performance.now(), dt = Math.min(100, maint - (E.tGuerre || maint)); E.tGuerre = maint;
   E.soldats ||= []; E.obus ||= []; E.eclats ||= [];
+  // la carte a changé de taille (plein écran) : tout ce qui est en pixels suit
+  if (E.tailleGuerre && E.tailleGuerre !== S) {
+    const r = S / E.tailleGuerre;
+    for (const u of E.soldats) { u.x *= r; u.y *= r; if (u.cx != null) { u.cx *= r; u.cy *= r; } }
+    for (const o of E.obus) { o.x0 *= r; o.y0 *= r; o.x1 *= r; o.y1 *= r; }
+    for (const o of E.canons || []) { o.x *= r; o.y *= r; }
+    for (const e of E.eclats) { e.x *= r; e.y *= r; }
+  }
+  E.tailleGuerre = S;
   const libre = js.findIndex((j) => j.id === 'libre');
   // qui attaque, et où
   const parAttaquant = new Map();
+  const paix = libre >= 0 && (E.cnt?.[libre] || 0) > 0;
   const pocheFoyer = js.map((j, a) => {
     if (!cibleValide(j.cible)) return -1;
     const c = Math.min(N - 1, Math.floor(j.cible[1] * N)) * N + Math.min(N - 1, Math.floor(j.cible[0] * N));
@@ -482,35 +500,76 @@ function guerre(c, t, k, S, js) {
     if (f[5] !== E.principal[a] && f[5] !== pocheFoyer[a]) continue;
     const l = parAttaquant.get(a) || []; l.push(f); parAttaquant.set(a, l);
   }
+  // trêve tant qu'il reste des terres vierges : on ne fait que coloniser (sauf si l'on est encerclé, sans terre vierge à portée)
+  if (paix) for (const [a, l] of parAttaquant) {
+    const vierge = l.filter((f) => f[4] === libre);
+    if (vierge.length) parAttaquant.set(a, vierge);
+  }
   const K = k * U, vitesse = S * 0.09; // px par seconde
   E.cad ||= {};
   for (const [a, fronts] of parAttaquant) {
     const j = js[a], col = j.couleur, inten = Math.max(0.04, j.intensite || 0.04);
     const cad = (E.cad[a] ||= { s: 0, o: 0 });
     cad.s += dt; cad.o += dt;
-    const foyer = cibleValide(j.cible) ? [j.cible[0] * S, j.cible[1] * S] : null;
-    // départs : vers le foyer, on part de la partie de son front la plus proche du foyer
+    let foyer = cibleValide(j.cible) ? [j.cible[0] * S, j.cible[1] * S] : null;
+    if (foyer && paix) { const o = E.proprio[Math.min(N - 1, Math.floor(j.cible[1] * N)) * N + Math.min(N - 1, Math.floor(j.cible[0] * N))]; if (o !== libre && o !== a) foyer = null; }
+    // départs : vers le point stratégique, on part de la partie de son front la plus proche
     let departs = fronts;
     if (foyer) {
       departs = fronts.map((f) => { const [x, y] = case2xy(f[0], k); return [Math.hypot(x - foyer[0], y - foyer[1]), f]; }).sort((p, q) => p[0] - q[0]).slice(0, 40).map((p) => p[1]);
     }
+    // deux missions : tenir la frontière (territoire principal) ou rejoindre le point stratégique
+    const pf = pocheFoyer[a], separe = foyer && pf >= 0 && pf !== E.principal[a];
+    const prin = fronts.filter((f) => f[5] === E.principal[a]);
+    const poche = separe ? fronts.filter((f) => f[5] === pf) : foyer && pf >= 0 ? departs : [];
+    // sans point stratégique, les enclaves ennemies coincées chez soi attirent les soldats en priorité
+    const contreEnclave = foyer ? [] : prin.filter((f) => {
+      const o = f[4], c0 = f[0], x = c0 % N, y = (c0 / N) | 0;
+      if (o === libre) return false;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= N || yy >= N) continue;
+        const v = yy * N + xx; if (E.proprio[v] === o && E.comp[v] !== E.principal[o] && E.comp[v] !== pocheFoyer[o]) return true;
+      }
+      return false;
+    });
+    const ancrage = contreEnclave.length ? [...prin, ...Array.from({ length: Math.ceil(prin.length / contreEnclave.length) }, () => contreEnclave).flat()] : prin;
+    E.pl ||= {}; E.pl[a] = { prin: ancrage.length ? ancrage : fronts, prinSet: new Set((prin.length ? prin : fronts).map((f) => f[0])), poche, pocheSet: new Set(poche.map((f) => f[0])), foyer };
     // soldats : leur nombre suit la séance en cours ; ils tiennent le front (voir plus bas)
     const voulu = Math.round(4 + 96 * inten), vivants = E.soldats.filter((u) => u.a === a && u.etat !== 'mort' && u.etat !== 'retraite');
     if (vivants.length > voulu) { for (const u of vivants.slice(voulu)) { u.etat = 'retraite'; u.t0 = maint; } }
     else if (cad.s > 90 && vivants.length < voulu) {
       cad.s = 0;
       // renfort : il arrive de l'arrière et rejoint un point du front
-      const f = foyer ? departs[(Math.random() * departs.length) | 0] : pointRegulier(fronts);
+      const f = pointRegulier(E.pl[a].prin);
       const dep = caseVers(f[0], -f[1], -f[2], (8 + Math.random() * 10) * U);
       if (dep >= 0 && E.proprio[dep] === a) {
-        const [x, y] = case2xy(dep, k), u = { a, x, y, etat: 'marche', t0: maint, col, id: Math.random() };
-        ancrer(u, f, k, K, foyer);
+        const [x, y] = case2xy(dep, k), u = { a, x, y, etat: 'marche', t0: maint, col, id: Math.random(), mission: 'front' };
+        ancrer(u, f, k);
         E.soldats.push(u);
+      }
+    }
+    // au début, un seul soldat part vers le point stratégique ; plus sa poche grandit, plus d'autres le rejoignent, un par un
+    const pl = E.pl[a], enPoche = vivants.filter((u) => u.mission === 'poche');
+    let nPoche = 0;
+    if (foyer) {
+      const part = separe ? Math.min(1, (2 * poche.length) / (poche.length + prin.length || 1)) : pf >= 0 ? 0.4 : 0;
+      nPoche = Math.min(vivants.length, Math.max(1, Math.round(vivants.length * part)));
+    }
+    cad.m = (cad.m || 0) + dt;
+    if (cad.m > (foyer ? 600 : 120)) {
+      cad.m = 0;
+      if (enPoche.length < nPoche) {
+        // le soldat de la frontière le plus proche du point s'en va
+        let u = null, bd = Infinity;
+        for (const v of vivants) if (v.mission !== 'poche') { const d = Math.hypot(v.x - foyer[0], v.y - foyer[1]); if (d < bd) { bd = d; u = v; } }
+        if (u) { u.mission = 'poche'; envoyer(u, pl, k, K); }
+      } else if (enPoche.length > nPoche) {
+        const u = enPoche[0]; u.mission = 'front'; envoyer(u, pl, k, K);
       }
     }
     // artillerie : plus la séance est longue, plus ça tire ; sur le foyer s'il y en a un
     const maxO = Math.round(2 + 14 * inten), tous2 = 1800 - 1450 * inten;
-    if (cad.o > tous2 && E.obus.filter((x) => x.a === a).length < maxO) {
+    if (!paix && cad.o > tous2 && E.obus.filter((x) => x.a === a).length < maxO) {
       const contre = fronts.filter((f) => f[4] !== libre);
       if (contre.length || foyer) {
         cad.o = 0;
@@ -533,23 +592,23 @@ function guerre(c, t, k, S, js) {
     }
   }
   // soldats sur le front : ils marchent, tiennent la ligne en frappant, suivent son avancée, tombent sous les coups
-  const fronts = new Map();
-  for (const [a, l] of parAttaquant) fronts.set(a, { cases: new Set(l.map((f) => f[0])), liste: l, foyer: cibleValide(js[a].cible) ? [js[a].cible[0] * S, js[a].cible[1] * S] : null });
   const sec = dt / 1000;
   for (const u of E.soldats) {
-    const F = fronts.get(u.a), j = js[u.a];
+    const F = parAttaquant.has(u.a) ? E.pl?.[u.a] : null, j = js[u.a];
     if ((!F || !j?.travaille) && u.etat !== 'mort' && u.etat !== 'retraite') { u.etat = 'retraite'; u.t0 = maint; }
     if (u.etat === 'marche' || u.etat === 'front') {
-      // le front a bougé : on rejoint le point du front le plus proche
-      // foyer posé, déplacé ou retiré : sans foyer, on se répartit sur toute la frontière
       const cle = F.foyer ? F.foyer.join() : '';
-      if (u.foyerCle !== cle && Math.random() < 0.06) {
-        const f = F.foyer ? F.liste.map((g) => { const [x, y] = case2xy(g[0], k); return [Math.hypot(x - F.foyer[0], y - F.foyer[1]), g]; }).sort((p, q) => p[0] - q[0])[(Math.random() * Math.min(40, F.liste.length)) | 0][1] : pointRegulier(F.liste);
-        ancrer(u, f, k, K, F.foyer); u.etat = 'marche';
-      } else if (u.ancre != null && !F.cases.has(u.ancre) && Math.random() < 0.08) {
-        let best = null, bd = Infinity;
-        for (let i = 0; i < 24; i++) { const f = F.liste[(Math.random() * F.liste.length) | 0], [x, y] = case2xy(f[0], k), d = Math.hypot(x - u.x, y - u.y); if (d < bd) { bd = d; best = f; } }
-        if (best) { ancrer(u, best, k, K, F.foyer); u.etat = 'marche'; }
+      if (u.mission === 'poche') {
+        // point déplacé, poche apparue, ou case perdue : on se replace
+        if (!F.foyer) { if (Math.random() < 0.06) { u.mission = 'front'; envoyer(u, F, k, K); } }
+        else if ((u.foyerCle !== cle || (u.ancre == null && F.poche.length) || (u.ancre != null && !F.pocheSet.has(u.ancre))) && Math.random() < 0.08) envoyer(u, F, k, K);
+      } else if (u.ancre == null || !F.prinSet.has(u.ancre)) {
+        // le front a bougé (ou on vient d'une enclave) : on rejoint le point de la frontière le plus proche
+        if (Math.random() < 0.08) {
+          let best = null, bd = Infinity;
+          for (let i = 0; i < 24; i++) { const f = F.prin[(Math.random() * F.prin.length) | 0], [x, y] = case2xy(f[0], k), d = Math.hypot(x - u.x, y - u.y); if (d < bd) { bd = d; best = f; } }
+          if (best) { ancrer(u, best, k); u.etat = 'marche'; }
+        }
       }
       const dx = u.cx - u.x, dy = u.cy - u.y, d = Math.hypot(dx, dy), pas = vitesse * sec;
       if (d > pas) { u.x += (dx / d) * pas; u.y += (dy / d) * pas; } else { u.x = u.cx; u.y = u.cy; if (u.etat === 'marche') { u.etat = 'front'; u.t0 = maint; } }

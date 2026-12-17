@@ -301,7 +301,7 @@ export function majCombat(el, ctx) {
     const L = CASES_TERRE, nL = etat.cnt[js.length];
     const jsCarte = [...js.map((j, k) => ({ ...j, part: etat.cnt[k] / L })), { id: 'libre', nom: 'Terres libres', part: nL / L, couleur: '#b8b0a2', look: {} }];
     const cle = jsCarte.map((j, k) => `${j.id}:${etat.cnt[k]}:${j.travaille ? 1 : 0}:${j.endormi ? 1 : 0}:${j.cible ? j.cible.join(',') : ''}:${Math.round((j.intensite || 0) * 40)}`).join('|') + (tVue != null ? 'r' : '');
-    if (cle !== K.cle) { K.cle = cle; majCarte(jsCarte, { annonces: false, etat, horizon: tVue != null ? 0 : (RECUL[periode] || RECUL.jour).horizon }); }
+    if (cle !== K.cle) { K.cle = cle; majCarte(jsCarte, { annonces: false, etat, direct: tVue == null, horizon: tVue != null ? 0 : (RECUL[periode] || RECUL.jour).horizon }); }
   }
   const cv = zone.querySelector('#cb-courbe');
   if (cv && (tVue != null || K.courbeVue || performance.now() - K.courbeT > 30e3 || !K.courbeT)) {
@@ -335,7 +335,7 @@ function ouvrirRegles() {
     <table class="regles-t"><tr><th>Âge de l'heure travaillée</th><th>Ce qu'elle vaut encore</th></tr>
       <tr><td>à l'instant</td><td>100 %</td></tr><tr><td>1 jour</td><td>79 %</td></tr><tr><td>3 jours</td><td>50 %</td></tr><tr><td>6 jours</td><td>25 %</td></tr><tr><td>2 semaines</td><td>4 %</td></tr></table>
     <h3>2. L'île part vierge</h3>
-    <p>Au début de chaque période, l'île est sauvage. Elle se conquiert au rythme du <b>travail cumulé de tout le monde</b> : tant qu'il reste des terres libres, on les prend sans combattre ; quand l'île est pleine, chaque gain se prend sur les autres.</p>
+    <p>Au début de chaque période, l'île est sauvage. Elle se conquiert au rythme du <b>travail cumulé de tout le monde</b> : tant qu'il reste des terres libres, c'est la <b>trêve</b> : personne ne peut prendre de cases à un autre joueur, même avec un point stratégique, on ne fait que coloniser. Les combats commencent quand l'île est pleine : chaque gain se prend alors sur les autres.</p>
     <table class="regles-t"><tr><th>Période</th><th>Île entièrement conquise après</th></tr>
       <tr><td>Aujourd'hui</td><td>2 h de travail cumulé</td></tr><tr><td>Semaine</td><td>10 h</td></tr><tr><td>Mois</td><td>50 h</td></tr><tr><td>Total</td><td>100 h</td></tr></table>
     <p class="h">Le pourcentage de chacun est sa part de l'île entière, terres libres comprises.</p>
@@ -350,8 +350,8 @@ function ouvrirRegles() {
     <table class="regles-t"><tr><th></th><th>Ta force</th><th>Sa force</th><th>Île</th></tr>
       <tr><td>Départ</td><td>10</td><td>10</td><td>50 / 50</td></tr><tr><td>3 jours après</td><td>5</td><td>10</td><td>11 / 89</td></tr><tr><td>6 jours après</td><td>2,5</td><td>9,8</td><td>2 / 98</td></tr></table>
     <h3>4. Ta stratégie : poser un point stratégique</h3>
-    <p>Sans point stratégique, <b>tu n'avances que sur ta frontière</b>, depuis ton territoire principal. Tes morceaux isolés au milieu du territoire ennemi (les enclaves) restent figés : ils ne grandissent plus.</p>
-    <p>Touche <b>Poser un point stratégique</b> puis un endroit de l'île : tu y plantes un petit drapeau. Tes cases actuelles ne bougent pas, mais <b>toutes les cases que tu gagnes ensuite naissent autour de ce point</b> et s'étendent depuis là, de façon organique, même en plein territoire ennemi. Tes soldats y foncent.</p>
+    <p>Sans point stratégique, <b>tu n'avances que sur ta frontière</b>, depuis ton territoire principal. Tes morceaux isolés au milieu du territoire ennemi (les enclaves) restent figés : ils ne grandissent plus. À l'inverse, <b>les enclaves ennemies coincées chez toi tombent en premier</b>, sauf celle où l'adversaire a posé son point stratégique.</p>
+    <p>Touche <b>Poser un point stratégique</b> puis un endroit de l'île : tu y plantes un petit drapeau. Un premier soldat y part, et d'autres le rejoignent à mesure que la poche grandit. Tes cases actuelles ne bougent pas, mais <b>toutes les cases que tu gagnes ensuite naissent autour de ce point</b> et s'étendent depuis là, de façon organique, même en plein territoire ennemi. Tes soldats y foncent.</p>
     <p>Le prix : <b>ton front principal n'est plus renforcé</b>. Quand les autres gagnent du terrain sur toi, c'est là qu'ils t'enfoncent, et ils visent en priorité les joueurs qui ont posé un point stratégique.</p>
     <p>Le nombre de cases reste fixé uniquement par ton temps de travail. Tu peux déplacer ton point stratégique (les nouvelles cases naissent alors au nouvel endroit) ou le retirer (tu repousses de nouveau sur ta frontière ; la poche créée reste mais ne grandit plus).</p>
     <h3>5. Les périodes</h3>

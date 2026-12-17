@@ -60,6 +60,51 @@ function principal(etat, geo, g) {
   return (etat.prin[g] = m);
 }
 
+/** Après la perte de la case c, ses voisines du territoire principal restent-elles reliées (recherche locale) ? */
+const ANNEAU = [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]];
+function resteRelie(m, geo, c) {
+  const N = geo.N || Math.round(Math.sqrt(geo.voisins.length)), x = c % N, y = (c / N) | 0;
+  // autour de la case, les voisines (haut, bas, gauche, droite) gardées doivent rester reliées par l'anneau des 8 cases
+  const dans = ANNEAU.map(([a, b]) => { const xx = x + a, yy = y + b; return xx >= 0 && yy >= 0 && xx < N && yy < N && m[yy * N + xx] === 1; });
+  let runs = 0;
+  for (let i = 0; i < 8; i++) {
+    if (!dans[i] || dans[(i + 7) % 8]) continue;
+    // une suite de cases gardées commence ici : compte-t-elle une voisine directe ?
+    let directe = false;
+    for (let j = i; dans[j % 8] && j < i + 8; j++) if (j % 2 === 1) directe = true;
+    if (directe) runs++;
+  }
+  if (dans.every(Boolean) || runs <= 1) return true;
+  // l'anneau est coupé : chaque morceau voisin est exploré (jusqu'à 400 cases) ;
+  // un petit morceau entièrement exploré se détache (il devient une enclave), sans tout recalculer
+  const ns = geo.voisins[c].filter((v) => m[v]), vu = new Set(), ouverts = [];
+  for (const n0 of ns) {
+    if (vu.has(n0)) continue;
+    const morceau = [n0]; vu.add(n0);
+    let ferme = true;
+    for (let i = 0; i < morceau.length; i++) {
+      if (morceau.length > 400) { ferme = false; break; }
+      for (const v of geo.voisins[morceau[i]]) if (m[v] && !vu.has(v)) { vu.add(v); morceau.push(v); }
+    }
+    ouverts.push({ morceau, ferme });
+  }
+  if (ouverts.length <= 1) return true;
+  const grands = ouverts.filter((o) => !o.ferme);
+  if (grands.length > 1) return false;
+  // on garde le plus grand morceau, les autres quittent le territoire principal
+  const garde = grands[0] || ouverts.reduce((a, b) => (b.morceau.length > a.morceau.length ? b : a));
+  for (const o of ouverts) if (o !== garde) for (const x of o.morceau) m[x] = 0;
+  return true;
+}
+/** Poche d'un point stratégique : le morceau d'un seul tenant qui contient (ou touche) le point. */
+function pocheDe(etat, geo, o, f) {
+  const P = etat.proprio, m = new Uint8Array(P.length), c0 = ordreFoyer(geo, f)[0];
+  if (P[c0] !== o) return m;
+  const pile = [c0]; m[c0] = 1;
+  while (pile.length) { const c = pile.pop(); for (const v of geo.voisins[c]) if (P[v] === o && !m[v]) { m[v] = 1; pile.push(v); } }
+  return m;
+}
+
 /** Ordre des cases autour d'un foyer (distance un peu déformée, pour un contour organique) — calculé une fois par foyer. */
 function ordreFoyer(geo, f) {
   geo.ordres ||= new Map();
@@ -87,15 +132,26 @@ function ordreBase(geo, g) {
  */
 export function ajuster(etat, q, t, geo, foyers, journal = null) {
   const { voisins, base } = geo, P = etat.proprio, n = q.length;
-  const surplus = (k) => etat.cnt[k] - q[k];
+  // tant qu'il reste des terres vierges, personne ne se bat : on ne prend que du vierge
+  const libre = geo.libre ?? -1, paix = libre >= 0 && etat.cnt[libre] > 0;
+  let treve = paix;
+  const surplus = (k) => (treve && k !== libre ? 0 : etat.cnt[k] - q[k]);
   const front = frontiere(etat, geo);
+
   const prendre = (c, g) => {
     const o = P[c];
     P[c] = g; etat.cnt[o]--; etat.cnt[g]++; etat.change[c] = t;
-    // celui qui perd une case peut voir son territoire coupé en deux : à recalculer
-    (etat.sale ||= new Set()).add(o);
-    // une case prise depuis le front principal en fait partie ; une prise autour d'un foyer, on verra
-    if (etat.prin?.[g]) { if (foyers[g]) etat.sale.add(g); else etat.prin[g][c] = 1; }
+    // celui qui perd une case peut voir son territoire coupé en deux : on ne recalcule que dans ce cas
+    etat.sale ||= new Set();
+    const mo = etat.prin?.[o];
+    if (mo && mo[c]) { mo[c] = 0; if (!geo.voisins[c].some((v) => mo[v]) || !resteRelie(mo, geo, c)) etat.sale.add(o); }
+    // la case rejoint le territoire principal si elle le touche ; elle peut aussi le souder à une poche (on l'absorbe)
+    const mg = etat.prin?.[g];
+    if (mg && (etat.cnt[g] === 1 || geo.voisins[c].some((v) => mg[v]))) {
+      mg[c] = 1;
+      const pile = [c];
+      while (pile.length) { const x = pile.pop(); for (const v of geo.voisins[x]) if (P[v] === g && !mg[v]) { mg[v] = 1; pile.push(v); } }
+    }
     if (journal) journal.push([c, o, g, t]);
     majFrontiere(etat, geo, c);
   };
@@ -116,13 +172,30 @@ export function ajuster(etat, q, t, geo, foyers, journal = null) {
       } else {
         // front : cases ennemies (en trop) collées à son territoire principal (pas aux enclaves) ;
         // un adversaire qui a lancé un foyer défend mal
-        const cands = [], prin = principal(etat, geo, g);
-        for (const c of front) {
-          const o = P[c];
-          if (o === g || surplus(o) <= 0) continue;
-          let colle = false;
-          for (const v of voisins[c]) if (prin[v]) { colle = true; break; }
-          if (colle) cands.push([base[g][c] + (foyers[o] ? 0.3 : 0), c]);
+        const prin = principal(etat, geo, g), proteges = (etat.proteges ||= []);
+        // les enclaves ennemies (hors poche de leur point stratégique) tombent en priorité
+        const enclave = (o, c) => {
+          if (o === libre || principal(etat, geo, o)[c]) return false;
+          if (foyers[o]) { const cle = foyers[o].join() + '#' + t; if (proteges[o]?.cle !== cle) proteges[o] = { cle, m: pocheDe(etat, geo, o, foyers[o]) }; if (proteges[o].m[c]) return false; }
+          return true;
+        };
+        const chercher = () => {
+          const cands = [];
+          for (const c of front) {
+            const o = P[c];
+            if (o === g || surplus(o) <= 0) continue;
+            let colle = false;
+            for (const v of voisins[c]) if (prin[v]) { colle = true; break; }
+            if (colle) cands.push([base[g][c] + (foyers[o] ? 0.3 : 0) + (enclave(o, c) ? 10 : 0), c]);
+          }
+          return cands;
+        };
+        let cands = chercher();
+        // trêve, mais plus aucune terre vierge à portée de son territoire : on est encerclé, on peut attaquer
+        if (!cands.length && paix && etat.cnt[g] > 0) {
+          let aPortee = false;
+          for (const c of front) if (P[c] === libre && voisins[c].some((v) => prin[v])) { aPortee = true; break; }
+          if (!aPortee) { treve = false; cands = chercher(); }
         }
         if (cands.length) {
           cands.sort((a, b) => b[0] - a[0]);
@@ -134,6 +207,7 @@ export function ajuster(etat, q, t, geo, foyers, journal = null) {
           if (etat.cnt[g] === 0) for (const c of ordreBase(geo, g)) { if (pris >= 1) break; const o = P[c]; if (o === g || surplus(o) <= 0) continue; prendre(c, g); pris++; }
         }
       }
+      treve = paix;
       if (pris) bouge = true;
     }
     if (!bouge) return;

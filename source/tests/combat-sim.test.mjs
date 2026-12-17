@@ -54,3 +54,43 @@ test('la poche d\'un foyer retiré ne grandit plus', () => {
   ajuster(e, [230, 170], 2, geoDroite, [null, null]);
   for (const c of terres) if (e.change[c] === 2) assert.ok(c % N < 13, `la poche a grandi : ${c % N}, ${(c / N) | 0}`);
 });
+
+test('tant qu\'il reste des terres vierges, on ne prend rien aux autres joueurs', () => {
+  // joueur 0 à gauche, joueur 1 au milieu, terres vierges (joueur 2) à droite et sur la ligne du haut
+  const e = creerEtat(terres.map((c) => (c < N || c % N >= 12 ? 2 : c % N < 6 ? 0 : 1)), 3, terres);
+  const avant = e.cnt[1];
+  const geo3 = { ...geo, base: [base[0].map((v) => -v), base[0].map((v) => -v), base[1]], libre: 2 };
+  // le joueur 0 doit grandir alors que le joueur 1 est en trop : il ne peut prendre que du vierge, donc rien ici
+  ajuster(e, [e.cnt[0] + 20, e.cnt[1] - 20, e.cnt[2]], 1, geo3, [null, null, null]);
+  assert.equal(e.cnt[1], avant);
+  // avec un point stratégique chez le joueur 1, pareil
+  ajuster(e, [e.cnt[0] + 20, e.cnt[1] - 20, e.cnt[2]], 2, geo3, [[0.45, 0.5], null, null]);
+  assert.equal(e.cnt[1], avant);
+});
+
+test('une fois l\'île prise, les combats commencent', () => {
+  const e = creerEtat(terres.map((c) => (c % N < 6 ? 0 : 1)), 3, terres);
+  ajuster(e, [e.cnt[0] + 20, e.cnt[1] - 20, 0], 1, { ...geo, base: [base[1], base[0], base[0]], libre: 2 }, [null, null, null]);
+  assert.equal(e.cnt[0], 140);
+});
+
+test('sans point stratégique, on attaque d\'abord les enclaves ennemies chez soi', () => {
+  const enclave = new Set([10 * N + 3, 10 * N + 4, 11 * N + 3, 11 * N + 4]);
+  const e = creerEtat(terres.map((c) => (enclave.has(c) ? 1 : c % N < 10 ? 0 : 1)), 2, terres);
+  ajuster(e, [e.cnt[0] + 4, e.cnt[1] - 4], 1, geoDroite, [null, null]);
+  for (const c of enclave) assert.equal(e.proprio[c], 0, 'l\'enclave devait tomber en premier');
+});
+
+test('sauf si l\'adversaire y a posé son point stratégique', () => {
+  const enclave = new Set([10 * N + 3, 10 * N + 4, 11 * N + 3, 11 * N + 4]);
+  const e = creerEtat(terres.map((c) => (enclave.has(c) ? 1 : c % N < 10 ? 0 : 1)), 2, terres);
+  ajuster(e, [e.cnt[0] + 4, e.cnt[1] - 4], 1, geoDroite, [null, [0.2, 0.52]]);
+  for (const c of enclave) assert.equal(e.proprio[c], 1);
+});
+
+test('encerclé sans terre vierge à portée, on peut attaquer même pendant la trêve', () => {
+  // joueur 0 : une case au centre, entourée par le joueur 1 ; terres vierges seulement dans la colonne de droite
+  const e = creerEtat(terres.map((c) => (c === 10 * N + 10 ? 0 : c % N === N - 1 ? 2 : 1)), 3, terres);
+  ajuster(e, [e.cnt[0] + 10, e.cnt[1] - 10, e.cnt[2]], 1, { ...geo, base: [base[0], base[0], base[0]], libre: 2 }, [null, null, null]);
+  assert.equal(e.cnt[0], 11);
+});
