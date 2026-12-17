@@ -419,10 +419,12 @@ function caseVers(c0, dx, dy, pas) {
   const x = Math.round(c0 % N + dx * pas), y = Math.round(((c0 / N) | 0) + dy * pas);
   return x < 0 || y < 0 || x >= N || y >= N ? -1 : y * N + x;
 }
+/** Point du front choisi pour qu'à eux tous les soldats couvrent la frontière de façon régulière. */
+function pointRegulier(liste) { E.rang = (E.rang || 0) + 1; return liste[Math.floor(((E.rang * 0.6180339887) % 1) * liste.length)]; }
 /** Place un soldat sur un point du front (ou autour du foyer), face à l'ennemi. */
 function ancrer(u, f, k, K, foyer) {
   const [c0, dx, dy, , o] = f, [xb, yb] = case2xy(c0, k), dec = (Math.random() - 0.5) * K * 1.2;
-  u.ancre = c0; u.contre = o; u.colon = E.joueurs[o]?.id === 'libre';
+  u.foyerCle = foyer ? foyer.join() : ''; u.ancre = c0; u.contre = o; u.colon = E.joueurs[o]?.id === 'libre';
   if (foyer && Math.hypot(xb - foyer[0], yb - foyer[1]) > K * 30 && !E.foyerAtteint) {
     // le foyer n'a pas encore de front à lui : on se masse autour du point visé
     const an = Math.random() * 6.283, r = K * (2 + Math.random() * 7);
@@ -454,7 +456,7 @@ function guerre(c, t, k, S, js) {
     else if (cad.s > 90 && vivants.length < voulu) {
       cad.s = 0;
       // renfort : il arrive de l'arrière et rejoint un point du front
-      const f = departs[(Math.random() * departs.length) | 0];
+      const f = foyer ? departs[(Math.random() * departs.length) | 0] : pointRegulier(fronts);
       const dep = caseVers(f[0], -f[1], -f[2], (8 + Math.random() * 10) * U);
       if (dep >= 0 && MONDE.terre[dep]) {
         const [x, y] = case2xy(dep, k), u = { a, x, y, etat: 'marche', t0: maint, col, id: Math.random() };
@@ -491,7 +493,12 @@ function guerre(c, t, k, S, js) {
     if ((!F || !j?.travaille) && u.etat !== 'mort' && u.etat !== 'retraite') { u.etat = 'retraite'; u.t0 = maint; }
     if (u.etat === 'marche' || u.etat === 'front') {
       // le front a bougé : on rejoint le point du front le plus proche
-      if (u.ancre != null && !F.cases.has(u.ancre) && Math.random() < 0.08) {
+      // foyer posé, déplacé ou retiré : sans foyer, on se répartit sur toute la frontière
+      const cle = F.foyer ? F.foyer.join() : '';
+      if (u.foyerCle !== cle && Math.random() < 0.06) {
+        const f = F.foyer ? F.liste.map((g) => { const [x, y] = case2xy(g[0], k); return [Math.hypot(x - F.foyer[0], y - F.foyer[1]), g]; }).sort((p, q) => p[0] - q[0])[(Math.random() * Math.min(40, F.liste.length)) | 0][1] : pointRegulier(F.liste);
+        ancrer(u, f, k, K, F.foyer); u.etat = 'marche';
+      } else if (u.ancre != null && !F.cases.has(u.ancre) && Math.random() < 0.08) {
         let best = null, bd = Infinity;
         for (let i = 0; i < 24; i++) { const f = F.liste[(Math.random() * F.liste.length) | 0], [x, y] = case2xy(f[0], k), d = Math.hypot(x - u.x, y - u.y); if (d < bd) { bd = d; best = f; } }
         if (best) { ancrer(u, best, k, K, F.foyer); u.etat = 'marche'; }
