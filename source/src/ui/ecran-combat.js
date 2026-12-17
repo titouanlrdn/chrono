@@ -4,9 +4,9 @@ import { segmentsParJour, bornesPeriode, ajouterJours } from '../temps.js';
 import { statsCombat } from '../stats.js';
 import { combatAutre } from '../partage.js';
 import { couleurTrace } from './apparence.js';
-import { LONGUES, conquis, SEUIL_CONQUETE_H, foyerA, ajouterFoyer, friseDe, joursDe, fenetre, minutesA, poidsA, ile, serie, journal, parts as partsDe, derniereAttaque } from '../combat-histoire.js';
+import { seanceEnCours, intensite, LONGUES, conquis, SEUIL_CONQUETE_H, foyerA, ajouterFoyer, friseDe, joursDe, fenetre, minutesA, poidsA, ile, serie, journal, parts as partsDe, derniereAttaque } from '../combat-histoire.js';
 import { positionProgramme } from '../programme.js';
-import { majCarte, attacherCarte, horlogeCarte, casesDe, CASES_TERRE, cibleValide, geoPour, repartir } from './combat-carte.js';
+import { majCarte, attacherCarte, horlogeCarte, casesDe, CASES_TERRE, cibleValide, geoPour, repartir, versCarte, zoomerCarte, vueEntiere, carteGlissee } from './combat-carte.js';
 import { quotas, creerEtat, copierEtat, ajuster } from '../combat-sim.js';
 
 // Dégradé des cases récemment prises : jusqu'où on regarde en arrière, et à quels moments (en heures).
@@ -122,7 +122,7 @@ function joueurs(ctx) {
   const tp = partsDe(liste.map((j) => j.min)), pr = ile(liste.map((j) => poidsA(j, tRef, p, f)));
   // part de l'île entière : la part du conquis × ce qui a été conquis (l'île part vierge)
   const pris = conquis(liste, tRef, p, f);
-  liste.forEach((j, k) => { j.tempsPart = tp[k]; j.part = pr[k] * pris; const d = derniereAttaque(j); j.endormi = p !== 'hier' && !j.travaille && (!d || now - d > 24 * 3600e3); });
+  liste.forEach((j, k) => { j.tempsPart = tp[k]; j.part = pr[k] * pris; const d = derniereAttaque(j); j.endormi = p !== 'hier' && !j.travaille && (!d || now - d > 24 * 3600e3); j.seance = p === 'hier' ? 0 : seanceEnCours(j, now); j.intensite = intensite(j.seance); });
   return liste;
 }
 
@@ -154,7 +154,8 @@ export function contenuCombat(ctx) {
     <div class="carte combat ${K.plein ? 'plein' : ''}">
       <div class="combat-actions"><button class="petit" id="cb-regles">Règles</button>${K.voir != null ? '<button class="petit actif-v" id="cb-direct">Revenir au direct</button>' : ''}<button class="petit" id="cb-rejeu">${K.rejeu ? 'Arrêter le rejeu' : 'Revoir la bataille'}</button><button class="petit ${K.vise ? 'actif-v' : ''}" id="cb-viser">${K.vise ? 'Touche la carte…' : foyerA(ctx.reglages.combatFoyers, Date.now()) ? 'Déplacer mon foyer' : 'Poser un foyer'}</button>${foyerA(ctx.reglages.combatFoyers, Date.now()) ? '<button class="petit" id="cb-sans-cible">Retirer mon foyer</button>' : ''}<button class="petit" id="cb-plein">${K.plein ? 'Quitter le plein écran' : 'Plein écran'}</button></div>
       <div class="combat-scene">
-        <div class="combat-terr-boite"><canvas id="cb-terr" class="combat-terr"></canvas>
+        <div class="combat-terr-boite"><div class="carte-zoom"><canvas id="cb-terr" class="combat-terr"></canvas>
+          <div class="zoom-c"><button class="petit" data-zoom="plus" aria-label="Zoomer">+</button><button class="petit" data-zoom="moins" aria-label="Dézoomer">−</button><button class="petit" data-zoom="tout">Vue entière</button></div></div>
           <div class="legende-ages">${periode === 'hier' ? '' : (() => { const h = (RECUL[periode] || RECUL.jour).horizon; const lib = periode === 'total' || periode === 'mois' ? ['à l\'instant', 'il y a 12 h', 'hier'] : [`à l'instant`, `il y a ${h / 2 === 1 ? '1 h' : `${String(h / 2).replace('.', ',')} h`}`, `il y a ${h} h`]; return `<span>Pris</span>${lib.map((t, i) => `<span class="lg-a"><i style="opacity:${[1, 0.55, 0.2][i]}"></i>${t}</span>`).join('')}`; })()}</div>
         </div>
         <div class="combat-cote">
@@ -214,13 +215,15 @@ export function brancherCombat(el, ctx) {
     courbe.onpointerup = courbe.onpointercancel = () => { if (!K.glisse) return; K.glisse = false; ctx.rafraichir(); };
   }
   el.querySelector('#cb-direct')?.addEventListener('click', () => { K.voir = null; horlogeCarte(''); K.cle = ''; ctx.rafraichir(); });
+  el.querySelectorAll('[data-zoom]').forEach((b) => b.onclick = () => { const z = b.dataset.zoom; if (z === 'plus') zoomerCarte(1.8); else if (z === 'moins') zoomerCarte(1 / 1.8); else vueEntiere(); });
   const terr = el.querySelector('#cb-terr');
   if (terr) {
     terr.classList.toggle('vise', !!K.vise);
     terr.onclick = (e) => {
-      if (!K.vise) return;
+      if (!K.vise || carteGlissee()) return;
       const r = terr.getBoundingClientRect();
-      const x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+      const [cx, cy] = versCarte((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+      const x = Math.min(1, Math.max(0, cx)), y = Math.min(1, Math.max(0, cy));
       K.vise = false;
       ctx.appliquer([{ op: 'set', cle: 'reglages', valeur: { ...ctx.reglages, combatFoyers: ajouterFoyer(ctx.reglages.combatFoyers, Math.round(x * 1000) / 1000, Math.round(y * 1000) / 1000, Date.now()) } }]);
     };
@@ -272,7 +275,8 @@ export function majCombat(el, ctx) {
     simulation(js, periode, f);
     etatCarte = etatRejeu(t);
     const mins = js.map((j) => minutesA(j, t, periode, f));
-    js = js.map((j, k) => ({ ...j, min: mins[k], part: etatCarte ? etatCarte.cnt[k] / CASES_TERRE : j.part, tempsPart: partsDe(mins)[k], matiere: null, cible: null, endormi: false, travaille: j.frise ? j.frise.some(([d, fi]) => d <= t && t < fi) : false }));
+    js = js.map((j, k) => ({ ...j, min: mins[k], part: etatCarte ? etatCarte.cnt[k] / CASES_TERRE : j.part, tempsPart: partsDe(mins)[k], matiere: null, cible: null, endormi: false, travaille: j.frise ? j.frise.some(([d, fi]) => d <= t && t < fi) : false }))
+      .map((j) => ({ ...j, intensite: j.travaille ? intensite(seanceEnCours({ travaille: true, frise: (j.frise || []).filter(([d]) => d <= t).map(([d, fi, x]) => [d, Math.min(fi, t), x]) }, t)) : 0 }));
     horlogeCarte(new Date(t).toLocaleString('fr-FR', periode === 'jour' || periode === 'hier' ? { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' } : periode === 'semaine' ? { weekday: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' } : { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }));
     curseur = (t - f.debut) / Math.max(1, Math.min(Date.now(), f.fin) - f.debut);
   }
@@ -296,7 +300,7 @@ export function majCombat(el, ctx) {
     const etat = etatCarte || simulation(js, periode, f);
     const L = CASES_TERRE, nL = etat.cnt[js.length];
     const jsCarte = [...js.map((j, k) => ({ ...j, part: etat.cnt[k] / L })), { id: 'libre', nom: 'Terres libres', part: nL / L, couleur: '#b8b0a2', look: {} }];
-    const cle = jsCarte.map((j, k) => `${j.id}:${etat.cnt[k]}:${j.travaille ? 1 : 0}:${j.endormi ? 1 : 0}:${j.cible ? j.cible.join(',') : ''}`).join('|') + (tVue != null ? 'r' : '');
+    const cle = jsCarte.map((j, k) => `${j.id}:${etat.cnt[k]}:${j.travaille ? 1 : 0}:${j.endormi ? 1 : 0}:${j.cible ? j.cible.join(',') : ''}:${Math.round((j.intensite || 0) * 40)}`).join('|') + (tVue != null ? 'r' : '');
     if (cle !== K.cle) { K.cle = cle; majCarte(jsCarte, { annonces: false, etat, horizon: tVue != null ? 0 : (RECUL[periode] || RECUL.jour).horizon }); }
   }
   const cv = zone.querySelector('#cb-courbe');

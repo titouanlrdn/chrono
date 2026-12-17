@@ -235,9 +235,69 @@ function dessinerBase() {
   E.base = true;
 }
 
+// ——— Zoom et déplacement : molette, pincement à deux doigts, glisser ; boutons + et − ———
+const VUE = { z: 1, x: 0.5, y: 0.5, glisse: false };
+const ZMAX = 8;
+function borner() {
+  VUE.z = Math.min(ZMAX, Math.max(1, VUE.z));
+  const m = 0.5 / VUE.z;
+  VUE.x = Math.min(1 - m, Math.max(m, VUE.x)); VUE.y = Math.min(1 - m, Math.max(m, VUE.y));
+  if (E.canvas) E.canvas.classList.toggle('zoomee', VUE.z > 1.01);
+}
+/** Point de la carte (entre 0 et 1) sous un point de l'écran (fraction de la largeur et de la hauteur du canvas). */
+export const versCarte = (fx, fy) => [(fx - 0.5) / VUE.z + VUE.x, (fy - 0.5) / VUE.z + VUE.y];
+/** Zoome d'un facteur f autour d'un point de l'écran (centre par défaut). */
+export function zoomerCarte(f, fx = 0.5, fy = 0.5) {
+  const [mx, my] = versCarte(fx, fy);
+  VUE.z *= f; borner();
+  VUE.x = mx - (fx - 0.5) / VUE.z; VUE.y = my - (fy - 0.5) / VUE.z; borner();
+}
+export function vueEntiere() { VUE.z = 1; VUE.x = VUE.y = 0.5; borner(); }
+export const zoomCarte = () => VUE.z;
+/** Vrai juste après un glisser (pour ne pas le prendre pour un clic). */
+export const carteGlissee = () => VUE.glisse;
+function brancherZoom(canvas) {
+  if (canvas.__zoom) return;
+  canvas.__zoom = true;
+  const frac = (e) => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
+  canvas.addEventListener('wheel', (e) => { e.preventDefault(); const [fx, fy] = frac(e); zoomerCarte(Math.exp(-e.deltaY * 0.0015), fx, fy); }, { passive: false });
+  const doigts = new Map();
+  let depart = null;
+  canvas.addEventListener('pointerdown', (e) => {
+    doigts.set(e.pointerId, frac(e));
+    VUE.glisse = false;
+    depart = { x: VUE.x, y: VUE.y, z: VUE.z, pts: new Map(doigts) };
+    if (VUE.z > 1.01 || doigts.size > 1) canvas.setPointerCapture?.(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!doigts.has(e.pointerId) || !depart) return;
+    doigts.set(e.pointerId, frac(e));
+    const a = [...depart.pts.values()], b = [...doigts.values()];
+    if (b.length >= 2 && a.length >= 2) {
+      // pincement : écart entre les deux doigts
+      const d0 = Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]), d1 = Math.hypot(b[0][0] - b[1][0], b[0][1] - b[1][1]);
+      const m0 = [(a[0][0] + a[1][0]) / 2, (a[0][1] + a[1][1]) / 2], m1 = [(b[0][0] + b[1][0]) / 2, (b[0][1] + b[1][1]) / 2];
+      VUE.z = depart.z; VUE.x = depart.x; VUE.y = depart.y;
+      const [mx, my] = versCarte(m0[0], m0[1]);
+      VUE.z = depart.z * (d1 / Math.max(0.01, d0)); borner();
+      VUE.x = mx - (m1[0] - 0.5) / VUE.z; VUE.y = my - (m1[1] - 0.5) / VUE.z; borner();
+      VUE.glisse = true;
+    } else if (b.length === 1 && depart.z > 1.01) {
+      const p0 = depart.pts.get(e.pointerId); if (!p0) return;
+      const dx = b[0][0] - p0[0], dy = b[0][1] - p0[1];
+      if (Math.hypot(dx, dy) > 0.01) VUE.glisse = true;
+      VUE.x = depart.x - dx / VUE.z; VUE.y = depart.y - dy / VUE.z; borner();
+    }
+  });
+  const fin = (e) => { doigts.delete(e.pointerId); depart = doigts.size ? { x: VUE.x, y: VUE.y, z: VUE.z, pts: new Map(doigts) } : null; };
+  canvas.addEventListener('pointerup', fin); canvas.addEventListener('pointercancel', fin);
+  canvas.addEventListener('dblclick', (e) => { const [fx, fy] = frac(e); if (VUE.z > 1.01) vueEntiere(); else zoomerCarte(3, fx, fy); });
+}
+
 /** Accroche la carte à un canvas de la page et lance l'animation. */
 export function attacherCarte(canvas) {
   E.canvas = canvas;
+  brancherZoom(canvas); borner();
   const taille = () => { const r = canvas.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1); const t = Math.round(r.width * dpr); if (canvas.width !== t) { canvas.width = t; canvas.height = t; } };
   taille();
   if (!E.boucle) {
@@ -256,7 +316,11 @@ export function horlogeCarte(texte) { E.horloge = texte; }
 
 function dessiner(t) {
   const cv = E.canvas, c = cv.getContext('2d'), S = cv.width, k = S / N;
+  c.setTransform(1, 0, 0, 1, 0, 0);
   if (!E.proprio) { c.fillStyle = '#4a8fc4'; c.fillRect(0, 0, S, S); return; }
+  // zoom : tout ce qui suit est dessiné dans le repère de la carte
+  c.fillStyle = '#3b7db3'; c.fillRect(0, 0, S, S);
+  c.setTransform(VUE.z, 0, 0, VUE.z, (0.5 - VUE.x * VUE.z) * S, (0.5 - VUE.y * VUE.z) * S);
   if (E.change && Date.now() - E.baseT > 30e3) { E.base = null; E.baseT = Date.now(); } // le dégradé pâlit avec le temps
   if (!E.base) dessinerBase();
   c.imageSmoothingEnabled = true;
@@ -324,6 +388,7 @@ function dessiner(t) {
     c.fillStyle = j.couleur; c.beginPath(); c.moveTo(x + l * 0.45, y - h * 1.05); c.lineTo(x + l * 0.45 + h * 0.42, y - h * 0.95 + ondule); c.lineTo(x + l * 0.45, y - h * 0.82); c.fill();
     if (im.img.complete) c.drawImage(im.img, x - (im.ax / im.l) * l, y - (im.ay / im.h) * h, l, h);
   }
+  c.setTransform(1, 0, 0, 1, 0, 0);
   // horloge du rejeu
   if (E.horloge) {
     c.font = `700 ${Math.round(S * 0.045)}px system-ui, sans-serif`; c.textAlign = 'left';
@@ -361,49 +426,78 @@ function guerre(c, t, k, S, js) {
   // qui attaque, et où
   const parAttaquant = new Map();
   for (const f of E.front) if (js[f[3]]?.travaille && f[4] !== undefined) { const l = parAttaquant.get(f[3]) || []; l.push(f); parAttaquant.set(f[3], l); }
-  const K = k * U;
+  const K = k * U, vitesse = S * 0.09; // px par seconde
+  E.cad ||= {};
   for (const [a, fronts] of parAttaquant) {
-    const col = js[a].couleur;
-    // soldats : ils partent de l'arrière, franchissent la frontière et s'enfoncent chez l'adversaire
-    E.cadSoldat = (E.cadSoldat || 0) + dt;
-    if (E.cadSoldat > 200 && E.soldats.length < 50) {
-      E.cadSoldat = 0;
-      const [c0, dx, dy, , o] = fronts[(Math.random() * fronts.length) | 0];
-      const dep = caseVers(c0, -dx, -dy, 7 * U), arr = caseVers(c0, dx, dy, 5 * U);
-      if (dep >= 0 && arr >= 0 && MONDE.terre[dep] && MONDE.terre[arr]) {
-        const [x0, y0] = case2xy(dep, k), [x1, y1] = case2xy(arr, k), dec = (Math.random() - 0.5) * K * 3;
-        E.soldats.push({ x0: x0 + dy * dec, y0: y0 + dx * dec, x1: x1 + dy * dec, y1: y1 + dx * dec, t0: maint, duree: 1500 + Math.random() * 700, col, colvs: js[o]?.couleur, colon: o === libre });
+    const j = js[a], col = j.couleur, inten = Math.max(0.04, j.intensite || 0.04);
+    const cad = (E.cad[a] ||= { s: 0, o: 0 });
+    cad.s += dt; cad.o += dt;
+    const foyer = cibleValide(j.cible) ? [j.cible[0] * S, j.cible[1] * S] : null;
+    // départs : vers le foyer, on part de la partie de son front la plus proche du foyer
+    let departs = fronts;
+    if (foyer) {
+      departs = fronts.map((f) => { const [x, y] = case2xy(f[0], k); return [Math.hypot(x - foyer[0], y - foyer[1]), f]; }).sort((p, q) => p[0] - q[0]).slice(0, 40).map((p) => p[1]);
+    }
+    const leurs = E.soldats.filter((u) => u.a === a).length, maxS = Math.round(4 + 96 * inten), tous = 260 - 230 * inten;
+    // soldats : nombreux après une longue séance ; ils montent au front, se battent, puis percent
+    if (cad.s > tous && leurs < maxS) {
+      cad.s = 0;
+      const [c0, dx, dy, , o] = departs[(Math.random() * departs.length) | 0];
+      const dep = caseVers(c0, -dx, -dy, (6 + Math.random() * 10) * U);
+      if (dep >= 0 && MONDE.terre[dep]) {
+        const [x0, y0] = case2xy(dep, k), [xb, yb] = case2xy(c0, k), dec = (Math.random() - 0.5) * K * 4;
+        let xf, yf, x1, y1;
+        if (foyer) {
+          // tout le monde converge sur le foyer
+          const an = Math.random() * 6.283, r = S * (0.01 + Math.random() * 0.035);
+          xf = foyer[0] + Math.cos(an) * r; yf = foyer[1] + Math.sin(an) * r * 0.7; x1 = foyer[0]; y1 = foyer[1];
+        } else { xf = xb + dy * dec + dx * K * 0.6; yf = yb + dx * dec + dy * K * 0.6; x1 = xf + dx * K * 5; y1 = yf + dy * K * 5; }
+        const x0d = x0 + dy * dec, y0d = y0 + dx * dec;
+        const tMarche = (Math.hypot(xf - x0d, yf - y0d) / vitesse) * 1000;
+        E.soldats.push({ a, x0: x0d, y0: y0d, xf, yf, x1, y1, t0: maint, tMarche: Math.min(9000, tMarche), tCombat: 1200 + Math.random() * 2200, tCharge: 900, col, colon: o === libre, foyer: !!foyer });
       }
     }
-    // artillerie : obus tirés de loin derrière le front vers les lignes ennemies (pas sur les terres libres)
-    E.cadObus = (E.cadObus || 0) + dt;
-    if (E.cadObus > 750 && E.obus.length < 8) {
+    // artillerie : plus la séance est longue, plus ça tire ; sur le foyer s'il y en a un
+    const maxO = Math.round(2 + 14 * inten), tous2 = 1800 - 1450 * inten;
+    if (cad.o > tous2 && E.obus.filter((x) => x.a === a).length < maxO) {
       const contre = fronts.filter((f) => f[4] !== libre);
-      if (contre.length) {
-        E.cadObus = 0;
-        const [c0, dx, dy] = contre[(Math.random() * contre.length) | 0];
-        const dep = caseVers(c0, -dx, -dy, (14 + Math.random() * 14) * U), arr = caseVers(c0, dx + (Math.random() - 0.5) * 0.6, dy + (Math.random() - 0.5) * 0.6, (4 + Math.random() * 9) * U);
-        if (dep >= 0 && arr >= 0 && MONDE.terre[dep] && MONDE.terre[arr]) {
-          const [x0, y0] = case2xy(dep, k), [x1, y1] = case2xy(arr, k);
-          E.obus.push({ x0, y0, x1, y1, t0: maint, duree: 900 + Math.random() * 300, col });
+      if (contre.length || foyer) {
+        cad.o = 0;
+        const src = foyer ? departs : contre;
+        const [c0, dx, dy] = src[(Math.random() * src.length) | 0];
+        const dep = caseVers(c0, -dx, -dy, (14 + Math.random() * 16) * U);
+        let x1, y1;
+        if (foyer) { const an = Math.random() * 6.283, r = S * Math.random() * 0.05; x1 = foyer[0] + Math.cos(an) * r; y1 = foyer[1] + Math.sin(an) * r * 0.7; }
+        else { const arr = caseVers(c0, dx + (Math.random() - 0.5) * 0.6, dy + (Math.random() - 0.5) * 0.6, (4 + Math.random() * 9) * U); if (arr >= 0) [x1, y1] = case2xy(arr, k); }
+        if (dep >= 0 && MONDE.terre[dep] && x1 != null) {
+          const [x0, y0] = case2xy(dep, k);
+          E.obus.push({ a, x0, y0, x1, y1, t0: maint, duree: 900 + Math.random() * 400, col });
           E.eclats.push({ type: 'depart', x: x0, y: y0, t0: maint, vie: 260 });
         }
       }
     }
   }
-  // soldats
-  E.soldats = E.soldats.filter((u) => maint - u.t0 < u.duree);
+  // soldats : marche jusqu'au front (ou au foyer), combat sur place, puis percée
+  E.soldats = E.soldats.filter((u) => maint - u.t0 < u.tMarche + u.tCombat + u.tCharge && js[u.a]?.travaille);
   for (const u of E.soldats) {
-    const f = (maint - u.t0) / u.duree, x = u.x0 + (u.x1 - u.x0) * f, y = u.y0 + (u.y1 - u.y0) * f;
-    const a = f < 0.12 ? f / 0.12 : f > 0.8 ? (1 - f) / 0.2 : 1, sens = u.x1 >= u.x0 ? 1 : -1, h = S * 0.027, pas = Math.sin(maint / 70 + u.t0) * h * 0.25;
+    const e = maint - u.t0;
+    let x, y, a = 1, frappe = 0;
+    if (e < u.tMarche) { const f = e / u.tMarche; x = u.x0 + (u.xf - u.x0) * f; y = u.y0 + (u.yf - u.y0) * f; a = Math.min(1, e / 300); }
+    else if (e < u.tMarche + u.tCombat) { const g = (e - u.tMarche) / 140; x = u.xf + Math.sin(g * 1.3) * S * 0.002; y = u.yf; frappe = Math.max(0, Math.sin(g)); }
+    else { const f = (e - u.tMarche - u.tCombat) / u.tCharge; x = u.xf + (u.x1 - u.xf) * f; y = u.yf + (u.y1 - u.yf) * f; a = 1 - f; }
+    const sens = (e < u.tMarche ? u.xf - u.x0 : u.x1 - u.xf) >= 0 ? 1 : -1, h = S * 0.027, pas = e < u.tMarche ? Math.sin(maint / 70 + u.t0) * h * 0.25 : 0;
     c.globalAlpha = a;
     c.strokeStyle = 'rgba(20,12,6,.85)'; c.lineWidth = Math.max(1, h * 0.16); c.lineCap = 'round';
-    c.beginPath(); c.moveTo(x, y - h * 0.35); c.lineTo(x - pas, y); c.moveTo(x, y - h * 0.35); c.lineTo(x + pas, y); c.stroke(); // jambes
-    c.fillStyle = u.col; c.beginPath(); c.roundRect(x - h * 0.22, y - h * 0.82, h * 0.44, h * 0.5, h * 0.12); c.fill(); c.stroke(); // corps
-    c.fillStyle = '#f1c9a0'; c.beginPath(); c.arc(x, y - h * 0.98, h * 0.18, 0, 7); c.fill(); // tête
-    c.fillStyle = u.col; c.beginPath(); c.arc(x, y - h * 1.04, h * 0.19, Math.PI, 0); c.fill(); // casque
-    if (!u.colon) { c.strokeStyle = '#d9d2c3'; c.beginPath(); c.moveTo(x - sens * h * 0.1, y - h * 0.45); c.lineTo(x + sens * h * 0.55, y - h * 1.05); c.stroke(); } // lance pointée vers l'ennemi
-    else { c.strokeStyle = '#3a2a1a'; c.beginPath(); c.moveTo(x + sens * h * 0.25, y - h * 0.2); c.lineTo(x + sens * h * 0.25, y - h * 1.3); c.stroke(); c.fillStyle = u.col; c.beginPath(); c.moveTo(x + sens * h * 0.25, y - h * 1.3); c.lineTo(x + sens * h * 0.7, y - h * 1.15); c.lineTo(x + sens * h * 0.25, y - h); c.fill(); } // en terres libres : un colon avec son drapeau
+    c.beginPath(); c.moveTo(x, y - h * 0.35); c.lineTo(x - pas, y); c.moveTo(x, y - h * 0.35); c.lineTo(x + pas, y); c.stroke();
+    c.fillStyle = u.col; c.beginPath(); c.roundRect(x - h * 0.22, y - h * 0.82, h * 0.44, h * 0.5, h * 0.12); c.fill(); c.stroke();
+    c.fillStyle = '#f1c9a0'; c.beginPath(); c.arc(x, y - h * 0.98, h * 0.18, 0, 7); c.fill();
+    c.fillStyle = u.col; c.beginPath(); c.arc(x, y - h * 1.04, h * 0.19, Math.PI, 0); c.fill();
+    if (!u.colon) {
+      // lance : elle frappe pendant le combat
+      const an = -0.9 + frappe * 0.9;
+      c.strokeStyle = '#d9d2c3'; c.beginPath(); c.moveTo(x - sens * h * 0.1, y - h * 0.5); c.lineTo(x + sens * Math.cos(an) * h * 0.75, y - h * 0.5 + Math.sin(an) * h * 0.75); c.stroke();
+      if (frappe > 0.92) { c.fillStyle = '#fff3b0'; c.beginPath(); c.arc(x + sens * h * 0.8, y - h * 0.5, h * 0.14, 0, 7); c.fill(); }
+    } else { c.strokeStyle = '#3a2a1a'; c.beginPath(); c.moveTo(x + sens * h * 0.25, y - h * 0.2); c.lineTo(x + sens * h * 0.25, y - h * 1.3); c.stroke(); c.fillStyle = u.col; c.beginPath(); c.moveTo(x + sens * h * 0.25, y - h * 1.3); c.lineTo(x + sens * h * 0.7, y - h * 1.15); c.lineTo(x + sens * h * 0.25, y - h); c.fill(); }
   }
   c.globalAlpha = 1;
   // obus : courbe en cloche, traînée de fumée, explosion à l'impact

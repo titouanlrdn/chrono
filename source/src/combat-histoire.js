@@ -217,3 +217,19 @@ export function classement(joueurs, f, seuilH) {
   const t = f.fin, pris = conquis(joueurs, t, 'passe', f, seuilH), pr = ile(joueurs.map((j) => poidsA(j, t, 'passe', f)));
   return joueurs.map((j, k) => ({ ...j, min: minutesA(j, t, 'passe', f), part: pr[k] * pris })).sort((a, b) => b.part - a.part || b.min - a.min);
 }
+
+/** Durée (min) de la séance en cours, sans pause de plus de 2 min ; 0 si le joueur ne travaille pas. */
+export function seanceEnCours(joueur, now) {
+  if (!joueur.travaille || !joueur.frise?.length) return 0;
+  const fr = [...joueur.frise].sort((a, b) => a[0] - b[0]);
+  let fin = now, debut = now;
+  for (let i = fr.length - 1; i >= 0; i--) {
+    const [d, f] = fr[i];
+    const fi = i === fr.length - 1 ? Math.max(f, now) : f;
+    if (fin - fi > 2 * 60e3) break;
+    debut = Math.min(debut, d); fin = d;
+  }
+  return Math.max(0, (now - debut) / 60e3);
+}
+/** Intensité des combats (0 à 1) : quelques soldats au début, une armée après 5 h d'affilée. */
+export const intensite = (minutes) => (minutes <= 0 ? 0 : Math.min(1, 0.04 + Math.sqrt(minutes / 300) * 0.96));

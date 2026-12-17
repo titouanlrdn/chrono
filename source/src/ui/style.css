@@ -816,3 +816,8 @@ svg.bh{overflow:visible}
 .ouv-mot{position:absolute;top:calc(14px + env(safe-area-inset-top));left:16px;font-size:15px;font-style:italic;letter-spacing:.02em;opacity:.55;pointer-events:none}
 .ouv-mot.ouv-mot-gros{font-size:clamp(30px,9vw,44px);font-weight:700;line-height:1.1;opacity:.85;right:16px}
 #ouverture .ouv-phrase::first-line{font-family:Literata,Georgia,serif;font-weight:700;font-style:italic;font-size:23px;color:#5a3a1e}
+.carte-zoom{position:relative;width:100%}
+.carte-zoom .combat-terr{width:100%;display:block;touch-action:pan-y}
+.carte-zoom .combat-terr.zoomee{touch-action:none;cursor:grab}
+.zoom-c{position:absolute;right:8px;bottom:8px;display:flex;gap:4px}
+.zoom-c button{min-height:32px;min-width:32px;padding:0 9px;background:rgba(255,255,255,.88);color:#1c1917;border:1px solid rgba(0,0,0,.15);font-weight:700}

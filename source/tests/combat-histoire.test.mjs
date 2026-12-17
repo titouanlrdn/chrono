@@ -100,3 +100,13 @@ testF('classement d\'une journée passée, même sans heure exacte', () => {
   assertF.equal(Math.round(r[0].min), 180);
   assertF.ok(Math.abs(r[0].part + r[1].part - 1) < 1e-9); // 4 h cumulées : île pleine
 });
+
+import { seanceEnCours, intensite } from '../src/combat-histoire.js';
+testF('séance en cours : on additionne les blocs collés, une pause de plus de 2 min coupe', () => {
+  const now = 10 * 3600e3, M = 60e3;
+  const j = { travaille: true, frise: [[now - 300 * M, now - 200 * M, 'x'], [now - 199 * M, now - 60 * M, 'x'], [now - 59.5 * M, now - 1 * M, 'x']] };
+  assertF.equal(Math.round(seanceEnCours(j, now)), 300);
+  assertF.equal(Math.round(seanceEnCours({ ...j, frise: [[now - 300 * M, now - 100 * M, 'x'], [now - 90 * M, now, 'x']] }, now)), 90);
+  assertF.equal(seanceEnCours({ ...j, travaille: false }, now), 0);
+  assertF.ok(intensite(10) < 0.3 && intensite(300) === 1 && intensite(0) === 0);
+});
