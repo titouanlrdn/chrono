@@ -8,7 +8,7 @@ import { compacterTrajet, etatAutre } from '../partage.js';
 import { statsCombat } from '../stats.js';
 import { friseDe, joursDe } from '../combat-histoire.js';
 import { positionProgramme } from '../programme.js';
-import { construireVoyageObligatoire, chercherLieux, lieuProche, itineraires, combinerItineraires, marcheParcours, avecParcours } from '../routage.js';
+import { construireVoyageObligatoire, chercherLieux, lieuProche, poursuivre, itineraires, combinerItineraires, marcheParcours, avecParcours } from '../routage.js';
 
 import { marqueur, bleuir, couleurTrace } from './apparence.js';
 import { pieces } from './ecran-boutique.js';
@@ -502,7 +502,9 @@ export function rendreVoyage(zone, ctx) {
       const ici = posCarte(etatTrajet(t, total).pos);
       const msg = (x) => { V.calculTexte = x; const m = document.querySelector('#v-msg'); if (m) m.textContent = x; };
       V.calcul = true; V.erreur = ''; V.choixLieu = liste.at(-1); V.via = null; V.options = null; V.calculTexte = 'Calcul de l\'itinéraire…'; ctx.rafraichir();
-      const depNom = ((await lieuProche(ici)) || 'Point de départ').split(' (')[0];
+      // le moyen de transport dans lequel on est déjà (on ne se retrouve pas à pied au milieu de l'océan)
+      const etIci = etatTrajet(t, total), modeIci = etIci && !etIci.arrive ? t.etapes[etIci.etape]?.type : null;
+      const depNom = modeIci === 'avion' ? 'En vol' : modeIci === 'bateau' ? 'En mer' : ((await lieuProche(ici)) || 'Point de départ').split(' (')[0];
       let opts = [];
       V.ruesParcours = null;
       try {
@@ -599,14 +601,16 @@ export function rendreVoyage(zone, ctx) {
       const total = minutesTotal(ctx);
       const ici = posCarte(etatTrajet(t, total).pos);
       V.calcul = true; V.erreur = ''; V.choixLieu = liste.at(-1); V.via = liste.slice(0, -1).map((l) => l.nom); V.options = null; V.calculTexte = 'Calcul de l\'itinéraire…'; ctx.rafraichir();
-      const depNom = ((await lieuProche(ici)) || 'Point de départ').split(' (')[0];
+      // le moyen de transport dans lequel on est déjà (on ne se retrouve pas à pied au milieu de l'océan)
+      const etIci = etatTrajet(t, total), modeIci = etIci && !etIci.arrive ? t.etapes[etIci.etape]?.type : null;
+      const depNom = modeIci === 'avion' ? 'En vol' : modeIci === 'bateau' ? 'En mer' : ((await lieuProche(ici)) || 'Point de départ').split(' (')[0];
       const parTroncon = [];
       let de = ici, deNom = depNom, opts = [];
       try {
         for (let i = 0; i < liste.length; i++) {
           if (i === 0 && liste.length > 1 && distanceKm(de, liste[0].pos) < 0.3) { parTroncon.push(null); de = liste[0].pos; deNom = liste[0].nom; continue; }
           if (liste.length > 1) { V.calculTexte = `Calcul de l'itinéraire : tronçon ${i + 1} sur ${liste.length} (vers ${liste[i].nom})…`; const m = document.querySelector('#v-msg'); if (m) m.textContent = V.calculTexte; }
-          let o = await itineraires(de, liste[i], { depNom: deNom });
+          let o = (i === 0 && (await poursuivre(modeIci, de, liste[i]).catch(() => null))) || await itineraires(de, liste[i], { depNom: deNom });
           if (!o.length && distanceKm(de, liste[i].pos) < 300) {
             // pas d'itinéraire trouvé sur une courte distance : à pied, au plus direct
             const r = await marcheParcours(de, liste[i].pos);

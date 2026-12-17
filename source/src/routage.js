@@ -1,6 +1,7 @@
 // Calcul des itinéraires (OSRM d'OpenStreetMap) et des noms de lieux (Nominatim), côté navigateur.
 import { decoder, simplifier, etapeMarche, etapeBateau, etapeAvion, etapeTrain, arcGrandCercle, VITESSE_TRAIN_KMH, distanceKm, VITESSE_AVION_KMH, VOYAGE_OBLIGATOIRE, posCarte } from './voyage.js';
 import { AEROPORTS } from './aeroports.js';
+import { PORTS } from './ports.js';
 import { GARES } from './gares.js';
 import { planifier } from './multimodal.js';
 import { choisirPorts, creerReseau } from './mer.js';
@@ -298,4 +299,46 @@ export function avecParcours(aller, etapesParcours, nom) {
   const parcours = { etapes: etapesParcours, heures: hP };
   if (!aller) return [{ type: 'pied', ...parcours, resume: `${nom} : ${Math.round(kmP)} km à pied` }];
   return aller.map((o) => ({ ...o, etapes: [...o.etapes, ...etapesParcours], heures: o.heures + hP, resume: `${o.resume}, puis ${nom} à pied (${Math.round(kmP)} km)` }));
+}
+
+/**
+ * Changer de destination en route sans quitter son moyen de transport :
+ * en vol, l'avion fait demi-tour vers l'aéroport le mieux placé ; en mer, le bateau vire vers un port ;
+ * en train, on continue sur les rails jusqu'à une gare. On repart ensuite normalement de là.
+ * Renvoie des options comme itineraires(), ou null si on est à pied.
+ */
+export async function poursuivre(mode, ici, dest, { f = fetch, reseau, suite = itineraires } = {}) {
+  if (!['avion', 'bateau', 'train'].includes(mode)) return null;
+  ici = posCarte(ici);
+  dest = { ...dest, pos: posCarte(dest.pos) };
+  const pres = (liste, n) => liste.map((x) => ({ ...x, d: distanceKm(dest.pos, x.pos) })).sort((a, b) => a.d - b.d).slice(0, n);
+  let tete = null, pole = null, nomPole = '', resume = '';
+  if (mode === 'avion') {
+    let best = null;
+    for (const a of pres(AEROPORTS, 5)) { const h = distanceKm(ici, a.pos) / VITESSE_AVION_KMH + (a.d * 1.3) / 5; if (!best || h < best.h) best = { ...a, h }; }
+    tete = etapeAvion('en vol', best.nom, arcGrandCercle(ici, best.pos));
+    pole = best.pos; nomPole = `l'aéroport ${best.nom}`; resume = `L'avion se déroute vers ${best.nom}`;
+  } else if (mode === 'bateau') {
+    const R = reseau || await chargerReseau(f);
+    let best = null;
+    for (const p of pres(PORTS, 5)) { const r = R.route(ici, p.pos); if (!r) continue; const h = r.km / 25 + (p.d * 1.3) / 5; if (!best || h < best.h) best = { ...p, r, h }; }
+    if (!best) return null;
+    tete = etapeBateau('en mer', best.nom, best.r.points);
+    pole = best.pos; nomPole = `le port de ${best.nom}`; resume = `Le bateau met le cap sur ${best.nom}`;
+  } else {
+    // en train : on reste sur les rails jusqu'à la gare la mieux placée (gare proche de soi ou de la destination)
+    const cands = [...GARES.map((g) => ({ ...g, d: distanceKm(dest.pos, g.pos), di: distanceKm(ici, g.pos) })).filter((g) => g.di < 1800)];
+    let best = null;
+    for (const g of cands) { const h = (g.di * 1.25) / VITESSE_TRAIN_KMH + (g.d * 1.3) / 5; if (!best || h < best.h) best = { ...g, h }; }
+    if (!best) return null;
+    const voie = best.di < 0.3 ? null : (await routeVoie(ici, best.pos, f)) || [ici, best.pos];
+    tete = voie ? etapeTrain('en train', best.nom, voie) : null;
+    pole = best.pos; nomPole = `la gare ${best.nom}`; resume = `Le train continue jusqu'à ${best.nom}`;
+  }
+  const debut = tete ? [tete] : [], hTete = tete ? tete.dureeMin / 60 : 0;
+  if (distanceKm(pole, dest.pos) < 0.3) return [{ type: mode, etapes: debut, heures: hTete, resume }];
+  let reste = await suite(pole, dest, { f, reseau, depNom: nomPole });
+  if (!reste.length) { const e = etapeMarche(nomPole, dest.nom, [pole, dest.pos]); reste = [{ type: 'pied', etapes: [e], heures: e.dureeMin / 60, resume: 'à pied', approx: true }]; }
+  return reste.map((o) => ({ ...o, etapes: [...debut, ...o.etapes], heures: o.heures + hTete, resume: `${resume}, puis ${o.resume.charAt(0).toLowerCase()}${o.resume.slice(1)}` }))
+    .sort((a, b) => a.heures - b.heures);
 }
