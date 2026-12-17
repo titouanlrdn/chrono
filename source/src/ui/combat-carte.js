@@ -419,6 +419,16 @@ function caseVers(c0, dx, dy, pas) {
   const x = Math.round(c0 % N + dx * pas), y = Math.round(((c0 / N) | 0) + dy * pas);
   return x < 0 || y < 0 || x >= N || y >= N ? -1 : y * N + x;
 }
+/** Place un soldat sur un point du front (ou autour du foyer), face à l'ennemi. */
+function ancrer(u, f, k, K, foyer) {
+  const [c0, dx, dy, , o] = f, [xb, yb] = case2xy(c0, k), dec = (Math.random() - 0.5) * K * 1.2;
+  u.ancre = c0; u.contre = o; u.colon = E.joueurs[o]?.id === 'libre';
+  if (foyer && Math.hypot(xb - foyer[0], yb - foyer[1]) > K * 30 && !E.foyerAtteint) {
+    // le foyer n'a pas encore de front à lui : on se masse autour du point visé
+    const an = Math.random() * 6.283, r = K * (2 + Math.random() * 7);
+    u.cx = foyer[0] + Math.cos(an) * r; u.cy = foyer[1] + Math.sin(an) * r * 0.7; u.sens = Math.cos(an) > 0 ? -1 : 1; u.ancre = null;
+  } else { u.cx = xb + dx * K * 0.35 + dy * dec; u.cy = yb + dy * K * 0.35 + dx * dec; u.sens = dx > 0 || (dx === 0 && Math.random() < 0.5) ? 1 : -1; }
+}
 function guerre(c, t, k, S, js) {
   const maint = performance.now(), dt = Math.min(100, maint - (E.tGuerre || maint)); E.tGuerre = maint;
   E.soldats ||= []; E.obus ||= []; E.eclats ||= [];
@@ -438,23 +448,18 @@ function guerre(c, t, k, S, js) {
     if (foyer) {
       departs = fronts.map((f) => { const [x, y] = case2xy(f[0], k); return [Math.hypot(x - foyer[0], y - foyer[1]), f]; }).sort((p, q) => p[0] - q[0]).slice(0, 40).map((p) => p[1]);
     }
-    const leurs = E.soldats.filter((u) => u.a === a).length, maxS = Math.round(4 + 96 * inten), tous = 260 - 230 * inten;
-    // soldats : nombreux après une longue séance ; ils montent au front, se battent, puis percent
-    if (cad.s > tous && leurs < maxS) {
+    // soldats : leur nombre suit la séance en cours ; ils tiennent le front (voir plus bas)
+    const voulu = Math.round(4 + 96 * inten), vivants = E.soldats.filter((u) => u.a === a && u.etat !== 'mort' && u.etat !== 'retraite');
+    if (vivants.length > voulu) { for (const u of vivants.slice(voulu)) { u.etat = 'retraite'; u.t0 = maint; } }
+    else if (cad.s > 90 && vivants.length < voulu) {
       cad.s = 0;
-      const [c0, dx, dy, , o] = departs[(Math.random() * departs.length) | 0];
-      const dep = caseVers(c0, -dx, -dy, (6 + Math.random() * 10) * U);
+      // renfort : il arrive de l'arrière et rejoint un point du front
+      const f = departs[(Math.random() * departs.length) | 0];
+      const dep = caseVers(f[0], -f[1], -f[2], (8 + Math.random() * 10) * U);
       if (dep >= 0 && MONDE.terre[dep]) {
-        const [x0, y0] = case2xy(dep, k), [xb, yb] = case2xy(c0, k), dec = (Math.random() - 0.5) * K * 4;
-        let xf, yf, x1, y1;
-        if (foyer) {
-          // tout le monde converge sur le foyer
-          const an = Math.random() * 6.283, r = S * (0.01 + Math.random() * 0.035);
-          xf = foyer[0] + Math.cos(an) * r; yf = foyer[1] + Math.sin(an) * r * 0.7; x1 = foyer[0]; y1 = foyer[1];
-        } else { xf = xb + dy * dec + dx * K * 0.6; yf = yb + dx * dec + dy * K * 0.6; x1 = xf + dx * K * 5; y1 = yf + dy * K * 5; }
-        const x0d = x0 + dy * dec, y0d = y0 + dx * dec;
-        const tMarche = (Math.hypot(xf - x0d, yf - y0d) / vitesse) * 1000;
-        E.soldats.push({ a, x0: x0d, y0: y0d, xf, yf, x1, y1, t0: maint, tMarche: Math.min(9000, tMarche), tCombat: 1200 + Math.random() * 2200, tCharge: 900, col, colon: o === libre, foyer: !!foyer });
+        const [x, y] = case2xy(dep, k), u = { a, x, y, etat: 'marche', t0: maint, col, id: Math.random() };
+        ancrer(u, f, k, K, foyer);
+        E.soldats.push(u);
       }
     }
     // artillerie : plus la séance est longue, plus ça tire ; sur le foyer s'il y en a un
@@ -477,27 +482,53 @@ function guerre(c, t, k, S, js) {
       }
     }
   }
-  // soldats : marche jusqu'au front (ou au foyer), combat sur place, puis percée
-  E.soldats = E.soldats.filter((u) => maint - u.t0 < u.tMarche + u.tCombat + u.tCharge && js[u.a]?.travaille);
+  // soldats sur le front : ils marchent, tiennent la ligne en frappant, suivent son avancée, tombent sous les coups
+  const fronts = new Map();
+  for (const [a, l] of parAttaquant) fronts.set(a, { cases: new Set(l.map((f) => f[0])), liste: l, foyer: cibleValide(js[a].cible) ? [js[a].cible[0] * S, js[a].cible[1] * S] : null });
+  const sec = dt / 1000;
   for (const u of E.soldats) {
-    const e = maint - u.t0;
-    let x, y, a = 1, frappe = 0;
-    if (e < u.tMarche) { const f = e / u.tMarche; x = u.x0 + (u.xf - u.x0) * f; y = u.y0 + (u.yf - u.y0) * f; a = Math.min(1, e / 300); }
-    else if (e < u.tMarche + u.tCombat) { const g = (e - u.tMarche) / 140; x = u.xf + Math.sin(g * 1.3) * S * 0.002; y = u.yf; frappe = Math.max(0, Math.sin(g)); }
-    else { const f = (e - u.tMarche - u.tCombat) / u.tCharge; x = u.xf + (u.x1 - u.xf) * f; y = u.yf + (u.y1 - u.yf) * f; a = 1 - f; }
-    const sens = (e < u.tMarche ? u.xf - u.x0 : u.x1 - u.xf) >= 0 ? 1 : -1, h = S * 0.027, pas = e < u.tMarche ? Math.sin(maint / 70 + u.t0) * h * 0.25 : 0;
-    c.globalAlpha = a;
+    const F = fronts.get(u.a), j = js[u.a];
+    if ((!F || !j?.travaille) && u.etat !== 'mort' && u.etat !== 'retraite') { u.etat = 'retraite'; u.t0 = maint; }
+    if (u.etat === 'marche' || u.etat === 'front') {
+      // le front a bougé : on rejoint le point du front le plus proche
+      if (u.ancre != null && !F.cases.has(u.ancre) && Math.random() < 0.08) {
+        let best = null, bd = Infinity;
+        for (let i = 0; i < 24; i++) { const f = F.liste[(Math.random() * F.liste.length) | 0], [x, y] = case2xy(f[0], k), d = Math.hypot(x - u.x, y - u.y); if (d < bd) { bd = d; best = f; } }
+        if (best) { ancrer(u, best, k, K, F.foyer); u.etat = 'marche'; }
+      }
+      const dx = u.cx - u.x, dy = u.cy - u.y, d = Math.hypot(dx, dy), pas = vitesse * sec;
+      if (d > pas) { u.x += (dx / d) * pas; u.y += (dy / d) * pas; } else { u.x = u.cx; u.y = u.cy; if (u.etat === 'marche') { u.etat = 'front'; u.t0 = maint; } }
+      // en face, l'adversaire travaille aussi : on perd des soldats (plus il est en forme, plus ça tombe)
+      const ennemi = js[u.contre];
+      if (u.etat === 'front' && ennemi?.travaille && ennemi.id !== 'libre' && Math.random() < sec * (0.006 + 0.05 * (ennemi.intensite || 0))) { u.etat = 'mort'; u.t0 = maint; }
+    } else if (u.etat === 'retraite') { u.x -= (u.sens || 1) * vitesse * 0.6 * sec; }
+  }
+  E.soldats = E.soldats.filter((u) => !((u.etat === 'mort' && maint - u.t0 > 2600) || (u.etat === 'retraite' && maint - u.t0 > 1400)));
+  for (const u of E.soldats) {
+    const h = S * 0.027, sens = u.sens || 1, e = maint - u.t0;
+    let a = 1, frappe = 0, pasJ = 0;
+    if (u.etat === 'marche') { pasJ = Math.sin(maint / 70 + u.id * 50) * h * 0.25; a = Math.min(1, e / 400); }
+    else if (u.etat === 'front') frappe = Math.max(0, Math.sin(maint / 150 + u.id * 40));
+    else if (u.etat === 'retraite') a = 1 - e / 1400;
+    c.globalAlpha = Math.max(0, a);
+    const x = u.x, y = u.y;
+    if (u.etat === 'mort') {
+      // il bascule en arrière et reste au sol un moment
+      const f = Math.min(1, e / 350);
+      c.globalAlpha = e < 1800 ? 1 : Math.max(0, 1 - (e - 1800) / 800);
+      c.save(); c.translate(x, y); c.rotate(-sens * f * Math.PI / 2); c.translate(-x, -y);
+    }
     c.strokeStyle = 'rgba(20,12,6,.85)'; c.lineWidth = Math.max(1, h * 0.16); c.lineCap = 'round';
-    c.beginPath(); c.moveTo(x, y - h * 0.35); c.lineTo(x - pas, y); c.moveTo(x, y - h * 0.35); c.lineTo(x + pas, y); c.stroke();
+    c.beginPath(); c.moveTo(x, y - h * 0.35); c.lineTo(x - pasJ, y); c.moveTo(x, y - h * 0.35); c.lineTo(x + pasJ, y); c.stroke();
     c.fillStyle = u.col; c.beginPath(); c.roundRect(x - h * 0.22, y - h * 0.82, h * 0.44, h * 0.5, h * 0.12); c.fill(); c.stroke();
     c.fillStyle = '#f1c9a0'; c.beginPath(); c.arc(x, y - h * 0.98, h * 0.18, 0, 7); c.fill();
     c.fillStyle = u.col; c.beginPath(); c.arc(x, y - h * 1.04, h * 0.19, Math.PI, 0); c.fill();
     if (!u.colon) {
-      // lance : elle frappe pendant le combat
       const an = -0.9 + frappe * 0.9;
       c.strokeStyle = '#d9d2c3'; c.beginPath(); c.moveTo(x - sens * h * 0.1, y - h * 0.5); c.lineTo(x + sens * Math.cos(an) * h * 0.75, y - h * 0.5 + Math.sin(an) * h * 0.75); c.stroke();
-      if (frappe > 0.92) { c.fillStyle = '#fff3b0'; c.beginPath(); c.arc(x + sens * h * 0.8, y - h * 0.5, h * 0.14, 0, 7); c.fill(); }
+      if (frappe > 0.95 && u.etat === 'front') { c.fillStyle = '#fff3b0'; c.beginPath(); c.arc(x + sens * h * 0.8, y - h * 0.5, h * 0.14, 0, 7); c.fill(); }
     } else { c.strokeStyle = '#3a2a1a'; c.beginPath(); c.moveTo(x + sens * h * 0.25, y - h * 0.2); c.lineTo(x + sens * h * 0.25, y - h * 1.3); c.stroke(); c.fillStyle = u.col; c.beginPath(); c.moveTo(x + sens * h * 0.25, y - h * 1.3); c.lineTo(x + sens * h * 0.7, y - h * 1.15); c.lineTo(x + sens * h * 0.25, y - h); c.fill(); }
+    if (u.etat === 'mort') c.restore();
   }
   c.globalAlpha = 1;
   // obus : courbe en cloche, traînée de fumée, explosion à l'impact
