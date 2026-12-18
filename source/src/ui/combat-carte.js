@@ -167,7 +167,7 @@ export function majCarte(js, { annonces = false, etat = null, horizon = 0, direc
     for (const c of MONDE.terres) if (E.proprio[c] !== nouveau[c]) E.flash[c] = maintenant;
   } else E.flash.fill(0);
   E.change = etat && horizon ? etat.change : null; E.horizon = horizon || 2; E.baseT = Date.now();
-  E.proprio = nouveau; E.ids = cleIds; E.joueurs = js; E.couleurs = js.map((j) => rgb(j.couleur));
+  E.proprio = nouveau; E.ids = cleIds; E.joueurs = js; E.couleurs = js.map((j) => rgb(j.couleur)); E.libre = ids.indexOf('libre');
   analyser();
   // annonces : changement de tête, cap des 50 % et 75 %
   const mx = js.reduce((b, j, k) => (j.part > js[b].part ? k : b), 0);
@@ -250,11 +250,12 @@ function dessinerBase() {
     let f = TEINTES[t] + grain - 0.04;
     if (bordSet[c]) f *= 0.72;
     let r = col[0] * f, g = col[1] * f, b = col[2] * f;
-    // dégradé : plus la case a été prise récemment, plus elle est claire et dorée
-    const age = E.change ? (Date.now() - E.change[c]) / 3600e3 : Infinity;
+    // dégradé : plus la case a été prise récemment, plus elle est claire, mais toujours dans la couleur du joueur
+    // (un mélange vers le jaune pâle rendait le bleu gris, comme les terres libres)
+    const age = E.change && p[c] !== E.libre ? (Date.now() - E.change[c]) / 3600e3 : Infinity;
     if (age < E.horizon) {
-      const m = 0.62 * (1 - age / E.horizon) ** 1.2;
-      r += (255 - r) * m; g += (236 - g) * m; b += (170 - b) * m;
+      const m = 0.42 * (1 - age / E.horizon) ** 1.2, vif = 1 + m * 0.5;
+      r = Math.min(255, r * vif) + (255 - Math.min(255, r * vif)) * m * 0.55; g = Math.min(255, g * vif) + (255 - Math.min(255, g * vif)) * m * 0.55; b = Math.min(255, b * vif) + (255 - Math.min(255, b * vif)) * m * 0.55;
     }
     if (t === 3) { r = r * 0.55 + 60; g = g * 0.55 + 110; b = b * 0.55 + 160; }
     if (t === 4) { r = r * 0.8 + 50; g = g * 0.8 + 45; b = b * 0.8 + 25; }
