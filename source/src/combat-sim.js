@@ -133,7 +133,8 @@ function ordreBase(geo, g) {
 export function ajuster(etat, q, t, geo, foyers, journal = null) {
   const { voisins, base } = geo, P = etat.proprio, n = q.length;
   // tant qu'il reste des terres vierges, personne ne se bat : on ne prend que du vierge
-  const libre = geo.libre ?? -1, paix = libre >= 0 && etat.cnt[libre] > 0;
+  // (la trêve s'arrête dès que le temps de travail cumulé a conquis l'île, même s'il reste des cases vierges sur la carte)
+  const libre = geo.libre ?? -1, paix = libre >= 0 && etat.cnt[libre] > 0 && q[libre] > 0;
   let treve = paix;
   const surplus = (k) => (treve && k !== libre ? 0 : etat.cnt[k] - q[k]);
   const front = frontiere(etat, geo);
@@ -155,6 +156,22 @@ export function ajuster(etat, q, t, geo, foyers, journal = null) {
     if (journal) journal.push([c, o, g, t]);
     majFrontiere(etat, geo, c);
   };
+  // l'île est conquise par le temps mais des terres vierges restent (coincées chez quelqu'un qui n'avait plus besoin de cases) :
+  // elles reviennent à leurs voisins, de proche en proche ; le combat qui suit rééquilibre selon le temps de chacun
+  if (libre >= 0 && q[libre] <= 0 && etat.cnt[libre] > 0) {
+    let bord = geo.terres.filter((c) => P[c] === libre && voisins[c].some((v) => P[v] !== libre));
+    while (bord.length && etat.cnt[libre] > 0) {
+      const suivants = [];
+      for (const c of bord) {
+        if (P[c] !== libre) continue;
+        const v = voisins[c].find((x) => P[x] !== libre);
+        if (v === undefined) continue;
+        prendre(c, P[v]);
+        for (const x of voisins[c]) if (P[x] === libre) suivants.push(x);
+      }
+      bord = suivants;
+    }
+  }
   for (let garde = 0; garde < 400; garde++) {
     const gagnants = [];
     for (let k = 0; k < n; k++) if (q[k] > etat.cnt[k]) gagnants.push(k);

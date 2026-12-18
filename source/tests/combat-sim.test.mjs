@@ -94,3 +94,12 @@ test('encerclé sans terre vierge à portée, on peut attaquer même pendant la 
   ajuster(e, [e.cnt[0] + 10, e.cnt[1] - 10, e.cnt[2]], 1, { ...geo, base: [base[0], base[0], base[0]], libre: 2 }, [null, null, null]);
   assert.equal(e.cnt[0], 11);
 });
+
+test('île conquise par le temps : les terres vierges restantes ne restent pas vierges', () => {
+  // terres vierges coincées contre le joueur 0 (au-dessus de sa part), le joueur 1 en manque
+  const e = creerEtat(terres.map((c) => (c % N === 0 ? 2 : c % N < 10 ? 0 : 1)), 3, terres);
+  const avant = e.cnt[0] + e.cnt[2];
+  ajuster(e, [avant - 30, e.cnt[1] + 30, 0], 1, { ...geo, libre: 2 }, [null, null, null]);
+  assert.equal(e.cnt[2], 0);
+  assert.deepEqual(e.cnt, [avant - 30, 230, 0]);
+});
